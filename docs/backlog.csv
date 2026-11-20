@@ -1,0 +1,63 @@
+id,task,owner,priority,depends_on,est_h,day
+T01,"Repo, folders, Makefile, README",AF,P0,none,1,1
+T02,Contracts document (Section C) and approval meeting,AF,P0,T01,3,1
+T03,"Shared AWS account, IAM users, MFA, budget alerts",KS,P0,none,2,1
+T04,Domain and Route 53 hosted zone,KS,P0,T03,1,1
+T05,"Terraform skeleton, remote state, VPC and security groups in A and B",KS,P0,T03,4,1
+T06,Bedrock model access in both regions and smoke test,AF,P0,T03,1,1
+T07,`call_model()` with stub mode (seeded),AF,P0,T02,3,1
+T08,"FastAPI service skeleton (/health, /tasks, /status)",MH,P0,T02,3,1
+T09,DynamoDB item design and `StateStore` interface,RH,P0,T02,3,1
+T10,In-memory store with conformance tests,RH,P0,T09,3,1
+T11,Metrics definitions and event log schema,MI,P0,T02,3,1
+T12,Probe client (1 request per second),MI,P0,T11,2,1
+T13,"Global Table, events table, SQS and DLQ, SSM parameters, S3 buckets",KS,P0,T05,4,2
+T14,"IAM instance profile, launch template, ASG, ALB in region A",KS,P0,"T05, T21",4,2
+T15,SQS-backed `Queue` and `bootstrap.sh` with `make package` and `make upload`,MH,P0,"T08, T13",5,2
+T16,DynamoDB `StateStore` and conformance tests on the real table,RH,P0,"T10, T13",5,2
+T17,Dataset v0 (20 tickets),AF,P0,T02,2,2
+T18,`run_iteration` with fake tools and crash hooks,AF,P0,"T07, T10, T11",5,2
+T19,Four payment Lambda handlers with outbox write,AF,P0,T09,3,2
+T20,Dashboard v0 and experiment runner skeleton,MI,P1,T11,5,2
+T21,First hand-launched instance to debug bootstrap,MH,P0,"T05, T15",1,2
+T22,Lambdas in Terraform for A and B,KS,P0,T19,3,3
+T23,"Region B network, ALB, ASG at 0",KS,P0,T05,3,3
+T24,"Service v1 deployed in A with real queue, store, tools",MH,P0,"T14, T15, T16, T22",5,3
+T25,"Lease claim, renewal and version-conditional checkpoint writes",RH,P0,T16,4,3
+T26,Replication lag probe and docs/replication.md,RH,P1,T13,2,3
+T27,"Lambda `ToolClient`, Bedrock mode test from EC2",AF,P0,"T22, T24",3,3
+T28,"Thin end-to-end run (10 stub tickets, 3 Bedrock)",AF,P0,"T24, T27",3,3
+T29,"Dashboard and probe pointed at the ALB, first CSV from AWS",MI,P1,T24,3,3
+T30,Route 53 failover records and health checks,KS,P0,"T04, T23",4,4
+T31,"`fail_region.sh`, `restore_region.sh`, `start_standby.sh`",KS,P0,T23,3,4
+T32,Recovery job (scan RUNNING with expired lease),MH,P0,T25,5,4
+T33,Failover rules and stale-read test,RH,P0,T25,4,4
+T34,SSM crash-point reader and `crash_test.py`,AF,P0,"T18, T32",5,4
+T35,"Runner for S0 and S1, region-switch timeline, duplicate counter",MI,P1,T31,5,4
+T36,Table-driven recovery into region B's queue,MH,P0,T32,4,5
+T37,Setup switch and setup A (no checkpoint),MH / AF,P0,T32,4,5
+T38,"Dataset v1 (40 tickets, long tasks)",AF,P1,T17,2,5
+T39,Cross-region duplicate analysis and mitigation,RH,P0,T36,5,5
+T40,Standby boot time measurement and queue recovery document,KS,P1,T31,3,5
+T41,Metrics validated by hand on two runs,MI,P0,T35,3,5
+T42,Setup C (warm standby),KS,P1,T40,3,6
+T43,Split-brain guard (lease check before every tool call),MH,P0,"T25, T32",4,6
+T44,S2 and S3 runs and table audit,RH,P1,T43,4,6
+T45,`slow_region.sh` for S3 and cost sheet v1,KS,P1,T31,3,6
+T46,Demo script and Bedrock end-to-end checks,AF,P0,T36,4,6
+T47,Full experiment batch script and cost per task,MI,P1,"T35, T45",4,6
+T48,Experiment runs (the grid),MI + all,P0,"T42, T43, T47",12,7
+T49,"State reset between runs, spend monitoring",KS,P0,T48,4,7
+T50,Audit of table after each batch,RH,P1,T48,4,7
+T51,Bedrock sample (5 tasks per setup),AF,P2,T46,3,7
+T52,Release tag v1.0,MH,P0,T48,1,7
+T53,"Reruns, final tables and charts",MI,P0,T48,6,8
+T54,"Report sections (infra, service, correctness and limits, cost)",KS / MH / RH,P0,T53,12,8
+T55,Final dashboard with offline fallback,MI,P1,T53,3,8 to 9
+T56,README cleanup and `make test` green,MH,P0,T52,3,8
+T57,Report assembly and deck update to payments and EC2 design,AF,P0,T54,8,8 to 9
+T58,Question and answer sheet,RH,P1,T54,2,9
+T59,Demo recording and rehearsals (at least 2),AF + all,P0,"T46, T57",6,9 to 10
+T60,Teardown script and billing alarm,KS,P1,T49,2,9
+T61,Submission package and upload,AF,P0,"T57, T56",2,10
+T62,Stretch: setup D (multi-region strong consistency),RH,P2,T48,10,not planned
