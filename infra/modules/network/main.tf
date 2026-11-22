@@ -117,6 +117,16 @@ resource "aws_vpc_security_group_egress_rule" "app_all" {
   ip_protocol       = "-1"
 }
 
+# Used only by scripts/fail_region.sh (#31): swapping the ALB onto this group
+# (no rules at all) makes the region stop answering, like an outage. Terraform
+# removes the default allow-all egress rule from groups it creates.
+resource "aws_security_group" "alb_blocked" {
+  name        = "agent-alb-blocked-sg-${var.suffix}"
+  description = "Simulated outage: no traffic in or out"
+  vpc_id      = aws_vpc.this.id
+  tags        = { Name = "agent-alb-blocked-sg-${var.suffix}" }
+}
+
 output "vpc_id" {
   value = aws_vpc.this.id
 }
