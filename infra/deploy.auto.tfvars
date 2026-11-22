@@ -3,3 +3,7 @@
 
 app_version = "822fab3"
 a_desired   = 1
+
+# Payment tool Lambdas (#22). Build first with `make package-tools`; if the zip is
+# missing, plan fails instead of deleting the functions.
+tools_zip = "../build/tools.zip"
