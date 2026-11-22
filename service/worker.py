@@ -92,9 +92,10 @@ class Worker:
                     if result not in ('continue','final'):
                         raise ValueError('step must return continue or final')
                     session.assert_lease()
-                    history = list(cp.history) if cp else []
-                    history.append({'workerIteration':iteration,'outcome':result})
-                    session.checkpoint(iteration+1,history,{'workerOutcome':result})
+                    if not self.session_step:  # the agent step writes its own checkpoint
+                        history = list(cp.history) if cp else []
+                        history.append({'workerIteration':iteration,'outcome':result})
+                        session.checkpoint(iteration+1,history,{'workerOutcome':result})
                     if result == 'final':
                         session.finish()
                     else:
