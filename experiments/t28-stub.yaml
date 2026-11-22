@@ -1,0 +1,26 @@
+# T28: thin end-to-end run in region A, 10 stub tickets, no failure (runbook: docs/t28-runbook.md).
+# The service decides the model: run with MODEL_MODE=stub on the instances.
+version: 1
+scenario: S0
+setup: B
+runs: 1
+dataset: ../data/t28-stub10.jsonl
+seed: 7
+model_mode: stub
+regions:
+  A: us-east-1
+  B: us-west-2
+service_url: http://agent-alb-use1-1038137924.us-east-1.elb.amazonaws.com  # override with --url
+probe:
+  interval_seconds: 1
+  timeout_seconds: 2
+  duration_seconds: 120
+output_dir: ../results/t28-stub
+task_timeout_seconds: 300
+request_timeout_seconds: 5
+poll_interval_seconds: 2
+failure:
+  trigger: none
+  after_seconds: 0
+  crash_point: null
+  slow_seconds: 0
