@@ -4,22 +4,47 @@ Owners write, all five approve via pull request. Changes after freeze need a `co
 
 ## 1. Task record (Ram)
 taskId, ticketText, status (NEW|RUNNING|DONE|FAILED), ownerRegion, iteration, version,
-leaseOwner, leaseExpiresAt, createdAt, updatedAt.
+leaseOwner, leaseExpiresAt, leaseEpoch, createdAt, updatedAt.
+- version starts at 0, +1 on every status change or checkpoint.
+- leaseExpiresAt and all timestamps: epoch milliseconds.
+- leaseEpoch: +1 each time a different owner takes over (the claim version).
 
-## 2. DynamoDB keys (Ram)  [TODO]
-Table `agent_state`: PK = `TASK#<taskId>`, SK = `META | CKPT | INTENT#<iter> | EFFECT#<iter> | LEASE | OUTBOX#<key>`.
-GSI `status-index`: PK `status`, SK `leaseExpiresAt` (recovery query, no full scans).
+## 2. DynamoDB keys (Ram)
+Single table `agent_state` (Global Table, on-demand, streams on). PK (S) + SK (S); every item also has a `type` attribute.
+
+| Item | PK | SK | Write condition |
+|---|---|---|---|
+| task | `TASK#<taskId>` | `META` | create: `attribute_not_exists(PK)`; status change: `version = :expected` |
+| checkpoint | `TASK#<taskId>` | `CHECKPOINT` | one transaction with the task item, guarded by `version = :expected` |
+| intent | `TASK#<taskId>` | `INTENT#<iter, 6 digits>` | `attribute_not_exists(PK)` (write once) |
+| effect | `TASK#<taskId>` | `EFFECT#<iter, 6 digits>` | `attribute_not_exists(PK)` (write once) |
+| lease | on the task item (`leaseOwner`, `leaseExpiresAt`, `leaseEpoch`) | | see section 6 |
+| outbox | `OUTBOX#<idempotencyKey>` | `OUTBOX` | `attribute_not_exists(PK)` (write once) |
+
+- Lease lives on the task item: claiming it and reading status is one item, and recovery reads only task items.
+- history, intent, effect and outbox payloads are stored as JSON strings (avoids DynamoDB number/float issues).
+- All reads use ConsistentRead (strongly consistent within one region only).
+- Recovery uses a filtered scan of task items (fine at tens of tasks); a status GSI can be added later without changing the interface.
 
 ## 3. Intent / effect (Ram)
-Key `taskId#iteration`. Written once: condition attribute_not_exists.
+One record per (taskId, iteration), SK `INTENT#<iter>` / `EFFECT#<iter>`. Written once: condition `attribute_not_exists(PK)`.
 
 ## 4. Checkpoint (Ram + Ahmed)
-history[] (thought, action, observation), lastResult, version. Write valid only if stored version == expected.
+history[] (thought, action, observation), lastResult, iteration, version. Written in one transaction with the task item, valid only if the task's stored version == expected.
 
-## 5. StateStore (Ram): see state/store.py. Errors: VersionConflict, LeaseHeld, AlreadyExists.
+## 5. StateStore (Ram): see state/store.py
+create_task, get_task, set_status, save_checkpoint, get_checkpoint, record_intent, get_intent,
+record_effect, get_effect, claim_lease, renew_lease, release_lease, check_lease, find_recoverable,
+put_outbox, get_outbox, list_outbox.
+Errors (all subclass StateStoreError): VersionConflict, LeaseHeld, AlreadyExists, TaskNotFound.
+Implementations: InMemoryStore (state/memory_store.py), DynamoStore (state/dynamo_store.py). Both pass tests/test_store_conformance.py.
 
-## 6. Leases (Ram)  [TODO: lease length, renewal interval, takeover margin]
-Owner checks lease before every tool call. Takeover only after expiry + margin.
+## 6. Leases (Ram)
+- Lease length 30 s; renew at least every 10 s and at every iteration.
+- Takeover margin 15 s: a different owner may claim only when now >= leaseExpiresAt + margin.
+- Owner calls check_lease before every tool call; if False it stops without calling the tool.
+- A takeover bumps leaseEpoch. Margin must stay larger than clock skew (chrony on instances).
+- Limit: conditional writes are atomic only in the region that receives them; Global Tables replicate asynchronously, so cross-region safety depends on the margin exceeding replication lag (docs/replication.md, Day 3). Region B may redo one iteration, never skip one.
 
 ## 7. call_model (Ahmed): see agent/model.py
 Input: history, taskId, iteration. Output: Action(tool,args) | Final(answer). Stub randomness from (seed, taskId, iteration).
