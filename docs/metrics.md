@@ -195,7 +195,9 @@ Requests run sequentially, scheduled start-to-start every interval (default 1 s)
 Slow calls delay the next start; no overlap or catch-up bursts. Timeout defaults
 to 2 s per socket operation (urllib), not a hard whole-request deadline; redirects
 follow urllib's default behavior. DNS and trickling bodies can extend a call.
-Bodies over 64 KiB are rejected. duration limits request **starts**: a request
+Bodies over 64 KiB, truncated Content-Length responses, nonstandard JSON constants
+(NaN/Infinity), excessively nested JSON and region strings that cannot be encoded
+as UTF-8 are recorded as failures. duration limits request **starts**: a request
 started before deadline may finish afterward. count and duration together stop at
 the earliest limit. The CSV is created exclusively (existing files are preserved),
 headers and each row flush immediately; Ctrl+C exits 130. A stop during sleep

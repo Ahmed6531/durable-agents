@@ -29,6 +29,10 @@ def health_url(url):
     return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
 
+def _reject_json_constant(value):
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
 def probe_once(url, timeout, run_id, sequence):
     row = dict.fromkeys(COLUMNS, "")
     row.update(timestamp=datetime.now(timezone.utc).isoformat(), runId=run_id,
@@ -42,17 +46,26 @@ def probe_once(url, timeout, run_id, sequence):
         with response:
             row["statusCode"] = response.code
             body = response.read(65_537)
+            # read(size) can return a truncated Content-Length body without raising.
+            remaining = getattr(response, "length", 0)
         if len(body) > 65_536:
             row["error"] = "response_too_large"
+        elif remaining:
+            row["error"] = "incomplete_response"
         else:
             try:
-                payload = json.loads(body)
-            except (ValueError, UnicodeError):
+                payload = json.loads(body, parse_constant=_reject_json_constant)
+            except (ValueError, UnicodeError, RecursionError):
                 row["error"] = "malformed_json"
             else:
                 region = payload.get("region") if isinstance(payload, dict) else None
                 if isinstance(region, str) and region.strip():
-                    row["region"] = region
+                    try:
+                        region.encode("utf-8")
+                    except UnicodeError:
+                        row["error"] = "invalid_region"
+                    else:
+                        row["region"] = region
                 else:
                     row["error"] = "missing_region"
         if row["statusCode"] != 200:

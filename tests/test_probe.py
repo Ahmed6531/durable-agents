@@ -24,11 +24,11 @@ def server():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             paths.append(self.path)
-            status, body, delay = responses.pop(0) if responses else (200, b'{"region":"us-east-1"}', 0)
+            status, body, delay, *length = responses.pop(0) if responses else (200, b'{"region":"us-east-1"}', 0)
             time.sleep(delay)
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", str(length[0] if length else len(body)))
             self.end_headers()
             try:
                 self.wfile.write(body)
@@ -54,6 +54,9 @@ def server():
     (503, b'{"region":"us-east-1"}', "http_503", "us-east-1"),
     (404, b'not found', "http_404;malformed_json", ""),
     (200, b'not json', "malformed_json", ""),
+    (200, b'{"region":"us-east-1","value":NaN}', "malformed_json", ""),
+    (200, b'[' * 2000 + b']' * 2000, "malformed_json", ""),
+    (200, b'{"region":"\\ud800"}', "invalid_region", ""),
     (200, b'\xff', "malformed_json", ""),
     (200, b'{}', "missing_region", ""),
     (200, b'[]', "missing_region", ""),
@@ -311,3 +314,32 @@ def test_csv_flush_failure_not_silenced(tmp_path, monkeypatch, capsys):
     assert probe.main(["--url", "http://local", "--count", "1",
                        "--output", str(tmp_path / "probe.csv")]) == 1
     assert "disk full" in capsys.readouterr().err
+
+
+def test_truncated_http_body_saved_as_failure(server, tmp_path):
+    url, responses, _ = server
+    body = b'{"region":"us-east-1"}'
+    responses.append((200, body, 0, len(body) + 10))
+    output = tmp_path / "truncated.csv"
+    assert probe.run_probe(url, output, count=1) == 1
+    with output.open() as stream:
+        row, = csv.DictReader(stream)
+    assert row["statusCode"] == "200"
+    assert row["success"] == "false"
+    assert row["error"] == "incomplete_response"
+
+
+@pytest.mark.parametrize("body", [
+    b'{"region":"us-east-1","value":NaN}',
+    b'[' * 2000 + b']' * 2000,
+    b'{"region":"\\ud800"}',
+])
+def test_invalid_body_does_not_stop_csv_collection(server, tmp_path, body):
+    url, responses, _ = server
+    responses.append((200, body, 0))
+    output = tmp_path / "invalid-then-valid.csv"
+    assert probe.run_probe(url, output, count=2, interval=0.001) == 2
+    with output.open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert [row["success"] for row in rows] == ["false", "true"]
+    assert rows[0]["error"] and rows[1]["region"] == "us-east-1"
