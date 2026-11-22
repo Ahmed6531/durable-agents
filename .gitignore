@@ -6,3 +6,5 @@ __pycache__/
 *.zip
 .env
 results/
+build/
+.pytest_cache/

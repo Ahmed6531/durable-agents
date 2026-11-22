@@ -1,0 +1,15 @@
+[Unit]
+Description=Durable agent service (API + worker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=agent
+WorkingDirectory=/opt/agent
+EnvironmentFile=/etc/agent.env
+ExecStart=/opt/agent/venv/bin/uvicorn service.app:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
