@@ -58,11 +58,45 @@ class WorkerIntegrationTests(unittest.TestCase):
         calls=[]
         def step(task,iteration,session):
             session.call_tool(calls.append,iteration)
+            session.checkpoint(iteration+1,[{'answer':'done'}],{'workerOutcome':'final'})
             return 'final'
         worker=Worker(self.store,self.q,session_step=step)
         self.process(worker)
         self.process(worker)
         self.assertEqual(calls,[0])
+
+    def test_agent_checkpoint_history_is_not_overwritten(self):
+        history=[{'thought':'agent result','action':None,'observation':None,'answer':'done'}]
+        def step(task,iteration,session):
+            session.checkpoint(iteration+1,history,{'workerOutcome':'final'})
+            return 'final'
+        self.process(Worker(self.store,self.q,session_step=step))
+        cp=self.store.state.get_checkpoint('t1')
+        self.assertEqual(cp.history,history)
+        self.assertEqual(cp.version,2)
+        self.assertEqual(self.store.get_task('t1')['status'],'DONE')
+
+    def test_real_agent_loop_refund_preserves_history(self):
+        import json
+        from pathlib import Path
+        from agent.loop import LocalToolClient, make_step
+        ticket=json.loads((Path(__file__).parents[1]/'data/tickets-v0.jsonl').read_text().splitlines()[0])
+        self.store,self.q=MemoryStore(),LocalQueue()
+        self.store.create_task({'taskId':ticket['taskId'],'ticketText':ticket['ticketText']})
+        worker=Worker(self.store,self.q,session_step=make_step(LocalToolClient(self.store.state)))
+        self.q.send({'taskId':ticket['taskId'],'iteration':0})
+        for _ in range(10):
+            deliveries=self.q.receive()
+            if not deliveries: break
+            worker.process(*deliveries[0])
+        task=self.store.get_task(ticket['taskId'])
+        cp=self.store.state.get_checkpoint(ticket['taskId'])
+        self.assertEqual(task['status'],'DONE')
+        self.assertEqual(cp.history[-1]['answer'],ticket['expectedOutcome']['finalAction'])
+        self.assertEqual([h['action']['tool'] for h in cp.history if h['action']],ticket['expectedTools'])
+        rows=self.store.state.list_outbox()
+        self.assertEqual(sum(r['tool']=='issue_refund' for r in rows),1)
+        self.assertEqual(sum(r['tool']=='notify_customer' for r in rows),1)
 
 
 if __name__ == '__main__': unittest.main()
