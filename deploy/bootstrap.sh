@@ -42,9 +42,13 @@ python3.11 -m venv venv
 # 5. Settings the app reads (kept outside the code)
 cat > /etc/agent.env <<EOF
 REGION=${REGION}
+AWS_REGION=${REGION}
 INSTANCE_ID=${INSTANCE_ID}
 APP_VERSION=${APP_VERSION}
 TABLE_NAME=${TABLE_NAME}
+STATE_TABLE=${TABLE_NAME}
+TOOL_CLIENT=lambda
+MODEL_MODE=stub
 QUEUE_URL=${QUEUE_URL}
 SETUP=${SETUP}
 EOF

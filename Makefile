@@ -17,4 +17,4 @@ package-tools:
 upload:
 	python -m scripts.upload
 deploy-app:
-	@echo "TODO (Mazen, #24): upload zip and refresh instances"
+	python -m scripts.deploy_app

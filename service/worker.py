@@ -107,7 +107,13 @@ class Worker:
 
     def run_forever(self):
         while not self._stop.is_set():
-            for handle, message in self.queue.receive(max_messages=1, wait_seconds=self.poll_wait):
+            try:
+                messages = self.queue.receive(max_messages=1, wait_seconds=self.poll_wait)
+            except Exception:
+                log.exception("queue receive failed; retrying")
+                self._stop.wait(1)
+                continue
+            for handle, message in messages:
                 self.process(handle, message)
 
     def start(self):
