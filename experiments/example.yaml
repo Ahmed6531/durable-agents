@@ -1,0 +1,23 @@
+# Draft v1; paths are relative to this file. Dataset arrives from Ahmed.
+version: 1
+scenario: S1  # S0 local crash; S1 region failure; S2 after checkpoint; S3 slow then dead
+setup: B     # A restart; B durable + cold standby; C durable + warm standby
+runs: 3
+dataset: ../data/tickets-v0.jsonl
+seed: 7
+model_mode: stub
+regions:
+  A: us-east-1
+  B: us-west-2
+service_url: http://localhost:8000
+probe:
+  interval_seconds: 1
+  timeout_seconds: 2
+  duration_seconds: 120
+output_dir: ../results
+task_timeout_seconds: 120
+failure:
+  trigger: after_seconds
+  after_seconds: 10
+  crash_point: null
+  slow_seconds: 0

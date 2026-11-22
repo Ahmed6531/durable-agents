@@ -69,13 +69,29 @@ Zip layout, S3 key, bootstrap steps, systemd unit, env vars.
 ## 13. SSM parameters (Kamel + Ahmed)
 `/agents/crash-point`: none | before_intent | after_intent | after_tool | before_checkpoint. Plus a slow-down parameter.
 
-## 14. Event log (Mohamed): see agent/events.py
-ts, runId, region, taskId, iteration, event, details.
+## 14. Event log (MI): see agent/events.py and docs/metrics.md
+DRAFT additions for team approval: timestamp (ISO 8601 UTC), runId, region,
+taskId, iteration, eventType, details. Legacy ts (epoch seconds) and event aliases
+remain emitted. Existing six positional log_event arguments remain compatible;
+region/taskId/iteration may be null for experiment events. jsonl_path is a new
+reserved keyword; EVENT_LOG_PATH also configures local JSONL output. Stdout is
+always emitted; malformed events and write errors raise. Required producer event
+names, details, ordering and collection limitations are defined in metrics.md.
 
-## 15. Metrics (Mohamed): see docs/metrics.md [TODO]
-Failover time is measured from the first successful response served by region B, not the DNS change.
+## 15. Metrics (MI): see docs/metrics.md (DRAFT, approval pending)
+Failover time = first successful response completion served by B minus first
+failed probe start in the injected outage window, never DNS switching time.
+The seven definitions distinguish DONE from verified-correct completion and
+attempt retries, outbox duplicates and confirmed duplicate side effects.
 
-## 16. Experiment config + dataset format (Mohamed, Ahmed)  [TODO]
+## 16. Experiment config + dataset format (MI, Ahmed; DRAFT)
+YAML v1 is defined in docs/metrics.md with experiments/example.yaml: scenario
+S0–S3, setup A–C, runs, dataset path, seed, model mode, regions, service URL,
+probe timing, failure trigger, observation deadline and output directory.
+Dataset format and actual dataset await Ahmed. Proposed /health response for
+probe integration is HTTP 200 with {"region":"us-east-1"}; Mazen must confirm.
+These draft additions require all five approvals before contract freeze; no
+approval or merge is implied by this local implementation.
 
 ## 17. Code conventions (Ahmed)
 Python 3.12+, pytest, `make test` must pass, one reviewer per PR, short-lived branches `T24-name`.
