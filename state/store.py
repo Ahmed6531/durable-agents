@@ -1,28 +1,176 @@
-"""StateStore interface (contract owner: Ram). Implementations: in-memory, DynamoDB."""
-from abc import ABC, abstractmethod
+"""StateStore interface: the only way the agent loop and the service touch durable state.
 
-class VersionConflict(Exception): pass
-class LeaseHeld(Exception): pass
-class AlreadyExists(Exception): pass
+All timestamps are integer epoch milliseconds supplied by the store's clock, so tests can
+inject a fake clock and both implementations compare times the same way.
+"""
+from __future__ import annotations
 
-class StateStore(ABC):
-    @abstractmethod
-    def create_task(self, task_id, ticket_text, region): ...
-    @abstractmethod
-    def get_task(self, task_id): ...
-    @abstractmethod
-    def write_intent(self, task_id, iteration, intent): ...      # AlreadyExists if present
-    @abstractmethod
-    def get_effect(self, task_id, iteration): ...
-    @abstractmethod
-    def write_effect(self, task_id, iteration, effect): ...      # AlreadyExists if present
-    @abstractmethod
-    def write_checkpoint(self, task_id, expected_version, checkpoint): ...  # VersionConflict
-    @abstractmethod
-    def get_checkpoint(self, task_id): ...
-    @abstractmethod
-    def claim_lease(self, task_id, owner, ttl_s): ...            # LeaseHeld if valid lease
-    @abstractmethod
-    def renew_lease(self, task_id, owner, ttl_s): ...
-    @abstractmethod
-    def find_recoverable(self): ...  # query status index: RUNNING with expired lease
+import abc
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable, Optional
+
+# Task statuses
+NEW, RUNNING, DONE, FAILED = "NEW", "RUNNING", "DONE", "FAILED"
+STATUSES = (NEW, RUNNING, DONE, FAILED)
+
+# Lease defaults (proposed for the contracts meeting)
+LEASE_MS = 30_000          # how long a claim is valid
+RENEW_EVERY_MS = 10_000    # owner renews this often (once per iteration at least)
+TAKEOVER_MARGIN_MS = 15_000  # another worker may take over only after expiry + margin
+
+
+# ---------- exceptions ----------
+class StateStoreError(Exception):
+    """Base class for store errors."""
+
+
+class VersionConflict(StateStoreError):
+    """The stored version is not the one the caller expected."""
+
+
+class LeaseHeld(StateStoreError):
+    """Another owner holds a valid lease (or the caller no longer owns it)."""
+
+
+class AlreadyExists(StateStoreError):
+    """A write-once record (task, intent, effect, outbox) already exists."""
+
+
+class TaskNotFound(StateStoreError):
+    """No task with this id."""
+
+
+# ---------- records ----------
+@dataclass
+class Task:
+    task_id: str
+    ticket_text: str
+    status: str = NEW
+    owner_region: Optional[str] = None
+    iteration: int = 0
+    version: int = 0
+    lease_owner: Optional[str] = None
+    lease_expires_at: Optional[int] = None
+    lease_epoch: int = 0          # +1 on every takeover by a different owner
+    created_at: int = 0
+    updated_at: int = 0
+
+
+@dataclass
+class Checkpoint:
+    task_id: str
+    iteration: int
+    history: list[dict[str, Any]] = field(default_factory=list)  # [{thought, action, observation}]
+    last_result: Any = None
+    version: int = 0
+
+
+@dataclass
+class Lease:
+    task_id: str
+    owner: str
+    region: str
+    expires_at: int
+    epoch: int
+
+
+def system_clock_ms() -> int:
+    return int(time.time() * 1000)
+
+
+# ---------- interface ----------
+class StateStore(abc.ABC):
+    def __init__(
+        self,
+        clock: Callable[[], int] = system_clock_ms,
+        lease_ms: int = LEASE_MS,
+        takeover_margin_ms: int = TAKEOVER_MARGIN_MS,
+    ):
+        self.clock = clock
+        self.lease_ms = lease_ms
+        self.takeover_margin_ms = takeover_margin_ms
+
+    # tasks
+    @abc.abstractmethod
+    def create_task(self, task_id: str, ticket_text: str) -> Task:
+        """Create a NEW task. Raises AlreadyExists."""
+
+    @abc.abstractmethod
+    def get_task(self, task_id: str) -> Optional[Task]:
+        """Return the task or None."""
+
+    @abc.abstractmethod
+    def set_status(self, task_id: str, status: str, expected_version: int) -> int:
+        """Change status if version matches. Returns new version. Raises VersionConflict, TaskNotFound."""
+
+    # checkpoints
+    @abc.abstractmethod
+    def save_checkpoint(self, checkpoint: Checkpoint, expected_version: int) -> int:
+        """Write checkpoint and bump task version/iteration atomically, only if the task's
+        version equals expected_version. Returns new version. Raises VersionConflict, TaskNotFound."""
+
+    @abc.abstractmethod
+    def get_checkpoint(self, task_id: str) -> Optional[Checkpoint]:
+        """Latest checkpoint or None."""
+
+    # intent / effect (write once per task+iteration)
+    @abc.abstractmethod
+    def record_intent(self, task_id: str, iteration: int, data: dict) -> None:
+        """Raises AlreadyExists."""
+
+    @abc.abstractmethod
+    def get_intent(self, task_id: str, iteration: int) -> Optional[dict]:
+        ...
+
+    @abc.abstractmethod
+    def record_effect(self, task_id: str, iteration: int, data: dict) -> None:
+        """Raises AlreadyExists."""
+
+    @abc.abstractmethod
+    def get_effect(self, task_id: str, iteration: int) -> Optional[dict]:
+        ...
+
+    # leases
+    @abc.abstractmethod
+    def claim_lease(self, task_id: str, owner: str, region: str) -> Lease:
+        """Grant if free, already ours, or expired for longer than the takeover margin.
+        Raises LeaseHeld, TaskNotFound."""
+
+    @abc.abstractmethod
+    def renew_lease(self, task_id: str, owner: str) -> Lease:
+        """Extend our lease. Raises LeaseHeld if we no longer own it."""
+
+    @abc.abstractmethod
+    def release_lease(self, task_id: str, owner: str) -> None:
+        """Drop our lease. Raises LeaseHeld if we do not own it."""
+
+    def check_lease(self, task_id: str, owner: str) -> bool:
+        """Call before every tool call: True only if we own an unexpired lease."""
+        t = self.get_task(task_id)
+        return bool(t and t.lease_owner == owner and t.lease_expires_at is not None
+                    and self.clock() < t.lease_expires_at)
+
+    # recovery
+    @abc.abstractmethod
+    def find_recoverable(self) -> list[Task]:
+        """RUNNING tasks with no lease or a lease expired for longer than the takeover margin."""
+
+    # outbox (written once per idempotency key)
+    @abc.abstractmethod
+    def put_outbox(self, idempotency_key: str, record: dict) -> None:
+        """Raises AlreadyExists."""
+
+    @abc.abstractmethod
+    def get_outbox(self, idempotency_key: str) -> Optional[dict]:
+        ...
+
+    @abc.abstractmethod
+    def list_outbox(self) -> list[dict]:
+        ...
+
+    # helper shared by implementations
+    def _takeover_allowed(self, t: Task, owner: str, now: int) -> bool:
+        if t.lease_owner is None or t.lease_owner == owner:
+            return True
+        return t.lease_expires_at is not None and now >= t.lease_expires_at + self.takeover_margin_ms
