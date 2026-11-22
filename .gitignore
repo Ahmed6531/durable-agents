@@ -7,3 +7,5 @@ __pycache__/
 .env
 results/
 .DS_Store
+build/
+.pytest_cache/

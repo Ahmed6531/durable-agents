@@ -53,6 +53,23 @@ Input: history, taskId, iteration. Output: Action(tool,args) | Final(answer). St
 Request: {key, tool, args}. key = `taskId#iteration#tool`, never from model output.
 Response: {ok, result, replayed}. Errors: INVALID_ARGS, NOT_ALLOWED, TRANSIENT.
 Money-changing tools: issue_refund, notify_customer. Outbox row key = idempotency key, written once.
+
+Implemented in tools/ (T19). Lambda `agent-<tool with dashes>-<use1|usw2>`, handler `tools.<tool>.handler`, zip from `make package-tools`.
+- Error response: `{"ok": false, "error": {"code": "...", "message": "..."}, "replayed": false}`. Only TRANSIENT may be retried, always with the same key.
+- A repeated key returns the stored result with `replayed: true`, whatever args it carries.
+
+| Tool | args | result |
+|---|---|---|
+| lookup_payment | orderId | `{found, orderId, amount, currency, status, customerId}` (`{found: false}` if unknown) |
+| check_refund_policy | orderId, amount | `{allowed, reason, limit}` |
+| issue_refund | orderId, amount | `{refundId, orderId, amount, status: "refunded"}`; NOT_ALLOWED with the policy reason |
+| notify_customer | orderId, message (1–1000 chars) | `{messageId, orderId, delivered: true}` |
+
+Policy reasons: ok, unknown_order, payment_failed, disputed, already_refunded, exceeds_paid, above_limit (limit $100). Orders: tools/payments.py.
+
+Outbox record (what `GET /outbox` lists, from `store.list_outbox()`):
+`{idempotencyKey, key, taskId, iteration, tool, args, result, region, createdAt (epoch ms)}`.
+`GET /outbox` → `200 {"count": N, "items": [record, ...]}`, optional `?taskId=` filter.
 NOTE: the outbox is in the Global Table, so the key is atomic per region only (see risk 2).
 
 ## 9. HTTP API (Mazen)  [TODO: examples]
