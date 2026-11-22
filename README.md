@@ -43,5 +43,50 @@ Set `EVENT_LOG_PATH=results/<run>/events-<region>.jsonl` or pass `jsonl_path=` t
 append locally as well as emit JSON to stdout. Use separate files per process.
 See [metrics and event contracts](docs/metrics.md) and the draft
 [experiment configuration](experiments/example.yaml). Configuration is documented
-for Day 2; there is no experiment runner or metrics calculator yet. Team approval
-of metric definitions, event/config additions and the health response is pending.
+for the Day 2 runner described below. Team approval of metric definitions,
+event/config additions and the health response is pending.
+
+## Day 2: local measurement workflow
+
+Activate `.venv` first. All outputs under `results/` are ignored by Git.
+
+```sh
+# Two hand-calculated inputs: JSON plus companion CSV output
+python experiments/metrics.py --events tests/fixtures/normal.jsonl --output results/normal.json
+python experiments/metrics.py --events tests/fixtures/recovery.jsonl --probe tests/fixtures/recovery-probe.csv --output results/recovery.json
+
+# Real localhost HTTP requests; synthetic service and failure, no AWS calls
+python experiments/run_experiment.py --local --scenario S1 --setup B --runs 1
+
+# Standalone local API: prints its assigned port; Ctrl+C stops it
+python -m experiments.local_api --port 0
+
+# Serve the static dashboard in another terminal
+python -m http.server 8080 --bind 127.0.0.1 --directory dashboard
+```
+
+Open `http://127.0.0.1:8080` for mock mode. Select **HTTP API**, paste the
+printed local API URL, and refresh (or use `?api=http://127.0.0.1:<port>`).
+An empty API has no tasks; submit one to populate the dashboard:
+
+```sh
+curl -i -H 'Content-Type: application/json' -d '{"taskId":"demo-1","ticketText":"Synthetic payment ticket"}' http://127.0.0.1:<port>/tasks
+```
+
+The CLI's `--local` server is temporary and stops after the run. Use the
+standalone API for dashboard exploration. Its response shapes are provisional;
+this simulator is isolated from Mazen's future production service.
+
+Run checks with Python 3.11 and Node (no npm packages or frontend build):
+
+```sh
+python -m pytest -q tests/test_metrics.py tests/test_local_api.py tests/test_runner.py tests/test_dashboard.py
+node --test tests/dashboard.test.cjs
+make test
+python -m compileall -q agent experiments service state tests
+python -m pip check
+```
+
+See [Day 2 integration notes](docs/day2.md) for supported inputs, output meanings,
+local-simulation limits and remaining team dependencies. Independent calculations
+for both fixtures are in [tests/fixtures/README.md](tests/fixtures/README.md).

@@ -240,3 +240,11 @@ No schema validator or runner is added on Day 1. Agree the response shape, produ
 events, dataset and config with the owners before freezing contracts. Day 2 can
 start with hand-checked event fixtures/calculator, then a mock-backed runner and
 mock-backed dashboard; live runs wait for the service, agent, tools and injectors.
+
+## Day 2 implementation
+
+The calculator and local runner are now implemented. See [day2.md](day2.md) for
+CLI/output details, explicit per-kind audit coverage, baseline configuration,
+provisional HTTP shapes and simulator limitations. The independently calculated
+reference fixtures are documented in [tests/fixtures/README.md](../tests/fixtures/README.md).
+All additions remain subject to team sign-off; local runs are not AWS measurements.
