@@ -1,0 +1,24 @@
+version: 1
+scenario: S1
+setup: B
+runs: 1
+dataset: local-tickets.jsonl
+seed: 7
+model_mode: stub
+regions:
+  A: us-east-1
+  B: us-west-2
+service_url: http://127.0.0.1:8000
+probe:
+  interval_seconds: 0.05
+  timeout_seconds: 0.2
+  duration_seconds: 1
+output_dir: ../results/local
+task_timeout_seconds: 1
+request_timeout_seconds: 0.2
+poll_interval_seconds: 0.03
+failure:
+  trigger: after_seconds
+  after_seconds: 0.08
+  crash_point: null
+  slow_seconds: 0

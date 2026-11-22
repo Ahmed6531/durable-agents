@@ -1,0 +1,2 @@
+{"taskId":"local-01","ticketText":"Synthetic refund within limit","expectedTools":[],"expectedOutcome":{"message":"simulated completion"},"simulatedOutcome":{"message":"simulated completion"}}
+{"taskId":"local-02","ticketText":"Synthetic outcome mismatch","expectedTools":[],"expectedOutcome":{"message":"refund denied"},"simulatedOutcome":{"message":"simulated completion"}}

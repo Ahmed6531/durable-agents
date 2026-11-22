@@ -6,5 +6,6 @@ __pycache__/
 *.zip
 .env
 results/
+.DS_Store
 build/
 .pytest_cache/

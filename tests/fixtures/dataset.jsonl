@@ -1,0 +1,3 @@
+{"taskId": "t1", "ticketText": "Synthetic fixture ticket", "expectedTools": [], "expectedOutcome": {"ok": true}}
+{"taskId": "t2", "ticketText": "Synthetic fixture ticket", "expectedTools": [], "expectedOutcome": {"ok": true}}
+{"taskId": "t3", "ticketText": "Synthetic fixture ticket", "expectedTools": [], "expectedOutcome": {"ok": true}}
