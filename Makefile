@@ -1,4 +1,4 @@
-.PHONY: test demo run package upload deploy-app
+.PHONY: test demo run package package-tools upload deploy-app
 test:
 	python -m pytest -q tests
 demo:
@@ -9,6 +9,9 @@ run:
 # One reproducible zip per commit: build/app-<git sha>.zip (runtime code only)
 package:
 	python -m scripts.package
+# Payment tool Lambdas: build/tools.zip (tools/ + state/), deployed by infra/lambdas.tf
+package-tools:
+	python -m scripts.package tools
 # Same zip to every region's bucket, never overwrites a version.
 # Needs ARTIFACT_BUCKETS=us-east-1=<bucket A>,us-west-2=<bucket B> and AWS_PROFILE=durable
 upload:
