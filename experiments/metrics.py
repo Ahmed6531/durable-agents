@@ -162,6 +162,8 @@ def calculate_run(events, probes, config):
         kind, details = event["eventType"], event["details"]
         identity = details.get("attemptId") or details.get("effectId")
         if identity:
+            if not isinstance(identity, str) or not identity.strip():
+                raise ValueError("operation IDs must be nonempty strings")
             key = (kind, event["taskId"], event["iteration"], identity)
             if key in operation_ids:
                 if operation_ids[key]["details"] != details:
@@ -180,7 +182,15 @@ def calculate_run(events, probes, config):
     complete = end.get("collectionComplete") is True
     deadline = timestamp(end.get("observationEnd", ends[0]["timestamp"])) if ends else None
     task_ids = set(ids)
+    iteration_events = {"iteration_started", "iteration_completed", "tool_started", "tool_completed", "tool_failed",
+                        "model_started", "model_completed", "model_failed", "intent_recorded", "effect_recorded",
+                        "checkpoint_saved", "outbox_written", "side_effect_applied", "divergence_checked"}
+    task_events = iteration_events | {"task_done", "task_failed", "task_resumed", "outcome_verified", "task_submitted"}
     for event in events:
+        if event["eventType"] in task_events and event["taskId"] is None:
+            raise ValueError(f"{event['eventType']} needs taskId")
+        if event["eventType"] in iteration_events and event["iteration"] is None:
+            raise ValueError(f"{event['eventType']} needs iteration")
         if event["taskId"] is not None and event["taskId"] not in task_ids and event["eventType"] != "task_submission_failed":
             raise ValueError(f"{event['eventType']} references task outside manifest")
     done = {}
@@ -211,6 +221,8 @@ def calculate_run(events, probes, config):
     for failure in failures:
         d = failure["details"]
         failure_id = d["failureId"]
+        if not isinstance(failure_id, str) or not failure_id or not isinstance(d.get("affectedTaskIds"), list):
+            raise ValueError("failure needs string failureId and affectedTaskIds list")
         if failure_id in failover:
             raise ValueError("duplicate failureId")
         start = timestamp(failure["timestamp"])
@@ -277,7 +289,7 @@ def calculate_run(events, probes, config):
                                   ("side_effects", "side_effect_applied", "effectId")):
         observations = by_type[kind]
         for e in observations:
-            if not e["details"].get("key") or not e["details"].get(identity):
+            if any(not isinstance(e["details"].get(field), str) or not e["details"][field].strip() for field in ("key", identity)):
                 raise ValueError(f"{kind} needs key and {identity}")
         counts = Counter(e["details"]["key"] for e in observations)
         # Missing executor/write audit cannot prove zero physical duplicates.
@@ -293,7 +305,8 @@ def calculate_run(events, probes, config):
         if key in compared:
             raise ValueError("multiple divergence decisions for one replay")
         compared.add(key)
-        if not {"originalAction", "resumedAction", "originalAttemptId", "resumedAttemptId"} <= d.keys():
+        if (any(d.get(field) is None for field in ("originalAction", "resumedAction"))
+                or any(not isinstance(d.get(field), str) or not d[field] for field in ("originalAttemptId", "resumedAttemptId"))):
             uncomparable += 1
             continue
         differs = canonical(d["originalAction"]) != canonical(d["resumedAction"])

@@ -219,3 +219,23 @@ def test_estimates_need_sources_and_json_boolean_is_not_a_number():
     comparison = next(e for e in events if e["eventType"] == "divergence_checked" and not e["details"]["diverged"])
     comparison["details"].update(originalAction={"args":1}, resumedAction={"args":True}, diverged=True)
     assert metrics(events, probes)["divergence_percent"]["value"] == 100
+
+
+def test_null_decision_is_uncomparable_and_missing_task_cannot_affect_rate():
+    events, probes = fixture()
+    decision = next(e for e in events if e["eventType"] == "divergence_checked" and e["details"]["diverged"])
+    decision["details"]["originalAction"] = None
+    result = metrics(events, probes)["divergence_percent"]
+    assert result["value"] == 0 and result["comparable"] == 1 and result["uncomparable"] == 1
+    decision["taskId"] = None
+    invalid = calculate(events, probes)["runs"]["recovery"]
+    assert not invalid["valid"] and "needs taskId" in invalid["error"]
+
+
+@pytest.mark.parametrize("kind,field,value", [("tool_started", "attemptId", True),
+    ("outbox_written", "key", 1), ("failure_injected", "affectedTaskIds", "t1")])
+def test_invalid_identifier_evidence_does_not_produce_counts(kind, field, value):
+    events, probes = fixture()
+    next(e for e in events if e["eventType"] == kind)["details"][field] = value
+    run = calculate(events, probes)["runs"]["recovery"]
+    assert not run["valid"] and "error" in run
