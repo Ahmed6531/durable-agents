@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from service.queue import make_queue
-from service.store import MemoryStore
+from service.store import make_store, StateStoreView
 from service.worker import Worker
 
 REGION = os.environ.get("REGION", "local")
@@ -23,10 +23,15 @@ class TaskIn(BaseModel):
     ticketText: str = Field(min_length=1)
 
 
-def create_app(store=None, queue=None, start_worker=True):
-    store = store or MemoryStore()
+def create_app(store=None, queue=None, start_worker=True, step=None, session_step=None):
+    store = store if store is not None else make_store()
+    if not isinstance(store, StateStoreView):
+        store = StateStoreView(store)
     queue = queue or make_queue()  # SQS on EC2 (QUEUE_URL set), local queue on a laptop
-    worker = Worker(store, queue)
+    options = {'session_step': session_step}
+    if step is not None:
+        options['step'] = step
+    worker = Worker(store, queue, **options)
 
     @asynccontextmanager
     async def lifespan(app):
