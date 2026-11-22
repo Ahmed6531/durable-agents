@@ -55,7 +55,8 @@ def server():
     (404, b'not found', "http_404;malformed_json", ""),
     (200, b'not json', "malformed_json", ""),
     (200, b'{"region":"us-east-1","value":NaN}', "malformed_json", ""),
-    (200, b'[' * 2000 + b']' * 2000, "malformed_json", ""),
+    # Python 3.11 fails to parse this (malformed_json); 3.12+ parses it as a list (missing_region)
+    (200, b'[' * 2000 + b']' * 2000, ("malformed_json", "missing_region"), ""),
     (200, b'{"region":"\\ud800"}', "invalid_region", ""),
     (200, b'\xff', "malformed_json", ""),
     (200, b'{}', "missing_region", ""),
@@ -71,8 +72,9 @@ def test_response_classification(server, status, body, error, region):
     row = probe.probe_once(url + "/health", 1, "r1", 1)
     assert paths == ["/health"]
     assert row["statusCode"] == status
-    assert row["region"] == region and row["error"] == error
-    assert row["success"] is (not error)
+    allowed = error if isinstance(error, tuple) else (error,)
+    assert row["region"] == region and row["error"] in allowed
+    assert row["success"] is (allowed == ("",))
     assert row["runId"] == "r1" and row["sequence"] == 1
     start, end = (datetime.fromisoformat(row[key]) for key in ("timestamp", "completedAt"))
     assert start.utcoffset() == end.utcoffset() == timedelta(0)
