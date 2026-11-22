@@ -119,3 +119,13 @@ def test_threads_produce_complete_lines(tmp_path, capsys):
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     assert sorted(row["iteration"] for row in rows) == list(range(30))
     assert len(capsys.readouterr().out.splitlines()) == 30
+
+
+def test_unterminated_existing_jsonl_is_preserved_and_rejected(tmp_path, capsys):
+    path = tmp_path / "events.jsonl"
+    original = b'{"runId":"crashed"'
+    path.write_bytes(original)
+    with pytest.raises(ValueError, match="newline"):
+        log_event("r", event="run_started", jsonl_path=path)
+    assert path.read_bytes() == original
+    assert capsys.readouterr().out == ""

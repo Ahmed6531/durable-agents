@@ -47,6 +47,8 @@ do not blindly retry. Files are UTF-8. Use separate files per process/region;
 the helper serializes threads in one process, not distributed writers. Flush
 preserves completed writes on Ctrl+C, not power loss; a killed process may leave
 a truncated last line. A reader must flag that line and mark coverage incomplete.
+The logger refuses to append to a nonempty file without a final newline, preserving
+its bytes so the damaged tail can be reviewed/repaired before logging resumes.
 
 Ordering is file order within a process; timestamps are not a distributed total
 order. Synchronize host clocks; retain region, attempt IDs and lease epochs.

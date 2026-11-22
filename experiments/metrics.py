@@ -4,7 +4,7 @@ import csv
 import json
 import math
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,8 +14,15 @@ if __package__ in (None, ""):
 from experiments.probe import COLUMNS, _reject_json_constant
 
 
+def finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("JSON number exceeds finite range")
+    return value
+
+
 def read_json(text):
-    return json.loads(text, parse_constant=_reject_json_constant)
+    return json.loads(text, parse_constant=_reject_json_constant, parse_float=finite_float)
 
 
 def canonical(value):
@@ -166,7 +173,7 @@ def calculate_run(events, probes, config):
                 raise ValueError("operation IDs must be nonempty strings")
             key = (kind, event["taskId"], event["iteration"], identity)
             if key in operation_ids:
-                if operation_ids[key]["details"] != details:
+                if canonical(operation_ids[key]["details"]) != canonical(details):
                     raise ValueError(f"conflicting {kind} operation {identity}")
                 continue
             operation_ids[key] = event
@@ -181,6 +188,8 @@ def calculate_run(events, probes, config):
         raise ValueError("taskIds must be unique strings")
     complete = end.get("collectionComplete") is True
     deadline = timestamp(end.get("observationEnd", ends[0]["timestamp"])) if ends else None
+    if deadline is not None and deadline < timestamp(starts[0]["timestamp"]):
+        raise ValueError("observationEnd precedes run start")
     task_ids = set(ids)
     iteration_events = {"iteration_started", "iteration_completed", "tool_started", "tool_completed", "tool_failed",
                         "model_started", "model_completed", "model_failed", "intent_recorded", "effect_recorded",
@@ -204,6 +213,11 @@ def calculate_run(events, probes, config):
             raise ValueError("outcome_verified needs correctness and expected/actual evidence")
         if d["correct"] != (canonical(d["expectedOutcome"]) == canonical(d["actualOutcome"])):
             raise ValueError("correctness flag conflicts with expected/actual outcomes")
+        observed = done.get(event["taskId"], {}).get("details", {})
+        if "actualOutcome" in observed and canonical(observed["actualOutcome"]) != canonical(d["actualOutcome"]):
+            raise ValueError("verification conflicts with DONE outcome")
+        if meta.get("datasetHash") is not None and meta["datasetHash"] != d["datasetHash"]:
+            raise ValueError("verification conflicts with run datasetHash")
         if event["taskId"] in verified and verified[event["taskId"]] != d["correct"]:
             raise ValueError("conflicting outcome verification")
         verified[event["taskId"]] = d["correct"]
@@ -226,6 +240,8 @@ def calculate_run(events, probes, config):
         if failure_id in failover:
             raise ValueError("duplicate failureId")
         start = timestamp(failure["timestamp"])
+        if deadline is not None and start > deadline:
+            raise ValueError("failure outside observation window")
         window_end = min([timestamp(e["timestamp"]) for e in failures if timestamp(e["timestamp"]) > start] +
                          ([deadline] if deadline else [datetime.max.replace(tzinfo=timezone.utc)]))
         if meta.get("scenario", config.get("scenario")) == "S0":
@@ -234,15 +250,17 @@ def calculate_run(events, probes, config):
             failed = [p for p in probes if start <= timestamp(p["timestamp"]) <= window_end and p["success"] == "false"]
             first = min(failed, key=lambda p: timestamp(p["timestamp"])) if failed else None
             region_b = meta.get("regions", config.get("regions", {})).get("B")
+            if not isinstance(region_b, str) or not region_b.strip():
+                region_b = None
             answered = [p for p in probes if first and region_b and p["success"] == "true" and p["region"] == region_b
                         and timestamp(first["timestamp"]) <= timestamp(p["completedAt"]) <= window_end]
             if answered:
                 seconds = (min(timestamp(p["completedAt"]) for p in answered) - timestamp(first["timestamp"])).total_seconds()
                 failover[failure_id] = measurement(seconds, "complete")
             else:
-                bound = (window_end - timestamp(first["timestamp"])).total_seconds() if first and deadline else None
+                bound = (window_end - timestamp(first["timestamp"])).total_seconds() if first and region_b and deadline else None
                 failover[failure_id] = measurement(status="censored" if bound is not None else "unknown",
-                                                   reason="no failed probe or later B success", lower_bound_seconds=bound)
+                                                   reason="missing B region, failed probe or later B success", lower_bound_seconds=bound)
         recovery[failure_id], recovery_bounds[failure_id] = {}, {}
         for task in d["affectedTaskIds"]:
             if task not in task_ids:
@@ -250,10 +268,10 @@ def calculate_run(events, probes, config):
             completed = done.get(task)
             if completed and timestamp(completed["timestamp"]) < start:
                 continue
-            seconds = (timestamp(completed["timestamp"]) - start).total_seconds() if completed and timestamp(completed["timestamp"]) <= window_end else None
+            seconds = (timestamp(completed["timestamp"]) - start).total_seconds() if completed else None
             recovery[failure_id][task] = seconds
             if seconds is None:
-                recovery_bounds[failure_id][task] = (window_end - start).total_seconds() if deadline else None
+                recovery_bounds[failure_id][task] = (deadline - start).total_seconds() if deadline else None
     metrics["failover_time_seconds"] = measurement(failover or None, "complete" if failures else ("not_applicable" if complete else "unknown"),
                                                    None if failures else "no injected failure")
     metrics["task_recovery_seconds"] = measurement(recovery or None,
@@ -288,13 +306,14 @@ def calculate_run(events, probes, config):
                                   ("outbox_records", "outbox_written", "effectId"),
                                   ("side_effects", "side_effect_applied", "effectId")):
         observations = by_type[kind]
+        counts = defaultdict(set)
         for e in observations:
             if any(not isinstance(e["details"].get(field), str) or not e["details"][field].strip() for field in ("key", identity)):
                 raise ValueError(f"{kind} needs key and {identity}")
-        counts = Counter(e["details"]["key"] for e in observations)
+            counts[e["details"]["key"]].add(e["details"][identity])
         # Missing executor/write audit cannot prove zero physical duplicates.
         covered = complete and end.get("auditCoverage", {}).get(label) is True
-        duplicates[label] = sum(max(c - 1, 0) for c in counts.values()) if covered else None
+        duplicates[label] = sum(max(len(ids) - 1, 0) for ids in counts.values()) if covered else None
     metrics["duplicate_executions"] = measurement(duplicates, "complete" if all(v is not None for v in duplicates.values()) else "partial",
                                                    None if all(v is not None for v in duplicates.values()) else "unknown counts require complete per-kind auditCoverage")
     comparable, divergent, uncomparable = 0, 0, 0
@@ -346,6 +365,8 @@ def calculate_run(events, probes, config):
 
 def write_results(result, output):
     output = Path(output)
+    if output.suffix != ".json":
+        raise ValueError("output must use .json; a companion .csv is also written")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     with output.with_suffix(".csv").open("w", newline="", encoding="utf-8") as stream:
@@ -361,9 +382,13 @@ def main(argv=None):
     parser.add_argument("--events", nargs="+", required=True)
     parser.add_argument("--probe")
     parser.add_argument("--config")
-    parser.add_argument("--output", required=True)
+    parser.add_argument("--output", required=True, help="JSON path ending .json; also writes companion CSV")
     args = parser.parse_args(argv)
     try:
+        output = Path(args.output).resolve()
+        inputs = [*args.events, *([args.probe] if args.probe else []), *([args.config] if args.config else [])]
+        if {output, output.with_suffix(".csv")} & {Path(path).resolve() for path in inputs}:
+            raise ValueError("output must not overwrite input files")
         config = {}
         if args.config:
             from experiments.config import load_config

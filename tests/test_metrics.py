@@ -239,3 +239,89 @@ def test_invalid_identifier_evidence_does_not_produce_counts(kind, field, value)
     next(e for e in events if e["eventType"] == kind)["details"][field] = value
     run = calculate(events, probes)["runs"]["recovery"]
     assert not run["valid"] and "error" in run
+
+
+def test_verification_cannot_contradict_done_or_dataset():
+    events, _ = fixture("normal")
+    next(e for e in events if e["eventType"] == "task_done" and e["taskId"] == "t1")["details"]["actualOutcome"] = {"ok": False}
+    run = calculate(events)["runs"]["normal"]
+    assert not run["valid"] and "error" in run
+    events, _ = fixture("normal")
+    next(e for e in events if e["eventType"] == "run_started")["details"]["datasetHash"] = "different-dataset"
+    assert not calculate(events)["runs"]["normal"]["valid"]
+
+
+def test_conflicting_json_types_under_same_attempt_are_not_deduplicated():
+    events, probes = fixture()
+    original = next(e for e in events if e["eventType"] == "tool_started")
+    events = [e for e in events if e is original or e["eventType"] != "tool_started"
+              or e["details"].get("attemptId") != original["details"]["attemptId"]]
+    original["details"]["argument"] = True
+    assert calculate(events, probes)["runs"]["recovery"]["valid"]
+    duplicate = copy.deepcopy(original)
+    duplicate["details"]["argument"] = 1
+    assert not calculate(events + [duplicate], probes)["runs"]["recovery"]["valid"]
+
+
+def test_json_numeric_overflow_is_rejected():
+    from experiments.metrics import read_json
+    with pytest.raises(ValueError):
+        read_json('{"outcome":1e999}')
+
+
+def test_each_failure_measures_recovery_to_done_or_run_end():
+    events, probes = fixture()
+    later = copy.deepcopy(next(e for e in events if e["eventType"] == "failure_injected"))
+    later["timestamp"] = "2026-11-22T12:00:18+00:00"
+    later["details"].update(failureId="f2", affectedTaskIds=["t1", "t3"])
+    result = metrics(events + [later], probes)["task_recovery_seconds"]
+    assert result["value"]["f1"] == {"t1": 10, "t2": 15, "t3": None}
+    assert result["value"]["f2"] == {"t1": 2, "t3": None}
+    assert result["lower_bounds"] == {"f1": {"t3": 20}, "f2": {"t3": 12}}
+
+
+@pytest.mark.parametrize("change", ["late_failure", "negative_window"])
+def test_invalid_windows_cannot_report_negative_recovery_bounds(change):
+    events, probes = fixture()
+    if change == "late_failure":
+        next(e for e in events if e["eventType"] == "failure_injected")["timestamp"] = "2026-11-22T12:00:40+00:00"
+    else:
+        next(e for e in events if e["eventType"] == "run_finished")["details"]["observationEnd"] = "2026-11-22T11:59:59+00:00"
+    result = calculate(events, probes)["runs"]["recovery"]
+    assert not result["valid"] and "error" in result
+
+
+def test_output_csv_cannot_replace_its_json_or_an_input(tmp_path):
+    from experiments.metrics import write_results
+    output = tmp_path / "metrics.csv"
+    with pytest.raises(ValueError, match=".json"):
+        write_results({"runs": {}}, output)
+    assert not output.exists()
+    probe = tmp_path / "metrics.csv"
+    original = (FIXTURES / "recovery-probe.csv").read_bytes()
+    probe.write_bytes(original)
+    result = subprocess.run([sys.executable, "experiments/metrics.py", "--events", str(FIXTURES / "recovery.jsonl"),
+                             "--probe", str(probe), "--output", str(tmp_path / "metrics.json")],
+                            capture_output=True, text=True, timeout=5)
+    assert result.returncode == 1 and "overwrite input" in result.stderr
+    assert probe.read_bytes() == original
+
+
+@pytest.mark.parametrize("kind,label", [("side_effect_applied", "side_effects"), ("outbox_written", "outbox_records")])
+def test_physical_duplicates_count_distinct_effect_ids_even_with_attempt_metadata(kind, label):
+    events, probes = fixture()
+    original = next(e for e in events if e["eventType"] == kind)
+    original["details"]["attemptId"] = "physical-audit-original"
+    replica = copy.deepcopy(original)
+    replica["details"]["attemptId"] = "physical-audit-replay"
+    result = metrics(events + [replica], probes)
+    assert result["duplicate_executions"]["value"][label] == 1
+
+
+@pytest.mark.parametrize("region", [None, 42, ""])
+def test_missing_b_region_cannot_assert_failover_censoring_bound(region):
+    events, probes = fixture()
+    next(e for e in events if e["eventType"] == "run_started")["details"]["regions"] = {"B": region}
+    result = metrics(events, probes)["failover_time_seconds"]["value"]["f1"]
+    assert result["value"] is None and result["status"] == "unknown"
+    assert result["lower_bound_seconds"] is None

@@ -72,3 +72,12 @@ def test_missing_unknown_duplicate_and_failure(api_server):
     with api_server.lock:
         api_server.fail_until = 0
     assert request_json(url, "/health")["region"] == "us-west-2"
+
+
+def test_numeric_overflow_cannot_poison_task_collection(api_server):
+    request = Request(api_server.url + "/tasks", data=b'{"taskId":"overflow","ticketText":"x","simulation":{"outcome":1e999}}',
+                      headers={"Content-Type":"application/json"})
+    with pytest.raises(HTTPError) as error:
+        urlopen(request, timeout=1)
+    assert error.value.code == 400
+    assert request_json(api_server.url, "/tasks")["tasks"] == []

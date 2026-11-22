@@ -90,21 +90,24 @@ duplicates, divergence and cost remain unknown without their producer evidence.
 
 `python experiments/metrics.py --events FILE [FILE ...] --probe probe.csv --config experiments/local.yaml --output results/metrics.json`
 
-JSONL is validated and grouped by runId; timestamps must be timezone-aware. Legacy
+The output path must end in .json; the companion .csv must not collide with an
+input file. JSONL is validated and grouped by runId; timestamps must be timezone-aware. Legacy
 numeric ts/event aliases are accepted as input. Unknown future event names are
 retained without being counted. Identical deliveries are removed; per-operation
 attemptId/effectId also reconcile re-delivery with a changed timestamp or regional
 replicated copy. Conflicting payloads under one operation ID invalidate the run
 instead of double-counting. Events are sorted by time; no cross-host ordering
 stronger than synchronized UTC is claimed. Blank/truncated/malformed lines,
-nonfinite JSON constants, missing files, invalid probe rows and semantic conflicts
-are reported. Input errors invalidate affected calculations conservatively; JSON
+nonfinite JSON constants or numeric overflow, missing files, invalid probe rows and semantic conflicts
+are reported. Verification must agree with any recorded DONE outcome and run
+datasetHash; otherwise the run is invalid. Input errors invalidate affected calculations conservatively; JSON
 null means unknown, never an assumed zero. The CLI exits nonzero on input errors.
 A genuinely absent metric (such as cost) is normal and remains unknown.
 
 Results contain `runs[runId].metrics`, seven named objects with value, status and
 reason. Nested failureId/task keys retain per-task and per-failure observations.
-Recovery has explicit censoring bounds. CSV has runId, metric, status, JSON-encoded
+Recovery has explicit censoring bounds at run end. Each failure's recovery time
+uses its first subsequent DONE; a later injection does not erase that observation. CSV has runId, metric, status, JSON-encoded
 value and reason; complex values are not flattened into misleading averages.
 No aggregation across scenarios/setups is attempted in T20.
 

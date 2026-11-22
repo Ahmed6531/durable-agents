@@ -203,3 +203,60 @@ def test_runner_ctrl_c_saves_partial_artifacts_and_closes_api(tmp_path):
         if process.poll() is None:
             process.kill()
             process.communicate()
+
+
+def test_server_shutdown_during_run_preserves_partial_results(api_server, tmp_path):
+    from experiments.local_api import Handler
+
+    class ShutdownHandler(Handler):
+        def do_GET(self):
+            super().do_GET()
+            if self.path.startswith("/tasks/"):
+                self.server.shutdown()
+                self.server.server_close()
+
+    api_server.RequestHandlerClass = ShutdownHandler
+    config = local_config(tmp_path, service_url=api_server.url)
+    config["failure"]["trigger"] = "none"
+    config["probe"]["duration_seconds"] = 0.3
+    summary = run_one(config)
+    assert not summary["valid"] and summary["errors"]
+    output = Path(summary["output"])
+    assert json.loads((output / "tasks.json").read_text())
+    assert (output / "metrics.json").exists() and (output / "client-events.jsonl").exists()
+    with pytest.raises(RuntimeError):
+        request_json(summary["apiUrl"], "/health", timeout=0.1)
+
+
+def test_partial_submission_failure_keeps_accepted_manifest(api_server, tmp_path):
+    from experiments.local_api import Handler
+
+    class PartialHandler(Handler):
+        def do_POST(self):
+            if len(self.server.tasks) == 1:
+                self.reply(409, {"error":"deliberate second submission rejection"})
+            else:
+                super().do_POST()
+
+    api_server.RequestHandlerClass = PartialHandler
+    config = local_config(tmp_path, service_url=api_server.url)
+    config["failure"]["trigger"] = "none"
+    config["probe"]["duration_seconds"] = 0.7
+    summary = run_one(config)
+    assert not summary["valid"] and any("409" in error for error in summary["errors"])
+    output = Path(summary["output"])
+    events = [json.loads(line) for line in (output / "client-events.jsonl").read_text().splitlines()]
+    manifest = next(e for e in events if e["eventType"] == "run_started")
+    assert manifest["details"]["taskIds"] == ["local-01"]
+    assert len(json.loads((output / "tasks.json").read_text())) == 1
+
+
+@pytest.mark.parametrize("change", [dict(version=True), dict(regions={"A":"same","B":"same"}),
+    dict(service_url=None), dict(regions={"A":" ","B":"us-west-2"})])
+def test_config_rejects_ambiguous_regions_and_missing_url(tmp_path, change):
+    config = yaml.safe_load((ROOT / "experiments/local.yaml").read_text())
+    config.update(change)
+    path = tmp_path / "invalid.yaml"
+    path.write_text(yaml.safe_dump(config))
+    with pytest.raises(ValueError):
+        load_config(path)

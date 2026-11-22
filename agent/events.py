@@ -36,6 +36,11 @@ def log_event(run_id, region=None, task_id=None, iteration=None, event=None,
         if path is not None:
             path = Path(path)
             path.parent.mkdir(parents=True, exist_ok=True)
+            if path.exists() and path.stat().st_size:
+                with path.open("rb") as existing:
+                    existing.seek(-1, 2)
+                    if existing.read(1) != b"\n":
+                        raise ValueError("existing JSONL must end with a newline; preserve and repair its incomplete tail")
             with path.open("a", encoding="utf-8") as output:
                 if output.write(line) != len(line):
                     raise OSError("short JSONL write")
