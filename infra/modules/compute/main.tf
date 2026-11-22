@@ -177,7 +177,9 @@ resource "aws_autoscaling_group" "app" {
   desired_capacity          = var.desired
   vpc_zone_identifier       = var.subnet_ids
   target_group_arns         = [aws_lb_target_group.app.arn]
-  health_check_type         = "EC2" # switch to ELB once boots are reliable
+  # ELB: an instance that fails /health on the ALB is replaced. The grace period
+  # covers first boot (dnf + pip install) before checks count.
+  health_check_type         = "ELB"
   health_check_grace_period = 300
 
   launch_template {
