@@ -1,0 +1,26 @@
+# T28: 3 tickets with Bedrock (Nova Lite) in region A, no failure (runbook: docs/t28-runbook.md).
+# The service decides the model: run with MODEL_MODE=bedrock on the instances.
+version: 1
+scenario: S0
+setup: B
+runs: 1
+dataset: ../data/t28-bedrock3.jsonl
+seed: 7
+model_mode: bedrock
+regions:
+  A: us-east-1
+  B: us-west-2
+service_url: http://agent-alb-use1-1038137924.us-east-1.elb.amazonaws.com  # override with --url
+probe:
+  interval_seconds: 1
+  timeout_seconds: 2
+  duration_seconds: 60
+output_dir: ../results/t28-bedrock
+task_timeout_seconds: 300
+request_timeout_seconds: 5
+poll_interval_seconds: 2
+failure:
+  trigger: none
+  after_seconds: 0
+  crash_point: null
+  slow_seconds: 0
