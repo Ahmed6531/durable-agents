@@ -14,15 +14,15 @@ def actual_outcome(store, task_id):
     cp = store.get_checkpoint(task_id)
     if cp is None or not cp.history or "answer" not in cp.history[-1]:
         return None
-    reason = None
-    for h in cp.history:
-        if (h.get("action") or {}).get("tool") == "check_refund_policy":
-            reason = ((h.get("observation") or {}).get("result") or {}).get("reason")
+    # one policy reason per order checked, in ticket order (multi-order tickets give a list)
+    reasons = [((h.get("observation") or {}).get("result") or {}).get("reason") for h in cp.history
+               if (h.get("action") or {}).get("tool") == "check_refund_policy"]
     # shortcut: list_outbox scans the table; fine at tens of tasks, filter by task in the store if it grows
     rows = [r for r in store.list_outbox() if r.get("taskId") == task_id]
-    refunds = [{"orderId": r["args"]["orderId"], "amount": float(r["args"]["amount"])}
-               for r in rows if r.get("tool") == "issue_refund"]
+    refunds = sorted(({"orderId": r["args"]["orderId"], "amount": float(r["args"]["amount"])}
+                      for r in rows if r.get("tool") == "issue_refund"), key=lambda x: (x["orderId"], x["amount"]))
     notes = sum(1 for r in rows if r.get("tool") == "notify_customer")
-    return {"finalAction": cp.history[-1]["answer"], "reason": reason,
+    return {"finalAction": cp.history[-1]["answer"],
+            "reason": reasons[0] if len(reasons) == 1 else (reasons or None),
             "refund": refunds[0] if len(refunds) == 1 else (refunds or None),
             "notified": notes == 1}

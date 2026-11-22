@@ -23,38 +23,48 @@ def _rng(seed, task_id, iteration):
     h = hashlib.sha256(f"{seed}|{task_id}|{iteration}".encode()).digest()
     return random.Random(int.from_bytes(h[:8], "big"))
 
-def _result(history, tool):
+MAX_ITERS = 10  # longest dataset ticket needs 8 (two refunds + notify + final)
+
+def _result(history, tool, order=None):
     for h in history:
-        if (h.get("action") or {}).get("tool") == tool:
+        action = h.get("action") or {}
+        if action.get("tool") == tool and (order is None or (action.get("args") or {}).get("orderId") == order):
             return (h.get("observation") or {}).get("result") or {}
     return None
 
-def stub_model(history, task_id, iteration, seed=0, max_iters=8, ticket=""):
-    """Policy (data/README.md): lookup -> [check -> issue if allowed] -> notify -> Final(finalAction)."""
+def stub_model(history, task_id, iteration, seed=0, max_iters=MAX_ITERS, ticket=""):
+    """Policy (data/README.md), per order in ticket order: lookup -> [check -> issue if allowed];
+    then one notify -> Final(finalAction). Several orders give "+"-joined sorted outcomes."""
     if iteration >= max_iters:
         return Final("gave_up")
-    order = ORDER_RE.search(ticket)
-    if order is None:
+    orders = ORDER_RE.findall(ticket)
+    if not orders:
         return Final("no_order")
-    order, amount = order.group(0), AMOUNT_RE.search(ticket)
-    amount = float(amount.group(1)) if amount else None
-    if _result(history, "lookup_payment") is None:
-        return Action("lookup_payment", {"orderId": order})
-    policy = _result(history, "check_refund_policy")
-    if amount is not None and policy is None:
-        return Action("check_refund_policy", {"orderId": order, "amount": amount})
-    refunded = _result(history, "issue_refund")
-    if policy and policy.get("allowed") and refunded is None:
-        return Action("issue_refund", {"orderId": order, "amount": amount})
-    if amount is None:
-        outcome = "informed"
-    elif refunded:
-        outcome = "refunded"
-    else:
-        outcome = "escalated" if policy.get("reason") == "above_limit" else "denied"
+    amounts = [float(a) for a in AMOUNT_RE.findall(ticket)]
+    if amounts and len(amounts) != len(orders):
+        return Final("unclear_ticket")  # dataset rule: one $ amount per order in refund requests
+    outcomes = []
+    for i, order in enumerate(orders):
+        amount = amounts[i] if amounts else None
+        if _result(history, "lookup_payment", order) is None:
+            return Action("lookup_payment", {"orderId": order})
+        policy = _result(history, "check_refund_policy", order)
+        if amount is not None and policy is None:
+            return Action("check_refund_policy", {"orderId": order, "amount": amount})
+        refunded = _result(history, "issue_refund", order)
+        if policy and policy.get("allowed") and refunded is None:
+            return Action("issue_refund", {"orderId": order, "amount": amount})
+        if amount is None:
+            outcomes.append("informed")
+        elif refunded:
+            outcomes.append("refunded")
+        else:
+            outcomes.append("escalated" if policy.get("reason") == "above_limit" else "denied")
+    outcome = "+".join(sorted(set(outcomes)))
     if _result(history, "notify_customer") is None:
         greeting = _rng(seed, task_id, iteration).choice(["Hello", "Hi there"])
-        return Action("notify_customer", {"orderId": order, "message": f"{greeting}, your request for {order}: {outcome}."})
+        return Action("notify_customer", {"orderId": orders[0],
+                                          "message": f"{greeting}, your request for {', '.join(orders)}: {outcome}."})
     return Final(outcome)
 
 # ---------- Bedrock (T27): Converse API with the four tools ----------
@@ -101,7 +111,7 @@ def bedrock_messages(ticket, history):
             {"toolResult": {"toolUseId": tid, "content": [{"json": h["observation"] or {}}]}}]})
     return msgs
 
-def bedrock_model(history, task_id, iteration, ticket="", max_iters=8, client=None, model_id=None):
+def bedrock_model(history, task_id, iteration, ticket="", max_iters=MAX_ITERS, client=None, model_id=None):
     if iteration >= max_iters:
         return Final("gave_up")
     model_id = model_id or os.environ.get("BEDROCK_MODEL_ID", DEFAULT_BEDROCK_MODEL)
