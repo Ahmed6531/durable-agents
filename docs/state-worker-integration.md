@@ -28,10 +28,10 @@ Existing two-argument step(task, iteration) continues to work for the placeholde
 For an external tool handler, supply session_step(task, iteration, session) to
 create_app or Worker, and route every external invocation through
 session.call_tool(tool_client.call, request). It returns continue/final.
-The worker owns its checkpoint and status writes. Do not independently advance
-the same task's checkpoint version inside the handler. This hook is not yet a
-complete integration of Ahmed's ReAct loop/history and intent/effect replay.
-The task's recorded history here is a worker progress history.
+When session_step is configured, the agent handler owns its checkpoint and
+history writes. The worker skips its placeholder checkpoint so it cannot
+overwrite the agent history. The worker still owns terminal status writes.
+Without session_step, the placeholder continues to save worker progress.
 
 ## Executed validation
 
@@ -79,3 +79,11 @@ MREC cross-region duplication and the check-to-call gap remain possible.
 The existing API-create then queue-send gap also remains: a failed send can
 leave a NEW task requiring reconciliation. No global exactly-once claim is made.
 The planned EC2 Python 3.11 runtime still needs validation.
+
+## Checkpoint-skip follow-up requested in PR #73
+
+The three placeholder-checkpoint lines now run only when session_step is absent.
+Nine worker regression tests passed locally against a candidate combining current
+main with this integration, including a real stub-agent refund completing in
+five iterations with one refund and one notification outbox row. This follow-up
+is separate from the earlier 61-test CloudShell run.
