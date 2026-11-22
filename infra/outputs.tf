@@ -39,3 +39,30 @@ output "instance_profile_name" {
 output "instance_role_name" {
   value = aws_iam_role.instance.name
 }
+
+# --- #13 data layer ---
+
+output "state_table" {
+  value = aws_dynamodb_table.state.name
+}
+
+output "a_queue_url" {
+  value = module.regional_a.queue_url
+}
+
+output "b_queue_url" {
+  value = module.regional_b.queue_url
+}
+
+output "a_artifact_bucket" {
+  value = module.regional_a.bucket
+}
+
+output "b_artifact_bucket" {
+  value = module.regional_b.bucket
+}
+
+# For Mazen's upload script: ARTIFACT_BUCKETS=$(terraform output -raw artifact_buckets)
+output "artifact_buckets" {
+  value = "us-east-1=${module.regional_a.bucket},us-west-2=${module.regional_b.bucket}"
+}
