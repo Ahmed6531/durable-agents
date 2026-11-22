@@ -85,6 +85,26 @@ def test_crash_during_refund_then_resume(store, capsys, point):
         assert tool_events[0]["details"]["replayed"] is (point == "after_tool")
 
 
+@pytest.mark.parametrize("point", CRASH_POINTS)
+def test_crash_mid_long_ticket_then_resume(store, capsys, point):
+    """T38: v1-21 refunds two orders; crash at iteration 5 (the second issue_refund)."""
+    t = json.loads((Path(__file__).parent.parent / "data/tickets-v1.jsonl").read_text().splitlines()[20])
+    assert t["taskId"] == "v1-21"
+    tools, task = LocalToolClient(store), {"taskId": "L", "ticketText": t["ticketText"]}
+    store.create_task("L", t["ticketText"])
+    session = LocalSession(store, "L")
+    session.version = store.set_status("L", RUNNING, session.version)
+    for i in range(5):
+        run_iteration(task, i, session, tools)
+    with pytest.raises(SimulatedCrash):
+        run_iteration(task, 5, session, tools, crash_point=point)
+    run_task(store, "L", tools)
+    capsys.readouterr()
+    assert store.get_task("L").status == DONE and final_answer(store, "L") == "refunded"
+    assert sorted(r["args"]["orderId"] for r in rows(store, "L", "issue_refund")) == ["ORD-1001", "ORD-1006"]
+    assert len(store.get_checkpoint("L").history) == 8
+
+
 def test_redelivered_iteration_does_nothing(store, capsys):
     tools = LocalToolClient(store)
     store.create_task("t1", V001["ticketText"])
@@ -123,7 +143,8 @@ def test_transient_tool_error_is_retried_with_same_key(store, capsys):
 
 
 def test_stub_is_deterministic_for_a_ticket():
-    hist = [{"action": {"tool": "lookup_payment"}, "observation": {"result": {"found": True}}}]
+    hist = [{"action": {"tool": "lookup_payment", "args": {"orderId": "ORD-1001"}},
+             "observation": {"result": {"found": True}}}]
     a = stub_model(hist, "t1", 1, seed=3, ticket=V001["ticketText"])
     assert a == stub_model(hist, "t1", 1, seed=3, ticket=V001["ticketText"])
     assert a == Action("check_refund_policy", {"orderId": "ORD-1001", "amount": 45.0})

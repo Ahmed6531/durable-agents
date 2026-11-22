@@ -7,13 +7,17 @@ from agent.outcome import actual_outcome
 from experiments.metrics import canonical
 from state import InMemoryStore
 
-TICKETS = [json.loads(l) for l in (Path(__file__).parent.parent / "data/tickets-v0.jsonl").read_text().splitlines()]
+import pytest
+
+DATA = Path(__file__).parent.parent / "data"
+TICKETS = [json.loads(l) for l in (DATA / "tickets-v0.jsonl").read_text().splitlines()]
 
 
-def test_every_ticket_verifies_with_the_runner_comparison():
+@pytest.mark.parametrize("name", ["tickets-v0.jsonl", "tickets-v1.jsonl"])
+def test_every_ticket_verifies_with_the_runner_comparison(name):
     store = InMemoryStore()
     tools = LocalToolClient(store)
-    for t in TICKETS:
+    for t in [json.loads(l) for l in (DATA / name).read_text().splitlines()]:
         store.create_task(t["taskId"], t["ticketText"])
         run_task(store, t["taskId"], tools)
         assert canonical(actual_outcome(store, t["taskId"])) == canonical(t["expectedOutcome"]), t["taskId"]

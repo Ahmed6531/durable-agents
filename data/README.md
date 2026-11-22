@@ -17,6 +17,23 @@ Tool paths:
 - refund refused: lookup_payment → check_refund_policy → notify_customer (`escalated` if above the $100 limit, else `denied`)
 - status question: lookup_payment → notify_customer
 
+## Dataset v1 (T38)
+
+`tickets-v1.jsonl`: 40 tickets. `v1-01` … `v1-20` are the v0 tickets; `v1-21` … `v1-40` are
+`multi_refund` tickets that ask for refunds on two orders, so a task runs 6–8 iterations and a
+failure can land mid-task (8 both refunded, 6 one refunded, 6 both refused). Same orders as v0,
+so the deployed tools need no change.
+
+Differences from v0:
+- `orderIds` (list, ticket order) instead of `orderId`. The text has one `$` amount per order, in the same order.
+- Tools repeat per order (lookup → check → issue if allowed), then one `notify_customer` (on the first order).
+- `finalAction`: the per-order outcomes, unique, sorted and joined with `+` (e.g. `escalated+refunded`).
+- `reason`: a list of policy reasons in ticket order. `refund`: one object if one refund, else a list sorted by `orderId`.
+
+`agent/outcome.py` builds the same shape from the checkpoint and outbox, so the runner's
+`canonical(expected) == canonical(actual)` works for both files. For Bedrock samples use the
+single-order tickets; the prompt targets one order per ticket.
+
 ## Verifying a task (metrics.md: verified-correct completion)
 
 A task is correct when it is DONE and its outbox rows match `expectedOutcome`:
