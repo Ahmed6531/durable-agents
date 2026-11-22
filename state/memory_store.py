@@ -40,20 +40,22 @@ class InMemoryStore(StateStore):
             t = self._tasks.get(task_id)
             return copy.deepcopy(t) if t else None
 
-    def set_status(self, task_id, status, expected_version):
+    def set_status(self, task_id, status, expected_version, *, lease_owner=None, lease_epoch=None):
         if status not in STATUSES:
             raise ValueError(status)
         with self._lock:
             t = self._task(task_id)
+            self._guard_lease(t, lease_owner, lease_epoch, self.clock())
             if t.version != expected_version:
                 raise VersionConflict(f"{task_id}: stored {t.version}, expected {expected_version}")
             t.status, t.version, t.updated_at = status, t.version + 1, self.clock()
             return t.version
 
     # checkpoints
-    def save_checkpoint(self, checkpoint, expected_version):
+    def save_checkpoint(self, checkpoint, expected_version, *, lease_owner=None, lease_epoch=None):
         with self._lock:
             t = self._task(checkpoint.task_id)
+            self._guard_lease(t, lease_owner, lease_epoch, self.clock())
             if t.version != expected_version:
                 raise VersionConflict(f"{t.task_id}: stored {t.version}, expected {expected_version}")
             t.version += 1
@@ -107,9 +109,9 @@ class InMemoryStore(StateStore):
     def renew_lease(self, task_id, owner):
         with self._lock:
             t = self._task(task_id)
-            if t.lease_owner != owner:
-                raise LeaseHeld(f"{task_id} now owned by {t.lease_owner}")
             now = self.clock()
+            if t.lease_owner != owner or t.lease_expires_at is None or t.lease_expires_at <= now:
+                raise LeaseHeld(f"{task_id} now owned by {t.lease_owner}")
             t.lease_expires_at, t.updated_at = now + self.lease_ms, now
             return Lease(task_id, owner, t.owner_region, t.lease_expires_at, t.lease_epoch)
 

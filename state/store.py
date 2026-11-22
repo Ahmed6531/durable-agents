@@ -101,14 +101,20 @@ class StateStore(abc.ABC):
         """Return the task or None."""
 
     @abc.abstractmethod
-    def set_status(self, task_id: str, status: str, expected_version: int) -> int:
-        """Change status if version matches. Returns new version. Raises VersionConflict, TaskNotFound."""
+    def set_status(self, task_id: str, status: str, expected_version: int,
+                   *, lease_owner: Optional[str] = None, lease_epoch: Optional[int] = None) -> int:
+        """Change status if version matches. Returns new version.
+        Optional lease_owner/lease_epoch must both be supplied; reject lost/expired
+        leases atomically with the write. Raises VersionConflict, TaskNotFound, LeaseHeld."""
 
     # checkpoints
     @abc.abstractmethod
-    def save_checkpoint(self, checkpoint: Checkpoint, expected_version: int) -> int:
+    def save_checkpoint(self, checkpoint: Checkpoint, expected_version: int,
+                        *, lease_owner: Optional[str] = None, lease_epoch: Optional[int] = None) -> int:
         """Write checkpoint and bump task version/iteration atomically, only if the task's
-        version equals expected_version. Returns new version. Raises VersionConflict, TaskNotFound."""
+        version equals expected_version. Optional lease_owner/lease_epoch also
+        guard the task update atomically. Returns new version.
+        Raises VersionConflict, TaskNotFound, LeaseHeld."""
 
     @abc.abstractmethod
     def get_checkpoint(self, task_id: str) -> Optional[Checkpoint]:
@@ -139,7 +145,7 @@ class StateStore(abc.ABC):
 
     @abc.abstractmethod
     def renew_lease(self, task_id: str, owner: str) -> Lease:
-        """Extend our lease. Raises LeaseHeld if we no longer own it."""
+        """Extend our unexpired lease. Raises LeaseHeld if ownership/expiry is invalid."""
 
     @abc.abstractmethod
     def release_lease(self, task_id: str, owner: str) -> None:
@@ -170,6 +176,19 @@ class StateStore(abc.ABC):
         ...
 
     # helper shared by implementations
+    @staticmethod
+    def _validate_guard(lease_owner, lease_epoch):
+        if (lease_owner is None) != (lease_epoch is None):
+            raise ValueError("Supply both lease_owner and lease_epoch, or neither")
+
+    def _guard_lease(self, task, lease_owner, lease_epoch, now):
+        self._validate_guard(lease_owner, lease_epoch)
+        if lease_owner is not None and (
+            task.lease_owner != lease_owner or task.lease_epoch != lease_epoch
+            or task.lease_expires_at is None or task.lease_expires_at <= now
+        ):
+            raise LeaseHeld(f"{task.task_id}: lease lost or expired")
+
     def _takeover_allowed(self, t: Task, owner: str, now: int) -> bool:
         if t.lease_owner is None or t.lease_owner == owner:
             return True
