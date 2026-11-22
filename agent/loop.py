@@ -46,6 +46,47 @@ class LocalToolClient(ToolClient):
         return importlib.import_module(f"tools.{tool}").handler({"key": key, "tool": tool, "args": args})
 
 
+REGION_SUFFIX = {"us-east-1": "use1", "us-west-2": "usw2"}  # infra/lambdas.tf names
+
+
+class LambdaToolClient(ToolClient):
+    """Invokes agent-<tool>-<use1|usw2> in this region (T27). Retries TRANSIENT answers, Lambda
+    errors and AWS call failures with the SAME key, which is safe because the tool replays its
+    outbox row. Still TRANSIENT after `attempts` -> run_iteration raises and the message returns."""
+
+    def __init__(self, region=None, client=None, attempts=3, backoff_s=0.2):
+        import boto3
+        region = region or os.environ.get("AWS_REGION", "us-east-1")
+        self.suffix, self.attempts, self.backoff_s = REGION_SUFFIX[region], attempts, backoff_s
+        self.lam = client or boto3.client("lambda", region_name=region)
+
+    def call(self, key, tool, args):
+        import json
+        from botocore.exceptions import BotoCoreError, ClientError
+        name = f"agent-{tool.replace('_', '-')}-{self.suffix}"
+        payload = json.dumps({"key": key, "tool": tool, "args": args}).encode()
+        for attempt in range(self.attempts):
+            try:
+                r = self.lam.invoke(FunctionName=name, Payload=payload)
+                body = json.loads(r["Payload"].read() or b"{}")
+                response = body if "FunctionError" not in r else _transient(f"lambda error: {body}")
+            except (ClientError, BotoCoreError) as e:
+                response = _transient(str(e))
+            if response.get("ok") or response.get("error", {}).get("code") != "TRANSIENT":
+                return response
+            time.sleep(self.backoff_s * 2 ** attempt)
+        return response
+
+
+def _transient(message):
+    return {"ok": False, "error": {"code": "TRANSIENT", "message": message[:500]}, "replayed": False}
+
+
+def make_tool_client(store):
+    """TOOL_CLIENT=lambda on EC2 (Lambdas in this region), local (default) runs the handlers in-process."""
+    return LambdaToolClient() if os.environ.get("TOOL_CLIENT", "local") == "lambda" else LocalToolClient(store)
+
+
 def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, crash_point=None):
     """Run iteration `iteration` of task {taskId, ticketText}; returns "continue" or "final".
 
@@ -81,7 +122,7 @@ def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, cras
         decision = call_model(history, task_id, iteration, mode=mode, seed=seed, ticket=task["ticketText"])
         intent = ({"tool": decision.tool, "args": decision.args} if isinstance(decision, Action)
                   else {"final": decision.answer})
-        ev("model_completed", mode=mode, decision=intent)
+        ev("model_completed", mode=mode, decision=intent, **(decision.usage or {}))
         crash("before_intent")
         try:
             store.record_intent(task_id, iteration, intent)
