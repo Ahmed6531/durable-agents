@@ -1,11 +1,17 @@
-.PHONY: test demo package upload deploy-app
+.PHONY: test demo run package upload deploy-app
 test:
 	python -m pytest -q tests
 demo:
 	python -m agent.model
+# Service on localhost:8000 (local queue + in-memory store unless QUEUE_URL is set)
+run:
+	python -m uvicorn service.app:app --port 8000
+# One reproducible zip per commit: build/app-<git sha>.zip (runtime code only)
 package:
-	@echo "TODO (Mazen): build service zip"
+	python -m scripts.package
+# Same zip to every region's bucket, never overwrites a version.
+# Needs ARTIFACT_BUCKETS=us-east-1=<bucket A>,us-west-2=<bucket B> and AWS_PROFILE=durable
 upload:
-	@echo "TODO (Mazen): upload zip to S3"
+	python -m scripts.upload
 deploy-app:
-	@echo "TODO (Mazen): upload zip and refresh instances"
+	@echo "TODO (Mazen, #24): upload zip and refresh instances"
