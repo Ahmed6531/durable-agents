@@ -1,5 +1,5 @@
-# Windows twin of the Makefile (same targets). Usage: .\make.ps1 test | run | package | upload | venv | clean
-param([ValidateSet("venv", "test", "run", "package", "upload", "clean")][string]$Target = "test")
+# Windows twin of the Makefile. Usage: .\make.ps1 test | run | package | upload | deploy-app | venv | clean
+param([ValidateSet("venv", "test", "run", "package", "upload", "deploy-app", "clean")][string]$Target = "test")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $Py = ".venv\Scripts\python.exe"
@@ -18,5 +18,6 @@ switch ($Target) {
     "package" { Initialize-Venv; & $Py -m scripts.package; exit $LASTEXITCODE }
     # Needs $env:ARTIFACT_BUCKETS = "us-east-1=<bucket A>,us-west-2=<bucket B>" and $env:AWS_PROFILE = "durable"
     "upload"  { Initialize-Venv; & $Py -m scripts.upload; exit $LASTEXITCODE }
+    "deploy-app" { Initialize-Venv; & $Py -m scripts.deploy_app; exit $LASTEXITCODE }
     "clean"   { Remove-Item -Recurse -Force build, .venv, .pytest_cache -ErrorAction SilentlyContinue }
 }

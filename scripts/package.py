@@ -17,7 +17,7 @@ import subprocess
 import sys
 import zipfile
 
-PACKAGE_PATHS = ["service", "agent", "state", "deploy", "requirements.txt"]
+PACKAGE_PATHS = ["service", "agent", "state", "tools", "deploy", "requirements.txt"]
 TOOLS_PATHS = ["tools", "state"]      # Lambda zip: handler = tools.<name>.handler (infra/lambdas.tf)
 FIXED_TIME = (2020, 1, 1, 0, 0, 0)   # every entry gets this timestamp
 
