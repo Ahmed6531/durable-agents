@@ -171,12 +171,12 @@ resource "aws_lb_listener" "http" {
 }
 
 resource "aws_autoscaling_group" "app" {
-  name                      = "agent-asg-${var.suffix}"
-  min_size                  = var.desired > 0 ? 1 : 0
-  max_size                  = var.max_size
-  desired_capacity          = var.desired
-  vpc_zone_identifier       = var.subnet_ids
-  target_group_arns         = [aws_lb_target_group.app.arn]
+  name                = "agent-asg-${var.suffix}"
+  min_size            = var.desired > 0 ? 1 : 0
+  max_size            = var.max_size
+  desired_capacity    = var.desired
+  vpc_zone_identifier = var.subnet_ids
+  target_group_arns   = [aws_lb_target_group.app.arn]
   # ELB: an instance that fails /health on the ALB is replaced. The grace period
   # covers first boot (dnf + pip install) before checks count.
   health_check_type         = "ELB"
@@ -214,6 +214,11 @@ resource "aws_autoscaling_group" "app" {
 
 output "alb_dns" {
   value = aws_lb.app.dns_name
+}
+
+# Needed for Route 53 alias records (#30).
+output "alb_zone_id" {
+  value = aws_lb.app.zone_id
 }
 
 output "alb_arn" {
