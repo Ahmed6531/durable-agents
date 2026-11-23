@@ -82,7 +82,42 @@ variable "app_port" {
 locals {
   bootstrap_path = "${path.root}/../deploy/bootstrap.sh"
   bootstrap      = fileexists(local.bootstrap_path) ? file(local.bootstrap_path) : ""
-  user_data      = <<-EOT
+  log_group      = "agent-service-${var.suffix}"
+
+  # Ships the service log and the boot log to CloudWatch, so crash runs can be
+  # read without logging in. Runs before bootstrap.sh and never blocks it:
+  # journald stays the source (journalctl -u agent-service still works), a small
+  # unit copies it to a file, and the CloudWatch agent uploads that file.
+  logging = <<-EOT
+    # --- CloudWatch Logs (infra) -------------------------------------------
+    {
+      cat > /etc/systemd/system/agent-log-forward.service <<'UNIT'
+    [Unit]
+    Description=Copy agent-service journal to /var/log/agent-service.log
+    After=systemd-journald.service
+    [Service]
+    ExecStart=/bin/sh -c 'exec journalctl -u agent-service -f -o short-iso >> /var/log/agent-service.log'
+    Restart=always
+    RestartSec=2
+    [Install]
+    WantedBy=multi-user.target
+    UNIT
+      systemctl daemon-reload
+      systemctl enable --now agent-log-forward
+      dnf install -y amazon-cloudwatch-agent
+      cat > /opt/aws/amazon-cloudwatch-agent/etc/agent-logs.json <<'CWCFG'
+    {"logs": {"logs_collected": {"files": {"collect_list": [
+      {"file_path": "/var/log/agent-service.log", "log_group_name": "${local.log_group}", "log_stream_name": "{instance_id}/service"},
+      {"file_path": "/var/log/cloud-init-output.log", "log_group_name": "${local.log_group}", "log_stream_name": "{instance_id}/boot"}
+    ]}}}}
+    CWCFG
+      /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s \
+        -c file:/opt/aws/amazon-cloudwatch-agent/etc/agent-logs.json
+    } || echo "infra: CloudWatch log shipping setup failed, continuing" >&2
+    # -----------------------------------------------------------------------
+  EOT
+
+  user_data = <<-EOT
     #!/bin/bash
     export APP_VERSION=${var.app_version}
     export ARTIFACT_BUCKET=${var.artifact_bucket}
@@ -90,11 +125,18 @@ locals {
     export STATE_TABLE=${var.table_name}
     export QUEUE_URL=${var.queue_url}
     export SETUP=${var.setup}
+    ${local.logging}
     ${local.bootstrap}
   EOT
   tags = {
     project = "durable-agents"
   }
+}
+
+# Service and boot logs from every instance in this region (streams per instance).
+resource "aws_cloudwatch_log_group" "service" {
+  name              = local.log_group
+  retention_in_days = 14
 }
 
 # Latest Amazon Linux 2023, as the service contract asks.
