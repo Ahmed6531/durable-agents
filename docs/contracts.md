@@ -137,7 +137,7 @@ All bodies JSON, camelCase.
 | SSM | `/agents/crash-point`, `/agents/slow-down-ms` (each region) |
 
 ## 13. SSM parameters (Kamel + Ahmed)
-- `/agents/crash-point`: none | before_intent | after_intent | after_tool | before_checkpoint (default none).
+- `/agents/crash-point`: none | before_intent | after_intent | after_tool | before_checkpoint (default none). Optional suffix `:<taskId>:<iteration>` crashes only that task's iteration. Read on EC2 at each point, cached 5 s; the crash ends the process and fires only before the first takeover (lease epoch 0). `scripts/crash_test.py` sets and resets it (T34, #88).
 - `/agents/slow-down-ms`: extra delay per iteration in milliseconds, default 0 (scenario S3).
 - Both exist in each region; Terraform creates them and ignores later value changes, so experiment scripts set them.
 
