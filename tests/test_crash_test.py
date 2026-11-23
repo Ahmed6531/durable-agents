@@ -51,7 +51,8 @@ def crashed_and_recovered(point):
         run_iteration(view.get_task(TID), 2, session, tools, crash_point=point)
 
     clock.ms += 46_000  # lease (30 s) + takeover margin (15 s) have passed
-    assert RecoveryJob(state, q, "us-east-1", "i-test").scan_once() == [TID]
+    # Same-region recovery, as in service/app.py: the job runs in its worker's region.
+    assert RecoveryJob(state, q, worker.worker_state.region, "i-test").scan_once() == [TID]
     drain(worker, q)
     return state
 
