@@ -148,3 +148,74 @@ def test_stub_is_deterministic_for_a_ticket():
     a = stub_model(hist, "t1", 1, seed=3, ticket=V001["ticketText"])
     assert a == stub_model(hist, "t1", 1, seed=3, ticket=V001["ticketText"])
     assert a == Action("check_refund_policy", {"orderId": "ORD-1001", "amount": 45.0})
+
+
+# ---------- T34: crash point from SSM on EC2 ----------
+class FakeSsm:
+    def __init__(self, value):
+        self.value, self.calls = value, 0
+
+    def get_parameter(self, Name):
+        self.calls += 1
+        if isinstance(self.value, Exception):
+            raise self.value
+        return {"Parameter": {"Name": Name, "Value": self.value}}
+
+
+def test_ssm_crash_point_is_cached_for_5_seconds_and_fails_safe():
+    now, ssm = [0.0], FakeSsm("after_tool")
+    read = loop.SsmCrashPoint(ssm, ttl=5, clock=lambda: now[0])
+    assert read() == "after_tool"
+    ssm.value, now[0] = "none", 4.9
+    assert read() == "after_tool" and ssm.calls == 1  # still cached
+    now[0] = 5.0
+    assert read() == "none" and ssm.calls == 2
+    ssm.value, now[0] = RuntimeError("ssm unreachable"), 10.0
+    assert read() == "none"  # an SSM error never crashes the service
+
+
+NONE = ("none", None, None)
+
+
+@pytest.mark.parametrize("spec, parsed", [
+    ("after_tool", ("after_tool", None, None)),
+    ("after_tool:t1:2", ("after_tool", "t1", 2)),
+    ("before_intent::3", ("before_intent", None, 3)),
+    ("before_checkpoint:t1", ("before_checkpoint", "t1", None)),
+    (None, NONE), ("", NONE), ("none", NONE), ("bogus", NONE),
+    ("after_tool:t1:x", NONE), ("after_tool:t1:2:9", NONE),
+])
+def test_parse_crash_point(spec, parsed):
+    assert loop.parse_crash_point(spec) == parsed
+
+
+class Died(BaseException):
+    """Stands in for os._exit in tests."""
+
+
+@pytest.mark.parametrize("epoch, target, dies", [
+    (0, "v0-01", True),    # first attempt of the targeted task: crash
+    (1, "v0-01", False),   # after a takeover (recovery bumped the epoch): run through
+    (0, "v0-02", False),   # another task: untouched
+])
+def test_ssm_crash_point_hits_one_task_iteration_once(store, capsys, monkeypatch, epoch, target, dies):
+    monkeypatch.setenv("TOOL_CLIENT", "lambda")
+    monkeypatch.delenv("CRASH_POINT", raising=False)
+    monkeypatch.setattr(loop, "_ssm_crash_point", lambda: f"after_tool:{target}:2")
+    monkeypatch.setattr(loop, "_die", lambda: (_ for _ in ()).throw(Died()))
+    tools = LocalToolClient(store)
+    tid, task = V001["taskId"], {"taskId": V001["taskId"], "ticketText": V001["ticketText"]}
+    store.create_task(tid, V001["ticketText"])
+    session = LocalSession(store, tid)
+    session.lease = type("Lease", (), {"epoch": epoch})()
+    session.version = store.set_status(tid, RUNNING, session.version)
+    assert run_iteration(task, 0, session, tools) == "continue"  # untargeted iterations run
+    assert run_iteration(task, 1, session, tools) == "continue"
+    if dies:
+        with pytest.raises(Died):
+            run_iteration(task, 2, session, tools)
+        assert [e["details"]["crashPoint"] for e in events(capsys) if e["event"] == "failure_injected"] == ["after_tool"]
+        assert len(rows(store, tid, "issue_refund")) == 1 and store.get_effect(tid, 2) is None  # died after the tool
+    else:
+        assert run_iteration(task, 2, session, tools) == "continue"
+        assert not [e for e in events(capsys) if e["event"] == "failure_injected"]
