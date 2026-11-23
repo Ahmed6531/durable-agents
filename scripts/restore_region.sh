@@ -5,10 +5,13 @@
 # region A defaults to 1 instance, region B (cold standby) to 0. Waits for a
 # healthy target when instances > 0. Afterwards `terraform plan` is clean again.
 #
+# Also sets /agents/slow-down-ms back to 0 (undoes slow_region.sh).
+#
 # DRY_RUN=1 prints the AWS calls without making them.
 
 source "$(dirname "$0")/_region.sh"
 region_vars "${1:-}"
+run aws_r ssm put-parameter --name /agents/slow-down-ms --type String --overwrite --value 0 >/dev/null
 
 if [ "$LETTER" = "A" ]; then DEFAULT=1; else DEFAULT=0; fi
 N="${2:-$DEFAULT}"
