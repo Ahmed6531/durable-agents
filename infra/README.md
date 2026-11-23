@@ -13,14 +13,23 @@ terraform apply        # creates the state bucket agent-tfstate-use2-z1xfmf in u
 ## Main stack
 
 ```bash
+make package-tools     # build/tools.zip, read by deploy.auto.tfvars
 cd infra
 terraform init
 terraform plan -out=main.tfplan
 terraform apply main.tfplan
-terraform output       # subnet IDs, security groups, instance profile name
+terraform output       # IDs, queue URLs, ALB names, domain
 ```
 
 All commands use the AWS profile in `AWS_PROFILE` (e.g. `export AWS_PROFILE=durable`).
+
+## Deploying a new app version
+
+1. Upload the zip to both regions (`make upload`).
+2. Change `app_version` in `deploy.auto.tfvars` by PR; Kamel applies. That creates a new launch template version in each region.
+3. `make deploy-app` (Mazen) checks the pinned version exports that SHA and starts the instance refresh in region A.
+
+Never create launch template versions from the CLI: the next apply would roll them back.
 
 ## Layout
 
@@ -28,9 +37,28 @@ All commands use the AWS profile in `AWS_PROFILE` (e.g. `export AWS_PROFILE=dura
 | --- | --- |
 | `bootstrap/` | State bucket (versioned, encrypted, private). Own local state. |
 | `providers.tf` | S3 backend with `use_lockfile`, providers `aws.a` (us-east-1) and `aws.b` (us-west-2), default tag `project=durable-agents` |
-| `network.tf`, `modules/network/` | #5: VPC, 2 public subnets in 2 AZs, internet gateway, route table, ALB and app security groups, in each region. No NAT gateway. |
+| `network.tf`, `modules/network/` | #5: VPC, 2 public subnets in 2 AZs, internet gateway, route table, ALB, app and blocked security groups, in each region. No NAT gateway. |
 | `iam.tf` | EC2 instance role + instance profile (DynamoDB, SQS, SSM read, Lambda invoke, Bedrock invoke, logs, artifact read, Session Manager) |
-| `outputs.tf` | IDs for #14 and #21 |
+| `data.tf`, `modules/regional/` | #13: Global Table `agent_state` (replica in B, `status-index`), SQS + DLQ, SSM parameters, artifact bucket per region |
+| `compute.tf`, `modules/compute/` | #14 / #23: launch template, ALB, target group, ASG. A runs `a_desired` instances, B is a cold standby at 0. |
+| `lambdas.tf`, `modules/tools/` | #22: the four payment tool Lambdas in each region, from `tools_zip` |
+| `dns.tf` | #4: reads the `durable-agents.click` hosted zone created by the domain registration |
+| `failover.tf` | #30: Route 53 health check per ALB (10 s, 1 failure) and PRIMARY (A) / SECONDARY (B) alias records |
+| `deploy.auto.tfvars` | What is deployed: `app_version`, `a_desired`, `tools_zip` |
+
+## Failure scripts (#31)
+
+In `scripts/`, run from the repo root with `AWS_PROFILE=durable`. Each prints JSON event lines for the experiment runner. `DRY_RUN=1` prints the AWS calls without making them.
+
+| Script | Does | Leaves |
+| --- | --- | --- |
+| `fail_region.sh A\|B` | ALB onto `agent-alb-blocked-sg-<sfx>`, ASG to 0, waits until `/health` stops answering, emits `failure_injected` | ALB blocked, ASG 0/0 |
+| `restore_region.sh A\|B [n]` | ALB back on `agent-alb-sg-<sfx>`, ASG to n (A default 1, B default 0), waits for a healthy target | Normal state, `terraform plan` clean |
+| `start_standby.sh B [n]` | Sets B's desired capacity, waits for a healthy target, prints `secondsToHealthy` (boot time for #40) | B running n instances |
+
+While a region is failed, `terraform plan` shows the ALB security group and ASG min size as changed. Restore before applying.
+
+Route 53 keeps answering with the primary when both regions are unhealthy. With B as a cold standby, run `start_standby.sh B` after `fail_region.sh A`, or traffic cannot move.
 
 ## Names
 
