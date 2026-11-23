@@ -5,8 +5,9 @@
 # 2. Waits <seconds> while the region keeps serving slowly.
 # 3. Runs fail_region.sh on it.
 #
-# Needs the service to read /agents/slow-down-ms (not implemented yet as of
-# c9c5a36). restore_region.sh sets it back to 0.
+# The service reads /agents/slow-down-ms at the start of every iteration (5 s
+# cache, capped at 300000 ms; T45, needs a release after c9c5a36).
+# restore_region.sh sets it back to 0.
 # DRY_RUN=1 prints the AWS calls without making them. Optional env: RUN_ID, SCENARIO.
 
 source "$(dirname "$0")/_region.sh"

@@ -219,3 +219,34 @@ def test_ssm_crash_point_hits_one_task_iteration_once(store, capsys, monkeypatch
     else:
         assert run_iteration(task, 2, session, tools) == "continue"
         assert not [e for e in events(capsys) if e["event"] == "failure_injected"]
+
+
+# ---------- T45: slow-down from SSM on EC2 (scenario S3) ----------
+@pytest.mark.parametrize("value, ms", [
+    ("0", 0), ("1500", 1500), ("2.5", 2), (" 40 ", 40), ("-5", 0), ("x", 0), ("", 0), (None, 0),
+    ("9999999", loop.MAX_SLOW_MS), ("inf", 0),
+])
+def test_parse_slow_down(value, ms):
+    assert loop.parse_slow_down(value) == ms
+
+
+def test_ssm_slow_down_read_fails_safe_to_zero():
+    read = loop.SsmCrashPoint(FakeSsm(RuntimeError("ssm unreachable")), name=loop.SSM_SLOW_PARAM, default="0")
+    assert read() == "0"
+
+
+@pytest.mark.parametrize("tool_client, slow, slept", [("lambda", "1500", [1.5]), ("lambda", "0", []), ("local", "1500", [])])
+def test_slow_down_sleeps_once_per_iteration_on_ec2_only(store, capsys, monkeypatch, tool_client, slow, slept):
+    monkeypatch.setenv("TOOL_CLIENT", tool_client)
+    monkeypatch.delenv("CRASH_POINT", raising=False)
+    monkeypatch.setattr(loop, "_ssm_crash_point", lambda: "none")
+    monkeypatch.setattr(loop, "_ssm_slow_down", lambda: slow)
+    sleeps = []
+    monkeypatch.setattr(loop.time, "sleep", sleeps.append)
+    tid, task = V001["taskId"], {"taskId": V001["taskId"], "ticketText": V001["ticketText"]}
+    store.create_task(tid, V001["ticketText"])
+    session = LocalSession(store, tid)
+    session.version = store.set_status(tid, RUNNING, session.version)
+    assert run_iteration(task, 0, session, LocalToolClient(store)) == "continue"
+    assert sleeps == slept
+    assert [e["details"]["slowMs"] for e in events(capsys) if e["event"] == "slow_down"] == [int(s * 1000) for s in slept]
