@@ -222,7 +222,7 @@ class DynamoStore(StateStore):
         if t is None:
             raise TaskNotFound(task_id)
         now = self.clock()
-        if not self._takeover_allowed(t, owner, now):
+        if not self._takeover_allowed(t, owner, now, region):
             raise LeaseHeld(f"{task_id} held by {t.lease_owner} until {t.lease_expires_at}")
         epoch = t.lease_epoch + (1 if t.lease_owner not in (None, owner) else 0)
         values = {":me": owner, ":r": region, ":exp": now + self.lease_ms, ":ep": epoch, ":now": now}
@@ -266,7 +266,7 @@ class DynamoStore(StateStore):
             raise
 
     # ---------- recovery ----------
-    def find_recoverable(self):
+    def find_recoverable(self, region=None):
         # GSIs are eventually consistent. Query only RUNNING keys, then strongly
         # re-read each base-table item before deciding whether it is a candidate.
         # claim_lease still performs the conditional write: this is discovery only.
@@ -289,7 +289,8 @@ class DynamoStore(StateStore):
                 if not item:
                     continue
                 task = self._to_task(item)
-                if task.status == RUNNING and self._takeover_allowed(task, "\0recovery", self.clock()):
+                if task.status == RUNNING and self._takeover_allowed(
+                        task, "\0recovery", self.clock(), region):
                     result.append(task)
             start = page.get("LastEvaluatedKey")
             if not start:
