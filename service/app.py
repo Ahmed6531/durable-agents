@@ -3,7 +3,9 @@
 Run locally:  uvicorn service.app:app --port 8000
 """
 
+import logging
 import os
+import sys
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -23,6 +25,28 @@ REGION = os.environ.get("REGION", "local")
 INSTANCE_ID = os.environ.get("INSTANCE_ID", "laptop")
 APP_VERSION = os.environ.get("APP_VERSION", "dev")
 
+SERVICE_LOGGERS = ("recovery", "worker", "queue")
+
+
+def setup_logging(level=None):
+    """Send the service's own log lines (recovery, worker, queue) to stderr.
+
+    Without this Python prints only warnings and errors, so lines such as
+    "recovered <taskId>" never reach journald or CloudWatch. Only our loggers
+    are touched: uvicorn and the agent's JSON events keep their own output.
+    LOG_LEVEL (default INFO) sets the level. Safe to call more than once.
+    """
+    level = level or os.environ.get("LOG_LEVEL", "INFO").upper()
+    for name in SERVICE_LOGGERS:
+        logger = logging.getLogger(name)
+        logger.setLevel(level)
+        if not any(getattr(h, "_agent_service", False) for h in logger.handlers):
+            handler = logging.StreamHandler(sys.stderr)
+            handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+            handler._agent_service = True
+            logger.addHandler(handler)
+        logger.propagate = False  # no second copy through the root logger
+
 
 class TaskIn(BaseModel):
     ticketText: str = Field(min_length=1)
@@ -31,6 +55,7 @@ class TaskIn(BaseModel):
 
 def create_app(store=None, queue=None, start_worker=True, step=None, session_step=None,
                start_recovery=None):
+    setup_logging()
     store = store if store is not None else make_store()
     if not isinstance(store, StateStoreView):
         store = StateStoreView(store)

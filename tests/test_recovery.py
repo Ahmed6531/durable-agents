@@ -251,5 +251,35 @@ class RegionHealthTests(unittest.TestCase):
             self.assertEqual(client.get("/health").status_code, 200)  # failover signal unchanged
 
 
+class ServiceLoggingTests(unittest.TestCase):
+    """The "recovered" line must reach stderr (journald, CloudWatch), once."""
+
+    def test_recovered_line_is_printed_once(self):
+        import io
+        import logging
+        from service.app import setup_logging
+        setup_logging()
+        setup_logging()  # create_app runs it every time: no second handler
+        logger = logging.getLogger("recovery")
+        ours = [h for h in logger.handlers if getattr(h, "_agent_service", False)]
+        self.assertEqual(len(ours), 1)
+        self.assertTrue(logger.isEnabledFor(logging.INFO))
+        self.assertFalse(logger.propagate)
+
+        buf = io.StringIO()
+        old = ours[0].setStream(buf)
+        self.addCleanup(ours[0].setStream, old)
+        clock = Clock()
+        state = InMemoryStore(clock=clock, lease_ms=LEASE_MS, takeover_margin_ms=MARGIN_MS)
+        store = StateStoreView(state)
+        store.create_task({"taskId": "t1", "ticketText": "x"})
+        Worker(store, LocalQueue()).worker_state.claim("t1")
+        clock.advance(46)
+        RecoveryJob(state, LocalQueue(), "us-east-1", "i-test").scan_once()
+        lines = [l for l in buf.getvalue().splitlines() if "recovered t1" in l]
+        self.assertEqual(len(lines), 1, buf.getvalue())
+        self.assertTrue(lines[0].startswith("INFO recovery: recovered t1 at iteration 0"))
+
+
 if __name__ == "__main__":
     unittest.main()
