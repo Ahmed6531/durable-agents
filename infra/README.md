@@ -55,6 +55,15 @@ In `scripts/`, run from the repo root with `AWS_PROFILE=durable`. Each prints JS
 | `fail_region.sh A\|B` | ALB onto `agent-alb-blocked-sg-<sfx>`, ASG to 0, waits until `/health` stops answering, emits `failure_injected` | ALB blocked, ASG 0/0 |
 | `restore_region.sh A\|B [n]` | ALB back on `agent-alb-sg-<sfx>`, ASG to n (A default 1, B default 0), waits for a healthy target | Normal state, `terraform plan` clean |
 | `start_standby.sh B [n]` | Sets B's desired capacity, waits for a healthy target, prints `secondsToHealthy` (boot time for #40) | B running n instances |
+| `slow_region.sh A\|B <ms> <s>` | S3: sets `/agents/slow-down-ms`, waits `<s>` seconds, then `fail_region.sh`. Needs the service to read the parameter (not yet). | Same as `fail_region.sh` |
+| `reset_state.sh A\|B\|C [prefix]` | Before each run: crash point `none`, slow-down 0, A at 1, B at 0 (or 1 for C), all queues purged, optional run rows cleared; prints `reset_done` with `ok` | Clean start, exit 1 if a check failed |
+| `teardown.sh night\|all` | `night`: both ASGs to 0, ALBs stay. `all`: `terraform destroy` (81 resources). Asks to type the mode. | Night: nothing running. All: only the state bucket, domain and budgets left. |
+
+`restore_region.sh` also sets `/agents/slow-down-ms` back to 0.
+
+## Experiment setups (#42)
+
+In `deploy.auto.tfvars`: `experiment_setup` ("A", "B" or "C", passed to the service as `SETUP`) and `b_desired` (0 cold, 1 warm). Setup C is `experiment_setup = "C"` and `b_desired = 1`, which rolls both regions. Running costs per setup: `docs/cost.md`.
 
 While a region is failed, `terraform plan` shows the ALB security group and ASG min size as changed. Restore before applying.
 
