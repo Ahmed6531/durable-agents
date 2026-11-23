@@ -264,6 +264,10 @@ class ServiceLoggingTests(unittest.TestCase):
     """The "recovered" line must reach stderr (journald, CloudWatch), once."""
 
     def test_recovered_line_is_printed_once(self):
+        # Same-region takeover: the worker's region (AWS_REGION) must match the job's.
+        env = mock.patch.dict(os.environ, {"AWS_REGION": "us-east-1"})
+        env.start()
+        self.addCleanup(env.stop)
         import io
         import logging
         from service.app import setup_logging
