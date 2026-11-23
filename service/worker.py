@@ -82,7 +82,11 @@ class Worker:
                 if cp and cp.last_result == {'workerOutcome':'final'}:
                     session.finish()
                 elif iteration < task['iteration']:
-                    self.queue.send({'taskId':task_id,'iteration':task['iteration']})
+                    # Stale duplicate (the task already moved past it): drop it, do not
+                    # re-send. Re-sending started a second message chain per task. If the
+                    # next message really was lost, the recovery job re-enqueues it.
+                    log.info('dropping stale message %s (task at iteration %s)',
+                             message, task['iteration'])
                 else:
                     if iteration != task['iteration']:
                         raise ValueError('message is ahead of saved checkpoint')
