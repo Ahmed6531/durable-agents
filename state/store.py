@@ -6,6 +6,7 @@ inject a fake clock and both implementations compare times the same way.
 from __future__ import annotations
 
 import abc
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
@@ -18,6 +19,13 @@ STATUSES = (NEW, RUNNING, DONE, FAILED)
 LEASE_MS = 30_000          # how long a claim is valid
 RENEW_EVERY_MS = 10_000    # owner renews this often (once per iteration at least)
 TAKEOVER_MARGIN_MS = 15_000  # another worker may take over only after expiry + margin
+# Cross-region takeover (T33). A lease whose ownerRegion differs from the claimer's region may
+# be taken over only after expiry + this margin. Global Tables replicate asynchronously, so the
+# claimer's copy of the lease can be older than the owner's (renewals not yet replicated). The
+# extra wait must exceed the worst replication lag plus clock skew between instances.
+# PROVISIONAL: set from docs/replication.md (T26) once lag is measured.
+# Override with the STATE_CROSS_REGION_MARGIN_MS environment variable.
+CROSS_REGION_MARGIN_MS = 30_000
 
 
 # ---------- exceptions ----------
@@ -86,10 +94,17 @@ class StateStore(abc.ABC):
         clock: Callable[[], int] = system_clock_ms,
         lease_ms: int = LEASE_MS,
         takeover_margin_ms: int = TAKEOVER_MARGIN_MS,
+        cross_region_margin_ms: Optional[int] = None,
     ):
         self.clock = clock
         self.lease_ms = lease_ms
         self.takeover_margin_ms = takeover_margin_ms
+        if cross_region_margin_ms is None:
+            cross_region_margin_ms = int(os.environ.get("STATE_CROSS_REGION_MARGIN_MS",
+                                                        CROSS_REGION_MARGIN_MS))
+        if cross_region_margin_ms < takeover_margin_ms:
+            raise ValueError("cross_region_margin_ms must be >= takeover_margin_ms")
+        self.cross_region_margin_ms = cross_region_margin_ms
 
     # tasks
     @abc.abstractmethod
@@ -141,6 +156,8 @@ class StateStore(abc.ABC):
     @abc.abstractmethod
     def claim_lease(self, task_id: str, owner: str, region: str) -> Lease:
         """Grant if free, already ours, or expired for longer than the takeover margin.
+        The margin is cross_region_margin_ms when `region` differs from the task's
+        ownerRegion, takeover_margin_ms otherwise (see margin_for).
         Raises LeaseHeld, TaskNotFound."""
 
     @abc.abstractmethod
@@ -159,8 +176,11 @@ class StateStore(abc.ABC):
 
     # recovery
     @abc.abstractmethod
-    def find_recoverable(self) -> list[Task]:
-        """RUNNING tasks with no lease or a lease expired for longer than the takeover margin."""
+    def find_recoverable(self, region: Optional[str] = None) -> list[Task]:
+        """RUNNING tasks with no lease or a lease expired for longer than the takeover margin.
+        Pass the caller's region to apply the cross-region margin to tasks owned elsewhere,
+        so the list matches what claim_lease(..., region) will grant. Without it, the
+        same-region margin is used for every task (claim_lease still enforces the rule)."""
 
     # outbox (written once per idempotency key)
     @abc.abstractmethod
@@ -189,7 +209,14 @@ class StateStore(abc.ABC):
         ):
             raise LeaseHeld(f"{task.task_id}: lease lost or expired")
 
-    def _takeover_allowed(self, t: Task, owner: str, now: int) -> bool:
+    def margin_for(self, t: Task, region: Optional[str]) -> int:
+        """Takeover margin for a claimer in `region` (None means same-region rules)."""
+        cross = region is not None and t.owner_region is not None and region != t.owner_region
+        return self.cross_region_margin_ms if cross else self.takeover_margin_ms
+
+    def _takeover_allowed(self, t: Task, owner: str, now: int,
+                          region: Optional[str] = None) -> bool:
         if t.lease_owner is None or t.lease_owner == owner:
             return True
-        return t.lease_expires_at is not None and now >= t.lease_expires_at + self.takeover_margin_ms
+        return (t.lease_expires_at is not None
+                and now >= t.lease_expires_at + self.margin_for(t, region))

@@ -70,7 +70,7 @@ class RuntimeTests(unittest.TestCase):
     def test_takeover_blocks_old_worker_and_retains_new_lease(self):
         old = self.worker.claim("t1")
         self.now += self.store.lease_ms + self.store.takeover_margin_ms
-        new = WorkerState(self.store, "B", "worker-2").claim("t1")
+        new = WorkerState(self.store, "A", "worker-2").claim("t1")
         with self.assertRaises(LeaseHeld):
             old.call_tool(lambda: self.fail("old worker invoked tool"))
         with self.assertRaises(LeaseHeld):
@@ -91,7 +91,7 @@ class RuntimeTests(unittest.TestCase):
         old = self.worker.claim("t1")
         old.assert_lease()
         self.now += self.store.lease_ms + self.store.takeover_margin_ms
-        new = WorkerState(self.store, "B", "new").claim("t1")
+        new = WorkerState(self.store, "A", "new").claim("t1")
         with self.assertRaises(LeaseHeld):
             old.checkpoint(5, [{"stale": True}])
         self.assertIsNone(self.store.get_checkpoint("t1"))

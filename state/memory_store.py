@@ -97,7 +97,7 @@ class InMemoryStore(StateStore):
         with self._lock:
             t = self._task(task_id)
             now = self.clock()
-            if not self._takeover_allowed(t, owner, now):
+            if not self._takeover_allowed(t, owner, now, region):
                 raise LeaseHeld(f"{task_id} held by {t.lease_owner} until {t.lease_expires_at}")
             if t.lease_owner not in (None, owner):
                 t.lease_epoch += 1
@@ -124,11 +124,12 @@ class InMemoryStore(StateStore):
             t.updated_at = self.clock()
 
     # recovery
-    def find_recoverable(self):
+    def find_recoverable(self, region=None):
         with self._lock:
             now = self.clock()
             return [copy.deepcopy(t) for t in self._tasks.values()
-                    if t.status == RUNNING and self._takeover_allowed(t, "\0recovery", now)]
+                    if t.status == RUNNING
+                    and self._takeover_allowed(t, "\0recovery", now, region)]
 
     # outbox
     def put_outbox(self, idempotency_key, record):

@@ -194,14 +194,78 @@ class StoreConformance:
             self.store.renew_lease(tid, "w1")
         self.clock.advance(MARGIN - 1)
         with self.assertRaises(LeaseHeld):
-            self.store.claim_lease(tid, "w2", "B")
+            self.store.claim_lease(tid, "w2", "A")
         self.clock.advance(1)
-        lease = self.store.claim_lease(tid, "w2", "B")
-        self.assertEqual((lease.epoch, lease.region), (1, "B"))
+        lease = self.store.claim_lease(tid, "w2", "A")
+        self.assertEqual((lease.epoch, lease.region), (1, "A"))
         for call in (lambda: self.store.renew_lease(tid, "w1"),
                      lambda: self.store.release_lease(tid, "w1")):
             with self.assertRaises(LeaseHeld):
                 call()
+
+    # ---------- T33: cross-region failover rules ----------
+    def recoverable(self, expected, region=None):
+        """find_recoverable restricted to this test's tasks; polls because real GSIs lag."""
+        deadline = time.monotonic() + 10
+        while True:
+            found = {t.task_id for t in self.store.find_recoverable(region=region)
+                     if t.task_id.startswith(self.prefix)}
+            if found == expected or time.monotonic() >= deadline:
+                return found
+            time.sleep(0.05)
+
+    def test_cross_region_takeover_waits_for_cross_region_margin(self):
+        tid = self.create()
+        cross = self.store.cross_region_margin_ms
+        self.assertGreater(cross, MARGIN)
+        self.store.claim_lease(tid, "a1", "A")
+        self.clock.advance(LEASE + MARGIN)  # enough for region A, not for region B
+        with self.assertRaises(LeaseHeld):
+            self.store.claim_lease(tid, "b1", "B")
+        self.clock.advance(cross - MARGIN - 1)
+        with self.assertRaises(LeaseHeld):
+            self.store.claim_lease(tid, "b1", "B")
+        self.clock.advance(1)
+        lease = self.store.claim_lease(tid, "b1", "B")
+        self.assertEqual((lease.owner, lease.region, lease.epoch), ("b1", "B", 1))
+        self.assertEqual(self.store.get_task(tid).owner_region, "B")
+
+    def test_same_region_takeover_keeps_short_margin(self):
+        tid = self.create()
+        self.store.claim_lease(tid, "a1", "A")
+        self.clock.advance(LEASE + MARGIN)
+        self.assertEqual(self.store.claim_lease(tid, "a2", "A").epoch, 1)
+
+    def test_cross_region_margin_applies_back_to_region_a(self):
+        # After failover B owns the task; a recovering region A must wait the long margin too.
+        tid = self.create()
+        self.store.claim_lease(tid, "b1", "B")
+        self.clock.advance(LEASE + MARGIN)
+        with self.assertRaises(LeaseHeld):
+            self.store.claim_lease(tid, "a1", "A")
+        self.clock.advance(self.store.cross_region_margin_ms - MARGIN)
+        self.assertEqual(self.store.claim_lease(tid, "a1", "A").region, "A")
+
+    def test_unleased_task_is_claimable_from_any_region(self):
+        # No lease means nothing to wait for. (Limit: B's replica may not yet show a lease
+        # that A just took; see docs/failover.md.)
+        tid = self.create()
+        self.store.claim_lease(tid, "a1", "A")
+        self.store.release_lease(tid, "a1")
+        self.assertEqual(self.store.claim_lease(tid, "b1", "B").owner, "b1")
+
+    def test_find_recoverable_uses_the_callers_region(self):
+        dead = self.create("dead")
+        free = self.create("free")
+        for tid in (dead, free):
+            self.store.set_status(tid, RUNNING, 0)
+        self.store.claim_lease(dead, "a1", "A")
+        self.clock.advance(LEASE + MARGIN)
+        self.assertEqual(self.recoverable({dead, free}), {dead, free})
+        self.assertEqual(self.recoverable({dead, free}, region="A"), {dead, free})
+        self.assertEqual(self.recoverable({free}, region="B"), {free})
+        self.clock.advance(self.store.cross_region_margin_ms - MARGIN)
+        self.assertEqual(self.recoverable({dead, free}, region="B"), {dead, free})
 
     def test_renew_before_expiry(self):
         tid = self.create()
@@ -224,7 +288,7 @@ class StoreConformance:
         tid = self.create()
         old = self.store.claim_lease(tid, "w1", "A")
         self.clock.advance(LEASE + MARGIN)
-        self.store.claim_lease(tid, "w2", "B")
+        self.store.claim_lease(tid, "w2", "A")
         for call in (
             lambda: self.store.save_checkpoint(Checkpoint(tid, 99), 0,
                                               lease_owner="w1", lease_epoch=old.epoch),
@@ -301,6 +365,25 @@ class StoreConformance:
 
 class MemoryConformance(StoreConformance, unittest.TestCase):
     pass
+
+
+class CrossRegionMarginConfig(unittest.TestCase):
+    def test_margin_must_not_be_shorter_than_same_region_margin(self):
+        with self.assertRaises(ValueError):
+            InMemoryStore(takeover_margin_ms=15_000, cross_region_margin_ms=14_999)
+
+    def test_environment_override(self):
+        old = os.environ.get("STATE_CROSS_REGION_MARGIN_MS")
+        os.environ["STATE_CROSS_REGION_MARGIN_MS"] = "45000"
+        try:
+            self.assertEqual(InMemoryStore().cross_region_margin_ms, 45_000)
+            self.assertEqual(InMemoryStore(cross_region_margin_ms=20_000).cross_region_margin_ms,
+                             20_000)
+        finally:
+            if old is None:
+                del os.environ["STATE_CROSS_REGION_MARGIN_MS"]
+            else:
+                os.environ["STATE_CROSS_REGION_MARGIN_MS"] = old
 
 
 @unittest.skipUnless(os.environ.get("DYNAMODB_ENDPOINT"), "DynamoDB Local endpoint not configured")

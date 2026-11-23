@@ -1,5 +1,7 @@
 """Recovery job (#32): abandoned RUNNING tasks are claimed, released and re-enqueued."""
+import os
 import unittest
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -31,6 +33,11 @@ class RecoveryCases:
         raise NotImplementedError
 
     def setUp(self):
+        # Workers take their region from AWS_REGION; pin it to the job's region so these
+        # cases are same-region takeovers on every machine (T33 makes cross-region slower).
+        env = mock.patch.dict(os.environ, {"AWS_REGION": "us-east-1"})
+        env.start()
+        self.addCleanup(env.stop)
         self.clock = Clock()
         self.state = self.make_state()
         self.store = StateStoreView(self.state)
@@ -117,7 +124,9 @@ class RecoveryCases:
         self.dead_worker()  # owned by a worker in region A
         self.state.get_task("t1")
         job_b = RecoveryJob(self.state, self.q, "us-west-2", "i-standby", quiet_ms=90_000)
-        self.clock.advance(46)
+        self.clock.advance(46)  # enough for region A (15 s margin), not for region B
+        self.assertEqual(job_b.scan_once(), [])
+        self.clock.advance(15)  # lease + 30 s cross-region margin (T33) has passed
         self.assertEqual(job_b.scan_once(), ["t1"])
         self.assertEqual(self.state.get_task("t1").owner_region, "us-west-2")
 
