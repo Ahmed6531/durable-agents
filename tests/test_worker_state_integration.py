@@ -2,6 +2,7 @@ import unittest
 from service.store import MemoryStore
 from service.queue import LocalQueue
 from service.worker import Worker
+from service.recovery import RecoveryJob
 
 
 class WorkerIntegrationTests(unittest.TestCase):
@@ -18,7 +19,7 @@ class WorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(self.store.get_task('t1')['status'],'DONE')
         self.assertEqual(self.store.state.get_checkpoint('t1').iteration,1)
 
-    def test_send_failure_retries_without_reexecuting_iteration(self):
+    def test_send_failure_retry_is_dropped_and_recovery_resends(self):
         calls=[]
         worker=Worker(self.store,self.q,step=lambda t,i:(calls.append(i) or 'continue'))
         self.q.send({'taskId':'t1','iteration':0})
@@ -28,9 +29,22 @@ class WorkerIntegrationTests(unittest.TestCase):
         self.q.send=fail
         worker.process(handle,message)
         self.q.send=send
-        worker.process(handle,message)
+        worker.process(handle,message)  # the retry is stale now: dropped, not re-sent
         self.assertEqual(calls,[0])
+        self.assertEqual(self.q.stats()['ready']+self.q.stats()['inFlight'],0)
+        # The lost next message is the recovery job's job (quiet period treated as over).
+        RecoveryJob(self.store.state,self.q,'local',quiet_ms=0).scan_once()
         self.assertEqual(self.q.receive()[0][1]['iteration'],1)
+        self.assertEqual(calls,[0])
+
+    def test_stale_duplicate_is_dropped_without_new_message(self):
+        worker=Worker(self.store,self.q,step=lambda t,i:'continue')
+        self.process(worker)  # iteration 0 done, message for 1 queued
+        h,m=self.q.receive()[0]
+        self.q.delete(h)  # take the iteration-1 message out of the way
+        self.process(worker,0)  # an old duplicate of iteration 0 arrives
+        self.assertEqual(self.q.stats()['ready']+self.q.stats()['inFlight'],0)
+        self.assertEqual(self.store.get_task('t1')['iteration'],1)
 
     def test_crash_after_final_checkpoint_finishes_without_step(self):
         worker=Worker(self.store,self.q,step=lambda t,i:self.fail('step replayed'))
