@@ -13,6 +13,7 @@ Field names follow Ram's task record (camelCase). All bodies are JSON.
 | `GET /tasks/{taskId}` | – | `200` full task record (below) | `404 {"detail": "unknown task"}` |
 | `GET /status` | – | `200 {"region", "instanceId", "counts": {"NEW", "RUNNING", "DONE", "FAILED"}}` | – |
 | `GET /outbox` | – | Day 3, shape agreed with Ahmed and Ram **(agree)** | – |
+| `GET /region-health` | – | `200 {"ok": true, "region", "instanceId", "appVersion", "time", "worker": {"running"}, "recovery": {"running", "scans", "lastScanAt", "lastScanOk", "lastError", "lastRecovered", "totalRecovered", "ok"}}`. No database call; for the probe, not for ALB or Route 53 | `503` same body when the worker or recovery job is not running or the last scan failed |
 
 Task record returned by `GET /tasks/{taskId}`:
 

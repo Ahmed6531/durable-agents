@@ -120,6 +120,10 @@ class Worker:
         self._thread = threading.Thread(target=self.run_forever, name="worker", daemon=True)
         self._thread.start()
 
+    @property
+    def alive(self):
+        return bool(self._thread and self._thread.is_alive())
+
     def stop(self):
         self._stop.set()
         if self._thread:
