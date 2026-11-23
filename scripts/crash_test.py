@@ -58,7 +58,10 @@ def run_once(api, ssm, store, ticket, point, iteration, prefix, timeout, cache_s
         request_json(api, "/tasks", method="POST", data={"taskId": task_id, "ticketText": ticket["ticketText"]})
         status = None
         while time.time() - started < timeout:
-            status = request_json(api, f"/tasks/{task_id}")["status"]
+            try:
+                status = request_json(api, f"/tasks/{task_id}")["status"]
+            except RuntimeError:  # the crash restarts the service; with one instance the ALB answers 502 meanwhile
+                pass
             if status in (DONE, FAILED):
                 break
             time.sleep(2)
