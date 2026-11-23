@@ -23,12 +23,14 @@ section, runs on every backend) and `tests/test_failover_stale_read.py`.
 6. **Fencing.** A takeover by a different owner bumps `leaseEpoch`. Every checkpoint, status
    change and tool call is guarded by owner, epoch and expiry in the same write.
 
-## The margin value is provisional
+## The margin value
 
-`docs/replication.md` (T26, the lag probe) does not exist yet, so 30 s is a guess, not a
-measurement. Once T26 is done: set the margin to at least `max measured lag + expected clock
-skew + headroom`, record the reasoning here, and do not quote it in the report as a property
-of DynamoDB.
+T26 measured replication lag from us-east-1 to us-west-2 at a median of about 0.9 s (new
+item) and 1.1 s (update), at most about 1.3 s, over 20 runs (`docs/replication.md`). The
+margin stays at 30 s on purpose: 20 quiet samples say little about the tail, a failover is
+when lag is most likely to be abnormal, and clock skew was not measured. The cost is
+failover time; lowering it to 15 s is a team trade-off. Do not quote either value in the
+report as a property of DynamoDB.
 
 ## What the stale-read tests show
 

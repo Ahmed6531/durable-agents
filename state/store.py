@@ -23,8 +23,8 @@ TAKEOVER_MARGIN_MS = 15_000  # another worker may take over only after expiry + 
 # be taken over only after expiry + this margin. Global Tables replicate asynchronously, so the
 # claimer's copy of the lease can be older than the owner's (renewals not yet replicated). The
 # extra wait must exceed the worst replication lag plus clock skew between instances.
-# PROVISIONAL: set from docs/replication.md (T26) once lag is measured.
-# Override with the STATE_CROSS_REGION_MARGIN_MS environment variable.
+# T26 measured at most ~1.3 s (20 runs, docs/replication.md); 30 s is kept on purpose for
+# the unmeasured tail and clock skew. Override with STATE_CROSS_REGION_MARGIN_MS.
 CROSS_REGION_MARGIN_MS = 30_000
 
 

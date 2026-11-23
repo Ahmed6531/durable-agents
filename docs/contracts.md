@@ -43,9 +43,9 @@ Implementations: InMemoryStore (state/memory_store.py), DynamoStore (state/dynam
 - Lease length 30 s; renew at least every 10 s and at every iteration.
 - Takeover margin 15 s: a different owner may claim only when now >= leaseExpiresAt + margin.
 - Cross-region takeover (T33): when the claimer's region differs from the task's ownerRegion,
-  the margin is the cross-region margin (STATE_CROSS_REGION_MARGIN_MS, default 30 s,
-  provisional until docs/replication.md has measured lag). It must exceed the worst measured
-  replication lag plus clock skew. Rules and test outcomes: docs/failover.md.
+  the margin is the cross-region margin (STATE_CROSS_REGION_MARGIN_MS, default 30 s; measured
+  lag was at most ~1.3 s, docs/replication.md). It must exceed the worst replication lag plus
+  clock skew. Rules and test outcomes: docs/failover.md.
 - find_recoverable(region=None): pass the caller's region so the list applies the same margin
   claim_lease(task_id, owner, region) will. claim_lease's signature and Lease are unchanged.
 - Owner calls check_lease before every tool call; if False it stops without calling the tool.
