@@ -1,4 +1,5 @@
-# #14 Compute in region A. Region B (#23) is the same module with desired = 0.
+# #14 Compute in region A and #23 region B (same module).
+# B is a cold standby: ALB and ASG exist, 0 instances until start_standby.sh (#31).
 #
 # Deploying a new version:
 #   terraform apply -var app_version=<git short SHA> -var a_desired=1
@@ -11,6 +12,12 @@ variable "app_version" {
 
 variable "a_desired" {
   description = "Instances in region A. 0 until a zip is uploaded."
+  type        = number
+  default     = 0
+}
+
+variable "b_desired" {
+  description = "Instances in region B at create time. Cold standby = 0; scripts change it later."
   type        = number
   default     = 0
 }
@@ -38,4 +45,29 @@ output "a_alb_dns" {
 
 output "a_asg_name" {
   value = module.compute_a.asg_name
+}
+
+module "compute_b" {
+  source    = "./modules/compute"
+  providers = { aws = aws.b }
+
+  suffix                = "usw2"
+  vpc_id                = module.network_b.vpc_id
+  subnet_ids            = module.network_b.public_subnet_ids
+  alb_sg_id             = module.network_b.alb_sg_id
+  app_sg_id             = module.network_b.app_sg_id
+  instance_profile_name = aws_iam_instance_profile.instance.name
+  artifact_bucket       = module.regional_b.bucket
+  queue_url             = module.regional_b.queue_url
+  table_name            = aws_dynamodb_table.state.name
+  app_version           = var.app_version
+  desired               = var.b_desired
+}
+
+output "b_alb_dns" {
+  value = module.compute_b.alb_dns
+}
+
+output "b_asg_name" {
+  value = module.compute_b.asg_name
 }
