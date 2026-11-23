@@ -8,9 +8,13 @@ Order inside an iteration, with a crash hook at each point (contracts §13):
 On a rerun the persisted intent is reused (no new model call) and a persisted effect is
 reused (no new tool call). A crash between tool and effect calls the tool again with the
 same key, so the Lambda replays its outbox row instead of writing a second one.
+
+Crash point: the crash_point argument or CRASH_POINT raises SimulatedCrash (tests, laptop). On EC2
+(TOOL_CLIENT=lambda) it is read from SSM /agents/crash-point (T34) and ends the process.
 """
 import importlib
 import os
+import sys
 import time
 import uuid
 
@@ -23,6 +27,54 @@ CRASH_POINTS = ("before_intent", "after_intent", "after_tool", "before_checkpoin
 
 class SimulatedCrash(Exception):
     """Raised at the configured crash point; the worker leaves the message for retry."""
+
+
+SSM_CRASH_PARAM = "/agents/crash-point"
+
+
+class SsmCrashPoint:
+    """T34: reads /agents/crash-point in this region, at most once per `ttl` seconds.
+    Any read error counts as "none", so an SSM outage never crashes the service by accident."""
+
+    def __init__(self, client=None, name=SSM_CRASH_PARAM, ttl=5.0, clock=time.monotonic):
+        self.client, self.name, self.ttl, self.clock = client, name, ttl, clock
+        self.value, self.read_at = "none", None
+
+    def __call__(self):
+        now = self.clock()
+        if self.read_at is None or now - self.read_at >= self.ttl:
+            try:
+                if self.client is None:
+                    import boto3
+                    self.client = boto3.client("ssm", region_name=os.environ.get("AWS_REGION", "us-east-1"))
+                self.value = self.client.get_parameter(Name=self.name)["Parameter"]["Value"].strip()
+            except Exception:
+                self.value = "none"
+            self.read_at = now
+        return self.value
+
+
+_ssm_crash_point = SsmCrashPoint()
+
+
+def parse_crash_point(spec):
+    """"after_tool" -> ("after_tool", None, None); "after_tool:t1:2" crashes only task t1 at iteration 2.
+    Anything malformed -> ("none", None, None)."""
+    parts = (spec or "none").split(":")
+    try:
+        if len(parts) > 3 or parts[0] not in CRASH_POINTS:
+            raise ValueError(spec)
+        task_id = parts[1] if len(parts) > 1 and parts[1] else None
+        iteration = int(parts[2]) if len(parts) > 2 and parts[2] else None
+        return parts[0], task_id, iteration
+    except ValueError:
+        return "none", None, None
+
+
+def _die():
+    """A real crash on EC2: no finally blocks, no lease release; systemd restarts the service."""
+    sys.stdout.flush()
+    os._exit(70)
 
 
 class TransientToolError(Exception):
@@ -96,7 +148,9 @@ def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, cras
     store, task_id = session.store, task["taskId"]
     mode = mode or os.environ.get("MODEL_MODE", "stub")
     seed = int(os.environ.get("MODEL_SEED", "0")) if seed is None else seed
-    crash_point = crash_point or os.environ.get("CRASH_POINT", "none")
+    crash_point = crash_point or os.environ.get("CRASH_POINT")
+    # On EC2 (Lambda tools) with no fixed crash point, the experiment sets it in SSM (T34).
+    from_ssm = crash_point is None and os.environ.get("TOOL_CLIENT") == "lambda"
     attempt = uuid.uuid4().hex[:12]
     run_id = os.environ.get("RUN_ID", "local")
     region = os.environ.get("AWS_REGION") or os.environ.get("REGION", "local")
@@ -105,9 +159,16 @@ def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, cras
         log_event(run_id, region, task_id, iteration, event, attemptId=attempt, **details)
 
     def crash(point):
-        if point == crash_point:
-            ev("failure_injected", mechanism="crash_point", crashPoint=point)
-            raise SimulatedCrash(point)
+        target, target_task, target_iteration = parse_crash_point(_ssm_crash_point() if from_ssm else crash_point)
+        if point != target or target_task not in (None, task_id) or target_iteration not in (None, iteration):
+            return
+        # Takeovers bump the lease epoch, so after the first crash the recovered run goes through.
+        if from_ssm and getattr(getattr(session, "lease", None), "epoch", 0):
+            return
+        ev("failure_injected", mechanism="crash_point", crashPoint=point)
+        if from_ssm:
+            _die()
+        raise SimulatedCrash(point)
 
     cp = store.get_checkpoint(task_id)
     if cp and cp.iteration > iteration:  # redelivered message for an iteration already checkpointed
