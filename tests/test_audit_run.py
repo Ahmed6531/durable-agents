@@ -71,6 +71,32 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(r["duplicateKeys"], {dup_key: ["A", "B"]})
         self.assertEqual(r["skippedIterations"], [], "a duplicate is a redo, never a skip")
 
+    # ---------- a dying region can lose its last log lines (S1 run s1-r2) ----------
+    def test_lost_log_of_a_dying_region_is_counted_from_its_outbox_row(self):
+        self.failover(replicate_last_outbox=True)
+        key = f"{TID}#1#{TOOLS[1]}"
+        r = audit(self.replicas(), [TID], events_for(self.b, self.b.executed))  # A's log lost
+        self.assertEqual(r["unloggedExecutions"], {key: "A"})
+        self.assertEqual((r["moneyExecutions"], r["duplicates"]), (2, 0))
+
+    def test_duplicate_found_when_the_dying_regions_log_is_lost_but_its_row_survived(self):
+        self.failover(replicate_last_outbox=False)  # A and B both ran the refund
+        key = f"{TID}#1#{TOOLS[1]}"
+        for store in (self.a.store, self.b.store):  # A's write won last-writer-wins
+            store._outbox[key] = {"tool": TOOLS[1], "region": "A"}
+        r = audit(self.replicas(), [TID], events_for(self.b, self.b.executed))  # A's log lost
+        self.assertEqual(r["duplicates"], 1)
+        self.assertEqual(r["duplicateKeys"], {key: ["B", "A"]})
+        self.assertEqual(r["duplicateDetail"][key][1]["source"], "outbox row only")
+
+    def test_blind_spot_lost_log_and_lost_row_leave_no_trace(self):
+        # Documented limit: A ran the refund, its log was lost AND B's row won the race.
+        # Neither the table nor the service logs keep A's execution (docs/duplicates.md).
+        self.failover(replicate_last_outbox=False)
+        r = audit(self.replicas(), [TID], events_for(self.b, self.b.executed))
+        self.assertEqual(r["duplicates"], 0)
+        self.assertEqual(r["unloggedExecutions"], {})
+
     def test_without_events_duplicates_are_unknown_not_zero(self):
         self.failover(replicate_last_outbox=False)
         r = audit(self.replicas(), [TID], None)
