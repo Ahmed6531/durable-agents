@@ -257,3 +257,7 @@ CLI/output details, explicit per-kind audit coverage, baseline configuration,
 provisional HTTP shapes and simulator limitations. The independently calculated
 reference fixtures are documented in [tests/fixtures/README.md](../tests/fixtures/README.md).
 All additions remain subject to team sign-off; local runs are not AWS measurements.
+
+## Worker resume collection (post-merge integration)
+
+`task_resumed` is emitted by the worker at actual valid execution, after lease acquisition and stale-message checks. It includes resumeId, leaseEpoch, checkpointVersion, checkpointIteration, resumeIteration, previousRegion, setup and failureId (nullable). Optional recovery queue metadata links discovery to execution; NEW recovered tasks do not count as resumptions. Raw events remain unchanged. In the combined stream, a null failureId is inferred only from one matching manifest/task/region/failure window and marked with sourceFailureId and failureCorrelation. Ambiguous or missing resume/checkpoint/execution evidence stays unknown, even if timestamps happen to align. See [integration handoff](mi-integration.md) for the full schema, coverage limits and T41 prerequisites.

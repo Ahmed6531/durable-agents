@@ -15,6 +15,7 @@ import os
 import threading
 import time
 import uuid
+from agent.events import log_event
 from service.state_runtime import WorkerState
 from service.store import StateStoreView
 
@@ -65,14 +66,18 @@ class Worker:
         self.poll_wait = poll_wait if poll_wait is not None else getattr(queue, "default_wait", 1.0)
         self._stop = threading.Event()
         self._thread = None
+        self._resumed = {}
 
     def process(self, handle, message):
         try:
             task_id, iteration = message['taskId'], message['iteration']
             task = self.store.get_task(task_id)
             if task is None or task['status'] in ('DONE','FAILED'):
+                self._resumed.pop(task_id, None)
                 self.queue.delete(handle)
                 return
+            task_before_epoch = task.get('leaseEpoch', 0)
+            previous_region = task.get('ownerRegion')
             with self.worker_state.task(task_id) as session:
                 if session is None:
                     self.queue.delete(handle)
@@ -91,6 +96,24 @@ class Worker:
                     if iteration != task['iteration']:
                         raise ValueError('message is ahead of saved checkpoint')
                     with _KeepHidden(self.queue, handle):
+                        session.assert_lease()
+                        recovery = message.get('recovery') or {}
+                        takeover = session.lease.epoch > task_before_epoch
+                        if recovery.get('previousStatus') == 'RUNNING' or takeover:
+                            resume_id = f"{recovery.get('recoveryId', task_id)}:{session.lease.epoch}:{iteration}"
+                            if resume_id not in self._resumed.get(task_id, ()):
+                                self._resumed.setdefault(task_id, set()).add(resume_id)
+                                try:
+                                    log_event(os.environ.get('RUN_ID', 'local'), self.worker_state.region,
+                                              task_id, iteration, 'task_resumed', failureId=recovery.get('failureId'),
+                                              resumeId=resume_id, leaseEpoch=session.lease.epoch,
+                                              checkpointVersion=session.version if cp else None,
+                                              checkpointIteration=cp.iteration if cp else 0,
+                                              resumeIteration=iteration,
+                                              previousRegion=recovery.get('previousRegion', previous_region),
+                                              setup=os.environ.get('SETUP', 'B').upper())
+                                except Exception:
+                                    log.exception('task_resumed event for %s not written', task_id)
                         result = (self.session_step(task, iteration, session) if self.session_step
                                   else self.step(task, iteration))
                     if result not in ('continue','final'):
@@ -102,6 +125,7 @@ class Worker:
                         session.checkpoint(iteration+1,history,{'workerOutcome':result})
                     if result == 'final':
                         session.finish()
+                        self._resumed.pop(task_id, None)
                     else:
                         self.queue.send({'taskId':task_id,'iteration':iteration+1})
                 self.queue.delete(handle)

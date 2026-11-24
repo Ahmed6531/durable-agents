@@ -133,6 +133,16 @@ if os.environ.get('FAKE_RESTORE_FAIL') and 'put-parameter' in args and '/agents/
     aws.chmod(0o755)
     curl = binary / 'curl'; curl.write_text('#!/bin/sh\nexit 1\n'); curl.chmod(0o755)
     monkeypatch.setenv('PATH', str(binary) + os.pathsep + os.environ['PATH'])
+    import experiments.run_experiment as runner
+    original_request = runner.request_json
+    def fake_health(base, path, **kwargs):
+        if path == '/region-health' and calls.exists():
+            records = [json.loads(line) for line in calls.read_text().splitlines()]
+            restored = any('/agents/slow-down-ms' in record and 'put-parameter' in record for record in records)
+            if restored:
+                return {'ok':True,'region':'us-east-1','worker':{'running':True},'recovery':{'ok':True}}
+        return original_request(base, path, **kwargs)
+    monkeypatch.setattr(runner, 'request_json', fake_health)
     monkeypatch.setenv('FAKE_CALLS', str(calls))
     monkeypatch.delenv('DRY_RUN', raising=False)
     return calls
@@ -146,7 +156,7 @@ def test_s1_authorized_scripts_use_real_repository_order_with_fake_aws(api_serve
     assert result['simulation'] and result['cleanupConfirmed']
     jobs = read(result['output'], 'scripts.json')
     assert [j['name'] for j in jobs] == ['fail_region','start_standby','restore_region','restore_region']
-    assert jobs[2]['command'][-2:] == ['A','1'] and jobs[3]['command'][-2:] == ['B','0']
+    assert jobs[2]['command'][-1:] == ['A'] and jobs[3]['command'][-2:] == ['B','0']
     assert all(j['returncode'] == 0 for j in jobs)
     artifact = read(result['output'], 'metrics.json')['runs'][result['runId']]['metrics']
     assert artifact['failover_time_seconds']['value']
@@ -341,6 +351,12 @@ def test_actual_fastapi_s0_with_in_memory_crash_recovery_and_existing_t34_check(
     assert evidence['loggedDuplicateAttempts']==1
     assert evidence['confirmedDuplicatePhysicalEffects'] is None
     assert metrics['duplicate_executions']['value']['side_effects'] is None
+    combined=[json.loads(line) for line in (Path(result['output'])/'events.jsonl').read_text().splitlines()]
+    resumed=[e for e in combined if e['eventType']=='task_resumed']
+    assert len(resumed)==1 and resumed[0]['details']['failureCorrelation']=='inferred_task_region_window'
+    assert resumed[0]['details']['failureId'] and resumed[0]['iteration']==2
+    raw=[json.loads(line) for line in (Path(result['output'])/'normalized-events.jsonl').read_text().splitlines()]
+    assert next(e for e in raw if e['eventType']=='task_resumed')['details']['failureId'] is None
 
 
 def test_interruption_after_script_launch_runs_cleanup(api_server,tmp_path,monkeypatch,fake_aws):
@@ -359,7 +375,7 @@ def test_interruption_after_script_launch_runs_cleanup(api_server,tmp_path,monke
                           execute_scripts=True,allow_aws_changes=True,operator='Kamel')
     assert not result['valid'] and 'interrupted' in result['errors']
     jobs=read(result['output'],'scripts.json')
-    assert [j['command'][-2:] for j in jobs if j['name']=='restore_region']==[['A','1'],['B','0']]
+    assert [j['command'][2:] for j in jobs if j['name']=='restore_region']==[['A'],['B','0']]
     assert all(j['returncode'] is not None for j in jobs)
 
 
@@ -537,3 +553,47 @@ def test_manual_failure_after_all_tasks_finish_is_not_valid_recovery_evidence(ap
     thread.join(5)
     assert not failures and not result['valid']
     assert any('after all accepted tasks' in e for e in result['errors'])
+
+
+@pytest.mark.parametrize('healthy', [True,False])
+def test_cleanup_waits_for_domain_a_before_stopping_b(api_server,tmp_path,monkeypatch,fake_aws,healthy):
+    import experiments.run_experiment as runner
+    original=runner.request_json;observations=[]
+    monkeypatch.setenv('FAKE_API',api_server.url)
+    def request(base,path,**kwargs):
+        calls=[json.loads(line) for line in fake_aws.read_text().splitlines()] if fake_aws.exists() else []
+        if path=='/region-health' and any('/agents/slow-down-ms' in call for call in calls):
+            jobs=read(next((tmp_path/'runs').glob('*/scripts.json')).parent,'scripts.json')
+            assert len([j for j in jobs if j['name']=='restore_region'])==1
+            observations.append(True)
+            if healthy and len(observations)==2:
+                return {'region':'us-east-1','ok':True,'worker':None,'recovery':{'ok':True}}
+            return {'region':'us-east-1' if healthy and len(observations)>=3 else 'us-west-2',
+                    'ok':True,'worker':{'running':True},'recovery':{'ok':True}}
+        return original(base,path,**kwargs)
+    monkeypatch.setattr(runner,'request_json',request)
+    result=run_one(config(tmp_path,service_url=api_server.url,cleanup_timeout_seconds=0.12),
+                   failure_mode='scripts',execute_scripts=True,allow_aws_changes=True,operator='Kamel')
+    jobs=read(result['output'],'scripts.json')
+    assert bool(result['cleanupConfirmed']) is healthy
+    assert len([j for j in jobs if j['name']=='restore_region'])==(2 if healthy else 1)
+    assert observations
+    assert jobs[2]['command'][2:]==['A']
+
+
+def test_restoration_uses_script_default_instance_count(api_server,tmp_path,monkeypatch,fake_aws):
+    import experiments.orchestration as orchestration
+    import shutil
+    root=tmp_path/'repository';(root/'scripts').mkdir(parents=True)
+    for name in ('_region','fail_region','start_standby','restore_region'):
+        text=(ROOT/'scripts'/f'{name}.sh').read_text()
+        if name=='restore_region':text=text.replace('DEFAULT=1;', 'DEFAULT=2;')
+        (root/'scripts'/f'{name}.sh').write_text(text)
+    monkeypatch.setattr(orchestration,'ROOT',root)
+    monkeypatch.setenv('FAKE_API',api_server.url)
+    result=run_one(config(tmp_path,service_url=api_server.url),failure_mode='scripts',execute_scripts=True,
+                   allow_aws_changes=True,operator='Kamel')
+    assert result['valid'],result['errors']
+    calls=[json.loads(line) for line in fake_aws.read_text().splitlines()]
+    restore=[c for c in calls if 'update-auto-scaling-group' in c and 'agent-asg-use1' in c and '--desired-capacity' in c]
+    assert restore[-1][restore[-1].index('--desired-capacity')+1]=='2'

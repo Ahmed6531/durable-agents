@@ -98,7 +98,9 @@ class RecoveryJob:
             released = self._release(task.task_id, owner)
         if not released or fresh is None or fresh.status not in (NEW, RUNNING):
             return False  # someone newer owns it, or it finished while we looked
-        self.queue.send({"taskId": fresh.task_id, "iteration": fresh.iteration})
+        self.queue.send({"taskId": fresh.task_id, "iteration": fresh.iteration,
+                         "recovery": {"recoveryId": uuid.uuid4().hex, "failureId": None,
+                                      "previousRegion": task.owner_region, "previousStatus": task.status}})
         log.info("recovered %s at iteration %s (was %s in %s, status %s)", fresh.task_id,
                  fresh.iteration, task.lease_owner, task.owner_region, fresh.status)
         self._event(fresh, task)
