@@ -267,6 +267,27 @@ class StoreConformance:
         self.clock.advance(self.store.cross_region_margin_ms - MARGIN)
         self.assertEqual(self.recoverable({dead, free}, region="B"), {dead, free})
 
+    def stale_new(self, expected, older_than_ms):
+        """find_stale_new restricted to this test's tasks; polls because real GSIs lag."""
+        deadline = time.monotonic() + 10
+        while True:
+            found = {t.task_id for t in self.store.find_stale_new(older_than_ms)
+                     if t.task_id.startswith(self.prefix)}
+            if found == expected or time.monotonic() > deadline:
+                return found
+            time.sleep(0.5)
+
+    def test_find_stale_new_lists_only_old_new_tasks(self):
+        """T36: a NEW task whose first message was lost, found from the status index."""
+        old, started, done = self.create("old"), self.create("started"), self.create("done")
+        self.store.set_status(started, RUNNING, 0)
+        self.store.set_status(done, DONE, 0)
+        self.clock.advance(90_000)
+        young = self.create("young")
+        self.assertEqual(self.stale_new({old}, 90_000), {old})
+        self.assertEqual(self.stale_new({old, young}, 0), {old, young})
+        self.assertEqual(self.recoverable({started}), {started})  # NEW stays out of this list
+
     def test_renew_before_expiry(self):
         tid = self.create()
         self.store.claim_lease(tid, "w1", "A")

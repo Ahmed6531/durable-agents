@@ -111,14 +111,24 @@ class RecoveryCases:
         self.assertEqual(self.job.scan_once(), ["t1"])
         self.assertEqual(self.messages(), [{"taskId": "t1", "iteration": 1}])
 
-    def test_new_and_done_tasks_are_ignored(self):
-        self.store.create_task({"taskId": "t2", "ticketText": "x"})  # NEW, never started
+    def test_done_tasks_are_ignored(self):
         worker = Worker(self.store, self.q, step=lambda t, i: "final")
         self.q.send({"taskId": "t1", "iteration": 0})
         worker.process(*self.q.receive()[0])
         self.assertEqual(self.store.get_task("t1")["status"], DONE)
         self.clock.advance(600)
         self.assertEqual(self.job.scan_once(), [])
+
+    def test_new_task_whose_first_message_was_lost_is_enqueued_at_0(self):
+        # T36: submitted in A, A died before a worker took the first message.
+        self.state.get_task("t1")  # t1 is NEW, never started
+        self.clock.advance(89)
+        self.assertEqual(self.job.scan_once(), [])  # inside the quiet period: may still be queued
+        self.clock.advance(1)
+        self.assertEqual(self.job.scan_once(), ["t1"])
+        self.assertEqual(self.messages(), [{"taskId": "t1", "iteration": 0}])
+        self.assertIsNone(self.state.get_task("t1").lease_owner)  # free for the worker
+        self.assertEqual(self.job.scan_once(), [])  # the release restarts the quiet period
 
     def test_other_region_takes_over_and_records_its_region(self):
         self.dead_worker()  # owned by a worker in region A
@@ -129,6 +139,91 @@ class RecoveryCases:
         self.clock.advance(15)  # lease + 30 s cross-region margin (T33) has passed
         self.assertEqual(job_b.scan_once(), ["t1"])
         self.assertEqual(self.state.get_task("t1").owner_region, "us-west-2")
+
+    # ---------- T36: region B rebuilds A's work from the table ----------
+    def test_s1_b_recovers_a_tasks_into_its_own_queue_and_finishes_each_once(self):
+        """#36 done-when, in miniature: A dies with 5 tasks in flight (4 mid-task, one
+        whose first message died with A's queue); B is at 1 instance with an empty
+        queue of its own. B finds them all in the table, never touches A's queue, and
+        finishes each one with exactly one outbox row."""
+        queue_a, queue_b = self.q, LocalQueue()
+        ids = ["t1", "t2", "t3", "t4", "t5"]
+        for tid in ids[1:]:
+            self.store.create_task({"taskId": tid, "ticketText": f"Refund $5 for {tid}"})
+
+        def step(task, iteration, session):
+            # Two-iteration task; iteration 0 issues the refund through the outbox.
+            if iteration == 0:
+                try:
+                    session.call_tool(self.state.put_outbox, f"{task['taskId']}:refund",
+                                      {"taskId": task["taskId"], "amount": 5})
+                except AlreadyExists:
+                    pass  # replayed: the effect happened before A died
+            cp = session.store.get_checkpoint(task["taskId"])
+            outcome = "final" if iteration == 1 else "continue"
+            session.checkpoint(iteration + 1, (list(cp.history) if cp else []) + [{"i": iteration}],
+                               {"workerOutcome": outcome})
+            return outcome
+
+        # Region A: t1..t3 finish iteration 0 (next message sits in A's queue); t4 dies
+        # mid-iteration holding its lease; t5 is never picked up.
+        worker_a = Worker(self.store, queue_a, session_step=step)
+        for tid in ids[:3]:
+            queue_a.send({"taskId": tid, "iteration": 0})
+        for _ in ids[:3]:  # FIFO: the three first messages, not the follow-ups they enqueue
+            worker_a.process(*queue_a.receive()[0])
+        zombie = worker_a.worker_state.claim("t4")
+        queue_a.send({"taskId": "t5", "iteration": 0})
+        a_backlog = len(ids[:3]) + 1  # A's queue keeps these; B must not need them
+
+        # Region B starts after the takeover margin and the quiet period.
+        with mock.patch.dict(os.environ, {"AWS_REGION": "us-west-2"}):
+            worker_b = Worker(self.store, queue_b, session_step=step)
+        job_b = RecoveryJob(self.state, queue_b, "us-west-2", "i-standby", quiet_ms=90_000)
+        self.clock.advance(91)
+        with mock.patch("service.recovery.log_event") as ev:
+            self.assertEqual(sorted(job_b.scan_once()), ids)
+        started = {c.args[2]: c.kwargs for c in ev.call_args_list if c.args[4] == "recovery_started"}
+        self.assertEqual(sorted(started), ids)
+        self.assertEqual(started["t1"]["previousRegion"], "us-east-1")
+        self.assertEqual(started["t1"]["resumeIteration"], 1)
+        self.assertEqual(started["t4"]["resumeIteration"], 0)
+        self.assertEqual(started["t5"]["previousStatus"], "NEW")
+        self.assertEqual(len(queue_a._ready), a_backlog)  # A's queue was never read
+
+        while True:  # B drains its own queue only
+            got = queue_b.receive(max_messages=1)
+            if not got:
+                break
+            worker_b.process(*got[0])
+        for tid in ids:
+            task = self.state.get_task(tid)
+            self.assertEqual((tid, task.status, task.owner_region), (tid, DONE, "us-west-2"))
+        refunds = sorted(o["taskId"] for o in self.state.list_outbox())
+        self.assertEqual(refunds, ids)  # one refund row per task, no duplicate
+        with self.assertRaises((LeaseHeld, VersionConflict)):
+            zombie.checkpoint(1, [{"late": True}])  # A's leftover worker is fenced off
+
+        # When A comes back, its old messages are dropped, not run again.
+        for handle, msg in queue_a.receive(max_messages=10):
+            worker_a.process(handle, msg)
+        self.assertEqual(sorted(o["taskId"] for o in self.state.list_outbox()), ids)
+
+    def test_b_lists_a_task_only_after_the_cross_region_margin(self):
+        self.dead_worker()  # lease owned in us-east-1
+        job_b = RecoveryJob(self.state, LocalQueue(), "us-west-2", "i-standby", quiet_ms=90_000)
+        self.clock.advance(46)  # same-region margin passed, cross-region not yet
+        self.assertEqual(self.state.find_recoverable(region="us-west-2"), [])
+        with mock.patch.object(self.state, "claim_lease", wraps=self.state.claim_lease) as claim:
+            self.assertEqual(job_b.scan_once(), [])
+        claim.assert_not_called()  # the list already applies the margin: no failed claims
+
+    def test_recovery_event_failure_never_blocks_recovery(self):
+        self.dead_worker()
+        self.clock.advance(46)
+        with mock.patch("service.recovery.log_event", side_effect=ValueError("bad field")):
+            self.assertEqual(self.job.scan_once(), ["t1"])
+        self.assertEqual(self.messages(), [{"taskId": "t1", "iteration": 0}])
 
     # ---------- safety ----------
     def test_dead_worker_late_write_is_rejected_after_recovery(self):
@@ -188,7 +283,7 @@ class RecoveryCases:
 
     # ---------- health ----------
     def test_failed_scan_is_reported(self):
-        def boom():
+        def boom(*args, **kwargs):
             raise RuntimeError("table unreachable")
         self.state.find_recoverable = boom
         self.job.scan_once()

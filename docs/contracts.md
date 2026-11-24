@@ -35,7 +35,7 @@ history[] (thought, action, observation), lastResult, iteration, version. Writte
 ## 5. StateStore (Ram): see state/store.py
 create_task, get_task, set_status, save_checkpoint, get_checkpoint, record_intent, get_intent,
 record_effect, get_effect, claim_lease, renew_lease, release_lease, check_lease, find_recoverable,
-put_outbox, get_outbox, list_outbox.
+find_stale_new, put_outbox, get_outbox, list_outbox.
 Errors (all subclass StateStoreError): VersionConflict, LeaseHeld, AlreadyExists, TaskNotFound.
 Implementations: InMemoryStore (state/memory_store.py), DynamoStore (state/dynamo_store.py). Both pass tests/test_store_conformance.py.
 
@@ -48,6 +48,8 @@ Implementations: InMemoryStore (state/memory_store.py), DynamoStore (state/dynam
   clock skew. Rules and test outcomes: docs/failover.md.
 - find_recoverable(region=None): pass the caller's region so the list applies the same margin
   claim_lease(task_id, owner, region) will. claim_lease's signature and Lease are unchanged.
+- find_stale_new(older_than_ms) (T36): NEW tasks not updated for at least older_than_ms, from
+  the status index (sort key updatedAt). Discovery only; the recovery job still claims first.
 - Owner calls check_lease before every tool call; if False it stops without calling the tool.
 - A takeover bumps leaseEpoch. Margin must stay larger than clock skew (chrony on instances).
 - Limit: conditional writes are atomic only in the region that receives them; Global Tables replicate asynchronously, so cross-region safety depends on the margin exceeding replication lag (docs/replication.md, T26). Region B may redo one iteration, never skip one (tests/test_failover_stale_read.py).

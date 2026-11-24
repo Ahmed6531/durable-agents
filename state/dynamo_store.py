@@ -14,7 +14,7 @@ import boto3
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
-from .store import (RUNNING, STATUSES, AlreadyExists, Checkpoint, Lease, LeaseHeld,
+from .store import (NEW, RUNNING, STATUSES, AlreadyExists, Checkpoint, Lease, LeaseHeld,
                     StateStore, Task, TaskNotFound, VersionConflict)
 
 _ser, _de = TypeSerializer(), TypeDeserializer()
@@ -292,6 +292,34 @@ class DynamoStore(StateStore):
                 if task.status == RUNNING and self._takeover_allowed(
                         task, "\0recovery", self.clock(), region):
                     result.append(task)
+            start = page.get("LastEvaluatedKey")
+            if not start:
+                return result
+
+    def find_stale_new(self, older_than_ms):
+        # T36: NEW tasks whose first message was lost. The index sort key is updatedAt, so the
+        # age filter is part of the key condition; each hit is strongly re-read, as above.
+        cutoff = self.clock() - older_than_ms
+        result, seen, start = [], set(), None
+        while True:
+            args = dict(TableName=self.table, IndexName=self.status_index,
+                        KeyConditionExpression="#s = :new AND #u <= :cutoff",
+                        ExpressionAttributeNames={"#s": "status", "#u": "updatedAt"},
+                        ExpressionAttributeValues=_enc({":new": NEW, ":cutoff": cutoff}),
+                        ConsistentRead=False)
+            if start:
+                args["ExclusiveStartKey"] = start
+            page = self.db.query(**args)
+            for raw in page.get("Items", []):
+                key = _dec(raw)
+                if key.get("SK") != "META" or key["PK"] in seen:
+                    continue
+                seen.add(key["PK"])
+                item = self._get({"PK": key["PK"], "SK": key["SK"]})
+                if item:
+                    task = self._to_task(item)
+                    if task.status == NEW and (task.updated_at or 0) <= cutoff:
+                        result.append(task)
             start = page.get("LastEvaluatedKey")
             if not start:
                 return result
