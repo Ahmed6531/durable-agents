@@ -90,3 +90,31 @@ def test_no_crash_means_not_recovered():
     drain(worker, q)
     result = check(state, TID, TICKET["expectedOutcome"])
     assert result["finishedOnce"] and result["outcomeCorrect"] and not result["recovered"]
+
+
+def test_run_once_polls_through_the_restart(monkeypatch):
+    """The crash restarts the service, so a GET can fail (ALB 502) before the task is DONE."""
+    import experiments.run_experiment as rx
+    import scripts.crash_test as ct
+    answers = iter([RuntimeError("GET: HTTP Error 502"), {"status": "RUNNING"}, {"status": "DONE"}])
+
+    def fake_request(api, path, method="GET", data=None):
+        if method == "POST":
+            return {}
+        a = next(answers)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    class Ssm:
+        values = []
+
+        def put_parameter(self, Name, Value, Overwrite):
+            self.values.append(Value)
+
+    monkeypatch.setattr(rx, "request_json", fake_request)
+    monkeypatch.setattr(ct.time, "sleep", lambda s: None)
+    monkeypatch.setattr(ct, "check", lambda store, tid, outcome: {"recovered": True})
+    r = ct.run_once("http://x", Ssm(), None, {"ticketText": "t", "expectedOutcome": "refund"},
+                    "before_intent", 2, "c34", timeout=60)
+    assert r["status"] == "DONE" and r["passed"] and Ssm.values[-1] == "none"
