@@ -1,16 +1,17 @@
 # MI Day 2 integration notes (T20)
 
-This is local technical implementation, not team sign-off or AWS verification.
-`service/` still contains no app; Day 1 contracts are drafts. No infrastructure,
-agent loop, tool, lease, checkpoint or state-store implementation is replaced.
+This describes the original local T20 simulator and runner, not team sign-off or
+AWS verification. The real service now exists in `service/app.py`; current
+dashboard integration is documented in [T29](t29.md). No infrastructure, agent
+loop, tool, lease, checkpoint or state-store implementation is replaced.
 
 ## Provisional HTTP shapes
 
 The contracts name `/health`, `/status`, `POST /tasks`, `GET /tasks/{id}` and
 `/outbox` but do not freeze response bodies. The plan also requires `/tasks` for
-the dashboard. The following assumptions are isolated in
-`experiments/local_api.py`, the runner and `dashboard/data.js`; Mazen must approve
-or provide the actual shapes before AWS integration.
+the original local dashboard. The following shapes belong to
+`experiments/local_api.py`; they do not describe the current FastAPI service.
+The T29 dashboard uses known task IDs instead of assuming a task-list endpoint.
 
 | Request | Local response |
 | --- | --- |
@@ -131,27 +132,18 @@ summed twice. The calculator never fetches prices or guesses missing costs.
 
 ## Dashboard
 
-Buildless HTML/CSS/vanilla JS. Mock demo is explicit and uses synthetic data. API
-mode fetches real `/status` and `/tasks` with a four-second request bound, manual
-refresh and a selectable periodic refresh. An API response with simulation=true
-stays visibly labeled. Switching to mock does not hide an API failure automatically.
-Errors clear displayed values; loading/empty states and unknown fields are visible.
-Task strings use textContent, not HTML. No credentials are stored or sent by the UI.
-
-The data adapter accepts an unpaginated tasks array or `{tasks:[...]}` and the status
-shape above. It derives counts from known statuses when no count is supplied;
-unknown statuses produce unknown counts rather than zero. Optional outboxCount is
-shown only when supplied. `/status` and `/tasks` are independent snapshots and can
-differ during transitions; a future paginated API will need an explicit adapter.
-Responsive styles and keyboard labels/focus are present. Node tests cover rendering,
-refresh scheduling, errors, mock/API separation and real HTTP/CORS compatibility.
-Browser visual verification depends on browser access; do not infer it from Node.
+Buildless HTML/CSS/vanilla JS; updated by T29 to use the real service's per-task
+API, global counts, outbox and health, with a loopback same-origin proxy.
+See [T29](t29.md) for current launch commands, manifests and error handling.
+Mock mode remains synthetic. Global counts are never inferred from the monitored
+subset. Browser visual verification depends on browser access; do not infer it
+from Node tests.
 
 ## Day 3 owners and decisions
 
 - Ahmed: dataset/expected outcomes, actual agent/tool event producers, seed/model/
   setup application and independently auditable physical side effects.
-- Mazen: final response shapes, task list endpoint, real service/CORS, outcome
+- Mazen: service availability, outcome
   evidence and supported worker configuration; reset/isolation for repeated runs.
 - Ram: worker/checkpoint/effect audits, replay IDs, snapshots and replication evidence.
 - Kamel: deployed URLs/regions, safe inject/restore/reset scripts, setup topology,

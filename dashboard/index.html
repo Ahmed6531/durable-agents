@@ -13,15 +13,18 @@
   <header><div><p class="eyebrow">CMPS 297U / OPERATIONS</p><h1>Durable agents</h1><p class="subtitle">Task progress across regions</p></div><span id="mode-badge" class="badge">Synthetic mock data</span></header>
   <form id="controls">
     <label>Data source<select id="mode"><option value="mock">Mock demo</option><option value="api">HTTP API</option></select></label>
-    <label class="url-label">API base URL<input id="api-url" type="url" value="http://127.0.0.1:8000" required></label>
+    <label class="url-label">Monitored task IDs (spaces, commas or lines)<textarea id="task-ids" rows="2" placeholder="run-001-task-1, run-001-task-2"></textarea></label>
+    <label>Load run manifest<input id="manifest" type="file" accept=".json,.jsonl,application/json"></label>
     <label>Refresh<select id="interval"><option value="5000">Every 5 seconds</option><option value="1000">Every second</option><option value="0">Manual only</option></select></label>
     <button type="submit" id="refresh">Refresh now</button>
   </form>
+  <p id="manifest-notice" role="status">API target is configured by dashboard/serve.py --api. Manifests stay in your browser.</p>
   <p id="notice" role="status" aria-live="polite">Loading…</p>
-  <section class="overview" aria-label="Run overview"><div><p>Active region</p><strong id="region">—</strong></div><div><p>Last refreshed</p><strong id="updated">—</strong></div><div id="outbox-box" hidden><p>Outbox records</p><strong id="outbox">—</strong></div></section>
+  <section class="overview" aria-label="Run overview"><div><p>Responding region</p><strong id="region">—</strong></div><div><p>Last refreshed</p><strong id="updated">—</strong></div><div id="outbox-box" hidden><p>Global visible outbox records</p><strong id="outbox">—</strong></div><div><p>Service health</p><strong id="service-health">—</strong></div><div><p>Recovery health</p><strong id="recovery-health">—</strong></div></section>
+  <h2>Global task counts (table view)</h2>
   <section id="counts" class="counts" aria-label="Task counts"></section>
-  <section class="task-panel"><div class="panel-heading"><h2>Tasks</h2><span id="task-caption">Waiting for data</span></div><div class="table-scroll"><table><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Iteration</th><th scope="col">Region</th></tr></thead><tbody id="tasks"></tbody></table></div></section>
-  <footer>Local monitor · AWS integration and contract approval pending</footer>
+  <section class="task-panel"><div class="panel-heading"><h2>Monitored tasks</h2><span id="task-caption">Waiting for data</span></div><div class="table-scroll"><table><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Iteration</th><th scope="col">Owner region</th><th scope="col">Outcome / error</th></tr></thead><tbody id="tasks"></tbody></table></div></section>
+  <footer>Read-only monitor · Global counts and outbox are not scoped to this task list. Outbox rows do not prove absence of duplicate effects. Region is the API responder, not proof of worker ownership.</footer>
 </main>
 </body>
 </html>
