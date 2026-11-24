@@ -52,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
         # Reject DNS rebinding and cross-origin browser reads of the local proxy.
         if (self.headers.get('Host') != origin.removeprefix('http://')
                 or self.headers.get('Origin', origin) != origin
-                or self.headers.get('Sec-Fetch-Site') == 'cross-site'):
+                or (self.path.startswith('/api/') and self.headers.get('Sec-Fetch-Site') == 'cross-site')):
             self.reply(403, b'{"error":"Use the printed loopback URL"}')
             return
         if self.path.startswith('/api/'):

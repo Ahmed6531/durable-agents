@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let timer, controller, generation = 0;
+let timer, controller, generation = 0, manifestGeneration = 0;
 function clearData() {
   $("tasks").replaceChildren(); $("counts").replaceChildren();
   for (const id of ["region", "updated", "service-health", "recovery-health"]) $(id).textContent = "—";
@@ -64,15 +64,20 @@ async function refresh() {
   }
 }
 $("manifest").addEventListener("change", async () => {
+  const selection = ++manifestGeneration;
   const file = $("manifest").files[0];
   if (!file) return;
   try {
     if (file.size > 1048576) throw new Error("Manifest exceeds 1 MiB");
-    const ids = DashboardData.manifest(await file.text());
+    const text = await file.text();
+    if (selection !== manifestGeneration) return;
+    const ids = DashboardData.manifest(text);
     $("task-ids").value = ids.join("\n");
     $("manifest-notice").textContent = `Loaded ${ids.length} task IDs from ${file.name}. File stays in this browser.`;
     refresh();
-  } catch (error) { $("manifest-notice").textContent = `Manifest rejected: ${error.message}`; }
+  } catch (error) {
+    if (selection === manifestGeneration) $("manifest-notice").textContent = `Manifest rejected: ${error.message}`;
+  }
 });
 $("controls").addEventListener("submit", event => {event.preventDefault(); refresh();});
 for (const id of ["mode", "interval"]) $(id).addEventListener("change", () => {clearData(); refresh();});

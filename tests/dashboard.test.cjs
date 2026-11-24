@@ -102,6 +102,24 @@ test('manifest selection updates task IDs, rejects bad files without replacing s
   app.get('manifest').files=[{size:2,text:async()=>'[]'}];await app.get('manifest').listeners.change();
   assert(app.get('manifest-notice').textContent.includes('rejected'));assert.equal(app.get('task-ids').value,'t1');
 });
+test('slow manifest reads cannot overwrite a newer selection or its errors',async()=>{
+  const app=browser(async url=>({status:200,json:async()=>routes[url.slice(4)].body}));await settle();
+  let finish;
+  app.get('manifest').files=[{size:20,name:'old.json',text:()=>new Promise(resolve=>{finish=resolve;})}];
+  const old=app.get('manifest').listeners.change();
+  app.get('manifest').files=[{size:20,name:'new.json',text:async()=>'{"taskIds":["t1"]}'}];
+  await app.get('manifest').listeners.change();
+  finish('{"taskIds":["old"]}');await old;await settle();
+  assert.equal(app.get('task-ids').value,'t1');
+  assert(app.get('manifest-notice').textContent.includes('new.json'));
+  let reject;
+  app.get('manifest').files=[{size:20,text:()=>new Promise((resolve,fail)=>{reject=fail;})}];
+  const rejected=app.get('manifest').listeners.change();
+  app.get('manifest').files=[{size:20,name:'latest.json',text:async()=>'{"taskIds":["t1"]}'}];
+  await app.get('manifest').listeners.change();
+  reject(new Error('old read failed'));await rejected;
+  assert(app.get('manifest-notice').textContent.includes('latest.json'));
+});
 test('malformed JSON and unreachable API have visible endpoint errors',async()=>{
   for(const fetch of [async()=>{throw new Error('connection refused');},async()=>({status:200,json:async()=>{throw new SyntaxError('bad JSON');}})]){
     const app=browser(fetch);await settle();assert(app.get('notice').textContent.includes('/status:'));

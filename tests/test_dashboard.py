@@ -151,6 +151,9 @@ const data = require('./dashboard/data.js');
         assert len(rows) == 3
         assert all(r['statusCode'] == '200' and r['success'] == 'true' and r['region'] for r in rows)
         assert all(r['timestamp'] and r['completedAt'] and float(r['latencyMs']) >= 0 and not r['error'] for r in rows)
+        from experiments.metrics import read_probes
+        parsed, issues = read_probes(tmp_path / 'probe.csv')
+        assert not issues and parsed == rows
 
 
 def test_proxy_restricts_routes_origins_credentials_and_redirects():
@@ -172,6 +175,9 @@ def test_proxy_restricts_routes_origins_credentials_and_redirects():
             self.end_headers()
             self.wfile.write(b'{"counts":{}}')
     with http_server(Upstream) as api, http_server(functools.partial(Handler, upstream=api)) as dashboard:
+        with urlopen(Request(dashboard + '/', headers={'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate'})) as response:
+            assert response.status == 200  # opening a link must load the public UI
+            assert b'Durable agents' in response.read()
         with urlopen(Request(dashboard + '/api/status', headers={'Authorization':'secret', 'Cookie':'secret'})) as response:
             assert response.status == 200
             assert response.headers['X-Content-Type-Options'] == 'nosniff'
