@@ -18,6 +18,14 @@ every RECOVERY_INTERVAL_SECONDS (default 30). Because the table is a global
 table, a region B instance also sees tasks owned by region A and takes them
 over the same way; claim_lease records the new ownerRegion.
 
+Table-driven recovery in region B (#36): the job never reads another region's
+queue. It lists RUNNING tasks (with the caller's region, so a task owned by A
+waits for the cross-region margin) and NEW tasks untouched for the quiet period
+(their first message died with A's queue), both from the status index, and
+enqueues them into the queue of the region it runs in. Each recovery prints a
+recovery_started event (previousRegion, resumeIteration, leaseEpoch) so the
+takeover shows in CloudWatch.
+
 Duplicate messages are possible (the old SQS message may also come back). They
 are safe: the lease, the version check and the outbox key stop a second
 effect. The quiet period keeps the job away from tasks that are simply waiting
@@ -31,7 +39,8 @@ import threading
 import time
 import uuid
 
-from state import RUNNING, LeaseHeld, TaskNotFound
+from agent.events import log_event
+from state import NEW, RUNNING, LeaseHeld, TaskNotFound
 
 log = logging.getLogger("recovery")
 
@@ -54,12 +63,19 @@ class RecoveryJob:
         self.last_scan_at = None      # epoch seconds of the last finished scan
         self.last_scan_ok = None
         self.last_error = None
+        self.last_new_error = None    # NEW-task discovery only; does not fail the scan
         self.last_recovered = []
         self.total_recovered = 0
         self.scans = 0
 
     # ---------- one scan ----------
     def _is_candidate(self, task, now_ms):
+        if task.status == NEW:  # first message lost (find_stale_new already checked age)
+            # A NEW task can still hold a lease if its claimer died between claim_lease and
+            # set_status(RUNNING), or a recovery job died before its release: take it over
+            # under the same margin rules as RUNNING tasks.
+            return (self.state._takeover_allowed(task, "\0recovery", now_ms, self.region)
+                    and now_ms - (task.updated_at or 0) >= self.quiet_ms)
         if task.status != RUNNING:
             return False
         if task.lease_owner is not None:
@@ -80,12 +96,25 @@ class RecoveryJob:
             fresh = self.state.get_task(task.task_id)
         finally:
             released = self._release(task.task_id, owner)
-        if not released or fresh is None or fresh.status != RUNNING:
+        if not released or fresh is None or fresh.status not in (NEW, RUNNING):
             return False  # someone newer owns it, or it finished while we looked
         self.queue.send({"taskId": fresh.task_id, "iteration": fresh.iteration})
-        log.info("recovered %s at iteration %s (was %s in %s)", fresh.task_id,
-                 fresh.iteration, task.lease_owner, task.owner_region)
+        log.info("recovered %s at iteration %s (was %s in %s, status %s)", fresh.task_id,
+                 fresh.iteration, task.lease_owner, task.owner_region, fresh.status)
+        self._event(fresh, task)
         return True
+
+    def _event(self, fresh, before):
+        # Discovery event for the metrics (docs/metrics.md). failureId is unknown here: the
+        # failure script owns it, so the runner correlates by time. Never fail a recovery on it.
+        try:
+            log_event(os.environ.get("RUN_ID", "local"), self.region, fresh.task_id, fresh.iteration,
+                      "recovery_started", failureId=None, leaseEpoch=fresh.lease_epoch,
+                      checkpointVersion=fresh.version if fresh.iteration else None,
+                      resumeIteration=fresh.iteration, previousRegion=before.owner_region,
+                      previousStatus=before.status, instanceId=self.instance_id)
+        except Exception:
+            log.exception("recovery_started event for %s not written", fresh.task_id)
 
     def _release(self, task_id, owner):
         try:
@@ -94,12 +123,26 @@ class RecoveryJob:
         except LeaseHeld:
             return False
 
+    def _stale_new(self):
+        """NEW-task discovery, isolated: if it fails, RUNNING recovery still runs this scan."""
+        try:
+            tasks = self.state.find_stale_new(self.quiet_ms)
+            self.last_new_error = None
+            return tasks
+        except Exception as e:
+            log.exception("NEW-task discovery failed; RUNNING recovery continues")
+            self.last_new_error = f"{type(e).__name__}: {e}"
+            return []
+
     def scan_once(self):
         """Run one recovery pass. Returns the task IDs that were re-enqueued."""
         recovered = []
         try:
             now_ms = self.state.clock()
-            for task in self.state.find_recoverable():
+            # The caller's region makes A's tasks wait for the cross-region margin (T33).
+            candidates = self.state.find_recoverable(region=self.region)
+            candidates += self._stale_new()
+            for task in candidates:
                 if self._stop.is_set():
                     break
                 if not self._is_candidate(task, now_ms):
@@ -150,5 +193,6 @@ class RecoveryJob:
             "lastError": self.last_error,
             "lastRecovered": self.last_recovered,
             "totalRecovered": self.total_recovered,
+            "newTasksError": self.last_new_error,
             "ok": bool(self.alive and fresh and self.last_scan_ok),
         }

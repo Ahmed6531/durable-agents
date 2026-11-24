@@ -14,7 +14,7 @@ import boto3
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
-from .store import (RUNNING, STATUSES, AlreadyExists, Checkpoint, Lease, LeaseHeld,
+from .store import (NEW, RUNNING, STATUSES, AlreadyExists, Checkpoint, Lease, LeaseHeld,
                     StateStore, Task, TaskNotFound, VersionConflict)
 
 _ser, _de = TypeSerializer(), TypeDeserializer()
@@ -296,6 +296,36 @@ class DynamoStore(StateStore):
             if not start:
                 return result
 
+    def find_stale_new(self, older_than_ms):
+        # T36: NEW tasks whose first message was lost. status-index has only `status` as its
+        # key (infra/data.tf), so the age check is a filter, not a key condition; each hit is
+        # strongly re-read and the cutoff checked again, as above.
+        cutoff = self.clock() - older_than_ms
+        result, seen, start = [], set(), None
+        while True:
+            args = dict(TableName=self.table, IndexName=self.status_index,
+                        KeyConditionExpression="#s = :new",
+                        FilterExpression="#u <= :cutoff",
+                        ExpressionAttributeNames={"#s": "status", "#u": "updatedAt"},
+                        ExpressionAttributeValues=_enc({":new": NEW, ":cutoff": cutoff}),
+                        ConsistentRead=False)
+            if start:
+                args["ExclusiveStartKey"] = start
+            page = self.db.query(**args)
+            for raw in page.get("Items", []):
+                key = _dec(raw)
+                if key.get("SK") != "META" or key["PK"] in seen:
+                    continue
+                seen.add(key["PK"])
+                item = self._get({"PK": key["PK"], "SK": key["SK"]})
+                if item:
+                    task = self._to_task(item)
+                    if task.status == NEW and (task.updated_at or 0) <= cutoff:
+                        result.append(task)
+            start = page.get("LastEvaluatedKey")
+            if not start:
+                return result
+
     # ---------- outbox ----------
     def put_outbox(self, idempotency_key, record):
         self._put_once(outbox_key(idempotency_key),
@@ -313,16 +343,16 @@ class DynamoStore(StateStore):
 
 
 def create_local_table(client, table_name: str = "agent_state", status_index=STATUS_INDEX) -> None:
-    """Create the table on DynamoDB Local (tests / dev only; real tables come from Terraform)."""
+    """Create the table on DynamoDB Local (tests / dev only; real tables come from Terraform).
+    The index must match infra/data.tf exactly (hash key `status` only, projection ALL), or
+    a query the real table rejects can pass here."""
     client.create_table(TableName=table_name, BillingMode="PAY_PER_REQUEST",
                         AttributeDefinitions=[{"AttributeName": "PK", "AttributeType": "S"},
                                               {"AttributeName": "SK", "AttributeType": "S"},
-                                              {"AttributeName": "status", "AttributeType": "S"},
-                                              {"AttributeName": "updatedAt", "AttributeType": "N"}],
+                                              {"AttributeName": "status", "AttributeType": "S"}],
                         KeySchema=[{"AttributeName": "PK", "KeyType": "HASH"},
                                    {"AttributeName": "SK", "KeyType": "RANGE"}],
                         GlobalSecondaryIndexes=[{
                             "IndexName": status_index,
-                            "KeySchema": [{"AttributeName": "status", "KeyType": "HASH"},
-                                          {"AttributeName": "updatedAt", "KeyType": "RANGE"}],
-                            "Projection": {"ProjectionType": "KEYS_ONLY"}}])
+                            "KeySchema": [{"AttributeName": "status", "KeyType": "HASH"}],
+                            "Projection": {"ProjectionType": "ALL"}}])
