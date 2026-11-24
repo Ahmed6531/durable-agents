@@ -49,7 +49,7 @@ class RecoveryCases:
     def messages(self):
         out = []
         for handle, msg in self.q.receive(max_messages=10):
-            out.append({k: msg[k] for k in ("taskId", "iteration")})
+            out.append(msg)
             self.q.delete(handle)
         return out
 

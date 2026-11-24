@@ -2,7 +2,7 @@
 
 All verification here is local. Do not run experiments or operator scripts during
 Ram's T39 audit. No live service requests or AWS operations were made for this
-change. PR #97 merged as `31e5a7c`; this branch includes main `1d3e2c4`.
+change. PR #97 merged as `31e5a7c`; this branch includes main `9b96fca` (including setup A #100 and service setup routing #106).
 GitHub reports no Actions workflows, and neither main nor this branch contains
 `.github/workflows`. Recheck before publication/deployment; a PR is not a release.
 
@@ -19,51 +19,55 @@ GitHub reports no Actions workflows, and neither main nor this branch contains
   approximately **3000 ms**. Kamel verifies/sets it before the authorized run;
   this runner does not set the parameter. Existing restoration scripts clear
   slowdown as part of their authorized operator cleanup.
-- Mazen's NEW/RUNNING discovery and lease rules remain unchanged. Recovery queue
-  messages keep taskId/iteration and add optional `recovery` metadata; old pointer
-  messages still work. NEW tasks recovered before execution are not resumptions.
-- Setup A (PR #100) was still unmerged at inspection; do not reimplement it here.
-  PR #101 merged during this work and `data/s1-long5.jsonl` is now included from
-  main. Offline tests of the teammate snapshots ran all five tickets through
-  setup A and B with matching outcomes.
-  Snapshots: setup A `4ed4268`, dataset `60b2824`. Merge/review through their owners.
+- This PR makes no `service/` changes. Mazen's PR #108 owns the optional
+  `recovered` queue marker, actual `task_resumed` emission and failure-ID propagation.
+  At review, #108 is **open/unmerged**, head `f5cf3ba`. It is tested separately in
+  an isolated local checkout, not merged into this branch.
+- Setup A (#100), service setup routing (#106), and the five-ticket dataset (#101)
+  are merged on main. Setup A restarts unfinished work from zero without progress
+  checkpoints; B resumes its saved checkpoint. Do not switch setup on existing tasks.
 - Reported release `fcbdd4d` includes table recovery and slowdown, but **does not
   contain this new task_resumed instrumentation**. After this PR and the needed
   teammate PRs merge, the deployment owner must deploy a descendant and verify
   `/region-health.appVersion` in both regions. This task performs no deployment.
 
-## Actual resumed execution event (Mazen review)
+## Actual resumed execution event (owned by PR #108)
 
-`service/recovery.py` adds optional queue metadata:
-
-```json
-{"taskId":"run-ticket","iteration":2,"recovery":{"recoveryId":"uuid","failureId":null,"previousRegion":"us-east-1","previousStatus":"RUNNING"}}
-```
-
-The worker emits via the existing logger immediately before calling the step,
-only after acquiring/renewing a valid lease and rejecting stale/ahead messages:
+PR #108's recovery queue message is:
 
 ```json
-{"timestamp":"UTC ISO 8601","runId":"worker-process-run","region":"us-west-2","taskId":"run-ticket","iteration":2,"eventType":"task_resumed","details":{"failureId":null,"resumeId":"recovery-id:epoch:iteration","leaseEpoch":1,"checkpointVersion":4,"checkpointIteration":2,"resumeIteration":2,"previousRegion":"us-east-1","setup":"B"}}
+{"taskId":"run-ticket","iteration":2,"recovered":{"previousRegion":"us-east-1","previousStatus":"RUNNING","recoveredBy":"i-b"}}
 ```
 
-Timestamp and ts/event aliases are provided by `agent.events.log_event`.
-`failureId` is passed through when known; workers do not invent the script's ID.
-A marked RUNNING recovery or direct expired-lease takeover qualifies; an ordinary
-NEW start, stale message, failed lease acquisition or normal next iteration does
-not. Resume ID includes the recovery marker, actual lease epoch and iteration.
-The worker suppresses repeat emissions for the same logical resume within its
-process; consumers deduplicate resumeId across processes. This is not distributed
-exactly-once logging. Logging failures do not change the existing recovery logic.
+Its worker emits immediately before executing a valid recovered message:
 
-The resumed iteration is the validated execution pointer: setup B resumes its
-saved checkpoint; setup A's unfinished task has no intermediate checkpoint and
-resumes at zero. A final-only checkpoint is finished without an extra resume.
-Do not switch A/B on existing tasks. The worker does not implement setup A;
-Ahmed's implementation must be merged/deployed for A comparisons.
+```json
+{"timestamp":"UTC ISO 8601","runId":"worker-process-run","region":"us-west-2","taskId":"run-ticket","iteration":2,"eventType":"task_resumed","details":{"failureId":"fail-use1-example","leaseEpoch":1,"checkpointVersion":4,"resumeIteration":2,"previousRegion":"us-east-1","previousStatus":"RUNNING","recoveredBy":"i-b","setup":"B"}}
+```
 
-`recovery_started` remains discovery/requeue evidence, never proof of execution.
-No worker-side failureId lookup or infrastructure change is added.
+`resumeId` and `checkpointIteration` are optional consumer fields, absent from
+#108. `resumeIteration` equals the event's iteration: zero with no checkpoint
+for unfinished setup A, the saved checkpoint pointer for B. A missing checkpoint
+at a nonzero pointer is insufficient evidence. `recovery_started` remains
+only discovery evidence, never proof of resumed execution.
+
+#108 reads `/agents/failure-id` through its existing cached SSM reader; its
+`fail_region.sh` writes the same ID in both regions, and `reset_state.sh` clears
+it. This PR does not duplicate those changes. Kamel must review/provision that
+parameter and coordinate the updated scripts and service release after #108
+merges. Required order: **merge #108 → Kamel applies its Terraform parameter →
+only then use the updated failure script**. Otherwise `put-parameter` can create
+the parameter first and a later Terraform apply fails with ParameterAlreadyExists.
+The operator must reset between runs: restoration alone does not clear the SSM
+failure ID, so a later S0 could inherit a stale S1 ID. The runner never resets
+AWS data or parameters automatically. S0 or missing/unreadable SSM may produce null IDs; the calculator only
+infers an association when the manifest, task, region and window are unambiguous.
+No SSM access occurs in our local tests.
+
+The marker represents a recovered delivery, not distributed exactly-once logging.
+Unmarked deliveries or missing logs can leave incomplete coverage. Confirm actual
+iteration/checkpoint traces before interpreting any recovered NEW task as lost work.
+Logging failures must not prevent recovery.
 
 ## Correlation and work lost (preparation for T41, not T41 completion)
 
@@ -73,7 +77,7 @@ unique manifest task ID, same run, affected task list, previous/affected region,
 and one unambiguous failure window bounded by the next failure/run end. Explicit
 IDs remain explicit. Inferred records have `sourceFailureId: null` and
 `failureCorrelation: inferred_task_region_window`; ambiguous/unmatched records
-remain unassociated. Repeated resume IDs are reconciled. Missing region evidence
+remain unassociated. Optional repeated resume IDs are reconciled when present. Missing region evidence
 or contradictory checkpoint boundaries cannot establish a reliable replay.
 
 Work lost counts actual distinct iteration attempts repeated after a correlated
@@ -195,24 +199,23 @@ No claim of browser rendering or live AWS verification is made by the local test
 
 ## Local verification and review
 
-Full suite: **502 Python tests passed, 47 skipped; 14 JavaScript tests passed**.
-Moto-backed tests were enabled; real AWS test settings, credentials and metadata
-access were disabled. Skips include optional DynamoDB Local/real table coverage
-and the conformance case restricted to emulated/local tables. Both synthetic
-S0/S1 CLI runs passed. The actual FastAPI/in-memory S0 test passed the T34 checker
-and verified a raw null failureId plus an explicitly annotated inferred join in
-the combined stream. Delayed domain A recovery, malformed health, timeout/B
-preservation, dynamic script defaults, NEW/normal/contended/stale deliveries,
-resume deduplication, setup A/B redo evidence, ambiguous association, and stale
-browser responses have local regression coverage. Dependency and CRLF-aware
-whitespace checks passed; the existing worker line endings were preserved.
+Final branch suite: **506 Python passed, 47 skipped; 14 JavaScript passed**.
+The isolated #108 combination passed **516 Python tests, 47 skipped**, after
+updating only its obsolete null-ID expectation in that disposable checkout
+(the unmodified combination had 515 passes and that one assertion failure).
+Its actual worker output with captured iteration traces proved three repeated
+iterations for A and one for B in the local crash fixture. Tests use
+Moto, in-memory state, loopback HTTP and fake AWS/curl commands; real AWS settings,
+credentials and metadata access are disabled. The Setup A queue-shape regression
+was reproduced before removing this PR's service changes, then passed unchanged.
+The real FastAPI recovery test covers A/B outcomes; B also passes the T34 checker.
+The isolated #108 check covers its actual producer with this calculator.
 
-Instrumentation remains evidence, not a complete audit guarantee. A legacy
-unmarked queue delivery racing a recovery job's claim/release can lack a resume
-marker; without a direct worker lease takeover the worker deliberately does not
-invent a resumption. Reconcile discovery, actual execution and checkpoint traces
-per task before asserting coverage. Missing episodes remain unknown. Logging is
-at least once across worker processes, reconciled by resumeId.
+Instrumentation remains evidence, not a complete audit guarantee. Missing resume,
+iteration, duration or physical-effect evidence stays unknown. In particular,
+#108's old test expecting zero work lost with a null ID must be updated when
+combined with this PR: unambiguous null IDs are correlated, so that fixture proves
+two redone iterations. Ambiguous null IDs remain unknown rather than zero.
 
 No live AWS operations, live probes, experiments, deployments or parameter changes
 were performed. T41 hand verification and T55 are not implemented by this change.
