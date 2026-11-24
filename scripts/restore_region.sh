@@ -21,6 +21,9 @@ NORMAL_SG=$(sg_id "agent-alb-sg-${SFX}")
 run aws_r elbv2 set-security-groups --load-balancer-arn "$(alb_arn)" --security-groups "$NORMAL_SG" >/dev/null
 run aws_r autoscaling update-auto-scaling-group --auto-scaling-group-name "$ASG" \
   --min-size "$MIN" --desired-capacity "$N"
+# Backlog scaling on only while the region runs; at 0 a stale queue must not start it.
+if [ "$N" -gt 0 ]; then SCALING=resume-processes; else SCALING=suspend-processes; fi
+run aws_r autoscaling "$SCALING" --auto-scaling-group-name "$ASG" --scaling-processes AlarmNotification
 emit region_restore_started region="$REGION" instances="$N"
 
 if [ "$DRY_RUN" = "1" ] || [ "$N" = "0" ]; then

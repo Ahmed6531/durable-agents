@@ -33,6 +33,8 @@ confirm() {
 scale_zero() {
   for R in us-east-1:use1 us-west-2:usw2; do
     REG=${R%%:*}; S=${R#*:}
+    run aws autoscaling suspend-processes --region "$REG" --auto-scaling-group-name "agent-asg-$S" \
+      --scaling-processes AlarmNotification  # restore_region.sh resumes it
     run aws autoscaling update-auto-scaling-group --region "$REG" \
       --auto-scaling-group-name "agent-asg-$S" --min-size 0 --desired-capacity 0
     echo "agent-asg-$S → 0 instances" >&2

@@ -36,7 +36,7 @@ By day: Nov 20 $0.03, Nov 21 $0.02, Nov 22 $0.75 (ALBs and instances start), Nov
 | C (warm standby) | 2 in A, 1 in B | 0.146 | 3.50 |
 | Night (`teardown.sh night`) | none | 0.065 | 1.56 |
 
-Per-request services (DynamoDB, SQS, Lambda, Bedrock on the stub) add cents per run, not per hour. Route 53 adds $0.50 a month for the hosted zone. The two health checks are AWS endpoints, $0.50 a month each at most.
+Scale-out can add instances during a burst, up to 4 per region at $0.027/h each. It never scales in by itself; `reset_state.sh` or `teardown.sh` brings the count back down. Per-request services (DynamoDB, SQS, Lambda, Bedrock on the stub) add cents per run, not per hour. Route 53 adds $0.50 a month for the hosted zone. The two health checks are AWS endpoints, $0.50 a month each at most.
 
 ## Against the forecast
 

@@ -14,6 +14,7 @@ N="${2:-1}"
 
 emit standby_start_requested region="$REGION" instances="$N"
 run aws_r autoscaling set-desired-capacity --auto-scaling-group-name "$ASG" --desired-capacity "$N"
+run aws_r autoscaling resume-processes --auto-scaling-group-name "$ASG" --scaling-processes AlarmNotification
 
 if [ "$DRY_RUN" = "1" ]; then
   exit 0
