@@ -11,6 +11,7 @@ same key, so the Lambda replays its outbox row instead of writing a second one.
 
 Crash point: the crash_point argument or CRASH_POINT raises SimulatedCrash (tests, laptop). On EC2
 (TOOL_CLIENT=lambda) it is read from SSM /agents/crash-point (T34) and ends the process.
+Slow-down (S3, T45): on EC2 each iteration first sleeps /agents/slow-down-ms, read the same cached way.
 """
 import importlib
 import os
@@ -30,15 +31,17 @@ class SimulatedCrash(Exception):
 
 
 SSM_CRASH_PARAM = "/agents/crash-point"
+SSM_SLOW_PARAM = "/agents/slow-down-ms"
+MAX_SLOW_MS = 300_000  # a typo in the parameter must not park the worker for hours
 
 
 class SsmCrashPoint:
     """T34: reads /agents/crash-point in this region, at most once per `ttl` seconds.
     Any read error counts as "none", so an SSM outage never crashes the service by accident."""
 
-    def __init__(self, client=None, name=SSM_CRASH_PARAM, ttl=5.0, clock=time.monotonic):
-        self.client, self.name, self.ttl, self.clock = client, name, ttl, clock
-        self.value, self.read_at = "none", None
+    def __init__(self, client=None, name=SSM_CRASH_PARAM, ttl=5.0, clock=time.monotonic, default="none"):
+        self.client, self.name, self.ttl, self.clock, self.default = client, name, ttl, clock, default
+        self.value, self.read_at = default, None
 
     def __call__(self):
         now = self.clock()
@@ -49,12 +52,21 @@ class SsmCrashPoint:
                     self.client = boto3.client("ssm", region_name=os.environ.get("AWS_REGION", "us-east-1"))
                 self.value = self.client.get_parameter(Name=self.name)["Parameter"]["Value"].strip()
             except Exception:
-                self.value = "none"
+                self.value = self.default
             self.read_at = now
         return self.value
 
 
 _ssm_crash_point = SsmCrashPoint()
+_ssm_slow_down = SsmCrashPoint(name=SSM_SLOW_PARAM, default="0")
+
+
+def parse_slow_down(value):
+    """"1500" -> 1500 ms; anything malformed or negative -> 0; capped at MAX_SLOW_MS."""
+    try:
+        return min(max(int(float(value)), 0), MAX_SLOW_MS)
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def parse_crash_point(spec):
@@ -150,7 +162,8 @@ def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, cras
     seed = int(os.environ.get("MODEL_SEED", "0")) if seed is None else seed
     crash_point = crash_point or os.environ.get("CRASH_POINT")
     # On EC2 (Lambda tools) with no fixed crash point, the experiment sets it in SSM (T34).
-    from_ssm = crash_point is None and os.environ.get("TOOL_CLIENT") == "lambda"
+    on_ec2 = os.environ.get("TOOL_CLIENT") == "lambda"
+    from_ssm = crash_point is None and on_ec2
     attempt = uuid.uuid4().hex[:12]
     run_id = os.environ.get("RUN_ID", "local")
     region = os.environ.get("AWS_REGION") or os.environ.get("REGION", "local")
@@ -176,6 +189,10 @@ def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, cras
     history = list(cp.history) if cp else []
     started = time.time()
     ev("iteration_started", leaseEpoch=getattr(getattr(session, "lease", None), "epoch", None))
+    slow_ms = parse_slow_down(_ssm_slow_down()) if on_ec2 else 0
+    if slow_ms:  # S3: a slow region; the lease check before the tool call stops it if B took over meanwhile
+        ev("slow_down", slowMs=slow_ms)
+        time.sleep(slow_ms / 1000)
 
     intent = store.get_intent(task_id, iteration)
     if intent is None:
