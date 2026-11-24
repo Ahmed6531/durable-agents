@@ -267,6 +267,43 @@ class StoreConformance:
         self.clock.advance(self.store.cross_region_margin_ms - MARGIN)
         self.assertEqual(self.recoverable({dead, free}, region="B"), {dead, free})
 
+    def stale_new(self, expected, older_than_ms):
+        """find_stale_new restricted to this test's tasks; polls because real GSIs lag."""
+        deadline = time.monotonic() + 10
+        while True:
+            found = {t.task_id for t in self.store.find_stale_new(older_than_ms)
+                     if t.task_id.startswith(self.prefix)}
+            if found == expected or time.monotonic() > deadline:
+                return found
+            time.sleep(0.5)
+
+    def test_find_stale_new_lists_only_old_new_tasks(self):
+        """T36: a NEW task whose first message was lost, found from the status index."""
+        old, started, done = self.create("old"), self.create("started"), self.create("done")
+        self.store.set_status(started, RUNNING, 0)
+        self.store.set_status(done, DONE, 0)
+        self.clock.advance(90_000)
+        young = self.create("young")
+        self.assertEqual(self.stale_new({old}, 90_000), {old})
+        self.assertEqual(self.stale_new({old, young}, 0), {old, young})
+        self.assertEqual(self.recoverable({started}), {started})  # NEW stays out of this list
+
+    def test_local_status_index_matches_terraform(self):
+        """Review on #99: the test index once had an updatedAt sort key the real one lacks."""
+        if self.backend not in ("moto", "local"):
+            self.skipTest("only the local/moto table is created by create_local_table")
+        import re
+        tf = open(os.path.join(os.path.dirname(__file__), "..", "infra", "data.tf")).read()
+        block = tf[tf.index('name            = "status-index"'):]
+        block = block[:block.index("\n  }\n")]
+        tf_keys = re.findall(r'attribute_name = "(\w+)"\s+key_type\s+= "(\w+)"', block)
+        tf_proj = re.search(r'projection_type = "(\w+)"', block).group(1)
+        gsi = {g["IndexName"]: g for g in
+               self.client.describe_table(TableName=self.table)["Table"]["GlobalSecondaryIndexes"]}
+        local = gsi["status-index"]
+        self.assertEqual([(k["AttributeName"], k["KeyType"]) for k in local["KeySchema"]], tf_keys)
+        self.assertEqual(local["Projection"]["ProjectionType"], tf_proj)
+
     def test_renew_before_expiry(self):
         tid = self.create()
         self.store.claim_lease(tid, "w1", "A")

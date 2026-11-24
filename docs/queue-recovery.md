@@ -15,10 +15,11 @@
 
 The recovery job (`service/recovery.py`, #32) runs at startup and every 30 s on every instance:
 
-1. Queries `status-index` for tasks with status RUNNING (no table scan).
+1. Queries `status-index` for tasks with status RUNNING, passing its own region so a task owned by A is listed only after A's lease expired plus the 30 s cross-region margin (#33). Since #36 it also queries NEW tasks not updated for 90 s: their first message died with A's queue. No table scan, and never another region's queue.
 2. Skips tasks still under a valid lease, and tasks updated in the last 90 s (longer than the 60 s visibility timeout, so a normal redelivery wins first).
 3. Claims the lease with a conditional write. Taking over from another owner bumps `leaseEpoch` and sets `ownerRegion`, so a late write from the dead worker is rejected.
 4. Sends `{taskId, iteration}` to its **own** region's queue, with the iteration saved in the table (0 if the task crashed before its first checkpoint).
+5. Prints a `recovery_started` event (`previousRegion`, `previousStatus`, `resumeIteration`, `leaseEpoch`) next to the `recovered …` log line. In the S1 rehearsal, `aws logs tail agent-service-usw2 --follow --region us-west-2 | grep -E 'recover'` shows each of A's tasks being taken over.
 
 Because `agent_state` is a Global Table, B sees A's tasks, subject to replication lag (docs/replication.md).
 
