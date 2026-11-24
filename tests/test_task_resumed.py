@@ -9,7 +9,7 @@ from unittest import mock
 import pytest
 
 import agent.loop as loop
-from experiments.metrics import calculate, read_events
+from experiments.metrics import calculate, correlate_recoveries, read_events
 from service.queue import LocalQueue
 from service.recovery import RecoveryJob
 from service.store import StateStoreView
@@ -133,11 +133,15 @@ def _worker_line(capsys, monkeypatch, task_id, iteration, failure_id):
     return line
 
 
-@pytest.mark.parametrize("failure_id, iterations", [("f1", 2), (None, 0)])
-def test_work_lost_counts_with_the_workers_real_event(tmp_path, capsys, monkeypatch, failure_id, iterations):
+@pytest.mark.parametrize("failure_id, iterations, correlation", [
+    ("f1", 2, "explicit"),                    # failureId from SSM (fail_region.sh)
+    (None, 2, "inferred_task_region_window"),  # no ID: #105 infers it; missing is unknown, not zero
+])
+def test_work_lost_counts_with_the_workers_real_event(tmp_path, capsys, monkeypatch,
+                                                       failure_id, iterations, correlation):
     """The hand-calculated recovery fixture, with its hand-written task_resumed lines replaced
-    by the worker's own output: work lost is 2 iterations with the failureId, 0 without (the
-    gap found in the rehearsal)."""
+    by the worker's own output: work lost is 2 iterations either way. With the failureId the
+    match is explicit; without it metrics.py (#105) infers it from task, region and time."""
     monkeypatch.setenv("AWS_REGION", "us-west-2")
     lines = [json.loads(l) for l in (FIXTURES / "recovery.jsonl").read_text().splitlines() if l.strip()]
     kept = [e for e in lines if e.get("eventType") != "task_resumed"]
@@ -149,3 +153,6 @@ def test_work_lost_counts_with_the_workers_real_event(tmp_path, capsys, monkeypa
     assert not issues
     work = calculate(events, ())["runs"]["recovery"]["metrics"]["work_lost"]["value"]
     assert work["iterations"] == iterations
+    resumed = [e for e in correlate_recoveries(events) if e["eventType"] == "task_resumed"]
+    assert {e["details"]["failureCorrelation"] for e in resumed} == {correlation}
+    assert {e["details"]["failureId"] for e in resumed} == {"f1"}
