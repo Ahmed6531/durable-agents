@@ -247,7 +247,10 @@ def calculate_run(events, probes, config):
         if meta.get("scenario", config.get("scenario")) == "S0":
             failover[failure_id] = measurement(status="not_applicable", reason="local-only S0")
         else:
-            failed = [p for p in probes if start <= timestamp(p["timestamp"]) <= window_end and p["success"] == "false"]
+            probe_start = timestamp(d.get('probeWindowStart', failure['timestamp']))
+            if probe_start > start:
+                raise ValueError('probeWindowStart must not follow failure confirmation')
+            failed = [p for p in probes if probe_start <= timestamp(p["timestamp"]) <= window_end and p["success"] == "false"]
             first = min(failed, key=lambda p: timestamp(p["timestamp"])) if failed else None
             region_b = meta.get("regions", config.get("regions", {})).get("B")
             if not isinstance(region_b, str) or not region_b.strip():

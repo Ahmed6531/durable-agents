@@ -98,6 +98,13 @@ write-once outbox cannot provide a complete physical side-effect audit by itself
    S0/local-only failure is not applicable. Resolution depends on interval, request
    latency, client DNS caching and network path; one client is not global availability.
 
+   T35 collection detail: when a script confirms failure only after waiting for
+   health to go down, `details.probeWindowStart` may contain the matching
+   `failure_injection_started` timestamp. It must not follow confirmation. This
+   optional bound selects outage probes; it is not the failover duration's start
+   operand. Confirmation and recovery timestamps remain unchanged. Inputs without
+   this detail retain the original failure-confirmation window behavior.
+
 2. **Task recovery time (seconds).** For each task listed in
    failure_injected.affectedTaskIds and unfinished at injection,
    `first post-failure task_done.timestamp - failure_injected.timestamp`.

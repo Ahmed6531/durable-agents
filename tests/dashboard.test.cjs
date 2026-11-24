@@ -3,87 +3,152 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const data = require('../dashboard/data.js');
+const status = {region:'us-east-1', counts:{NEW:10,RUNNING:2,DONE:30,FAILED:1}};
+const health = {ok:true,region:'us-east-1',worker:{running:true},recovery:{running:true,lastScanOk:true,totalRecovered:2}};
+const task = {taskId:'t1',status:'DONE',iteration:4,ownerRegion:'us-west-2',actualOutcome:{finalAction:'refunded'},outcomeEvidenceComplete:true};
+const response = body => ({status:200,body});
+const routes = {'/status':response(status),'/outbox':response({count:1,items:[{key:'t1#1#refund'}]}),'/region-health':response(health),'/tasks/t1':response(task)};
 
-test('mock data, counts and optional fields', () => {
-  const result = data.normalize(data.mock.status, data.mock.tasks);
-  assert.deepEqual(result.counts, {total:4, NEW:1, RUNNING:1, DONE:1, FAILED:1});
-  assert.equal(result.region, 'us-east-1');
-  assert.equal(result.simulation, true);
-  assert.equal(result.outboxCount, null);
-  const empty = data.normalize({}, {tasks:[]});
-  assert.equal(empty.counts.total, 0); assert.equal(empty.region, null);
+test('global counts remain separate from monitored tasks and actual outcomes', () => {
+  const result = data.normalize(status,[task],{outbox:{count:8}});
+  assert.equal(result.counts.total,43); assert.equal(result.tasks.length,1);
+  assert.equal(result.tasks[0].region,'us-west-2'); assert.equal(result.outboxCount,8);
+  assert.equal(result.tasks[0].outcome,'{"finalAction":"refunded"}');
+  const missing = data.normalize({},[]);
+  assert.equal(missing.counts.total,null); assert.equal(missing.counts.DONE,null);
+  assert.equal(data.normalize({counts:{NEW:1e100}},[]).counts.NEW,null);
+  assert.equal(data.normalize(status,[{...task,outcomeEvidenceComplete:false}]).tasks[0].outcome.endsWith('(unverified)'),true);
+  assert.deepEqual(data.normalize(data.mock.status,data.mock.tasks).counts,{NEW:1,RUNNING:1,DONE:1,FAILED:1,total:4});
 });
-test('invalid and incomplete data is explicit', () => {
-  for (const tasks of [{}, {tasks:null}, {tasks:[{}]}, {tasks:[{taskId:'x'}, {taskId:'x'}]}]) {
-    assert.throws(() => data.normalize({}, tasks));
-  }
-  assert.throws(() => data.normalize([], {tasks:[]}));
-  const result = data.normalize({}, {tasks:[{taskId:'x', status:'strange'}]});
-  assert.equal(result.tasks[0].status, 'Unknown');
-  assert.equal(result.counts.DONE, null);
-  assert.equal(result.tasks[0].iteration, null);
-  assert.equal(result.warnings.length, 1);
+test('invalid and incomplete task data is explicit', () => {
+  for (const tasks of [{}, {tasks:null}, {tasks:[{}]}, {tasks:[{taskId:'x'}, {taskId:'x'}]}]) assert.throws(() => data.normalize({},tasks));
+  assert.throws(() => data.normalize([],[]));
+  const result=data.normalize({},[{taskId:'x',status:'other'}]);
+  assert.equal(result.tasks[0].status,'Unknown'); assert.equal(result.tasks[0].iteration,null);
+  assert.equal(result.warnings.length,1);
 });
-test('untrusted task values stay literal text', () => {
-  const value = '<img src=x onerror=alert(1)>';
-  assert.equal(data.normalize({}, {tasks:[{taskId:value, status:'NEW'}]}).tasks[0].taskId, value);
-  assert(!readFileSync('dashboard/app.js', 'utf8').includes('innerHTML'));
+test('task IDs and supported manifests are validated and deduplicated', () => {
+  assert.deepEqual(data.taskIds(',a, b\na,'),['a','b']);
+  assert.deepEqual(data.manifest('{"taskIds":["a","b","a"]}'),['a','b']);
+  assert.deepEqual(data.manifest('{"a":{"taskId":"a","status":"DONE"}}'),['a']);
+  const event=JSON.stringify({eventType:'run_started',details:{taskIds:['a','b']}});
+  assert.deepEqual(data.manifest(event),['a','b']);
+  assert.deepEqual(data.manifest(event+'\n'+JSON.stringify({eventType:'task_done'})),['a','b']);
+  for (const text of ['{"taskIds":["../bad"]}','{"taskIds":[null]}','{"a":{"taskId":"b"}}',event+'\n'+event,'not JSON','x'.repeat(1048577)]) assert.throws(()=>data.manifest(text));
+  assert.throws(()=>data.taskIds(Array.from({length:101},(_,i)=>'t'+i)));
+});
+test('real routes load independently; 503 health body and 404 task retain other data', async () => {
+  const calls=[];
+  const result=await data.load(async path=>{calls.push(path); return routes[path]||{status:404,body:{detail:'unknown task'}};},['t1','missing']);
+  assert.equal(result.counts.total,43); assert.equal(result.tasks[1].status,'Unknown');
+  assert.equal(result.outboxCount,1); assert(result.warnings.some(w=>w.includes('404')));
+  assert(!calls.includes('/tasks'));
+  const partial=await data.load(async path=>path==='/status'?{status:500,body:{}}:path==='/region-health'?{status:503,body:{...health,ok:false}}:routes[path],['t1']);
+  assert.equal(partial.counts.total,null); assert.equal(partial.region,'us-east-1');
+  assert.equal(partial.tasks[0].status,'DONE'); assert.equal(partial.health.ok,false);
+  assert(partial.warnings.some(w=>w.includes('503')));
+});
+test('missing, malformed outbox or health and wrong task IDs are never accepted as evidence', async () => {
+  const result=await data.load(async path=>response(path==='/status'?status:path==='/outbox'?{count:8,items:[]}:path==='/region-health'?{}:{...task,taskId:'other'}),['t1']);
+  assert.equal(result.outboxCount,null); assert.equal(result.health,null);
+  assert.equal(result.tasks[0].status,'Unknown'); assert.equal(result.counts.total,43);
+});
+test('untrusted values stay literal text', () => {
+  assert(!readFileSync('dashboard/app.js','utf8').includes('innerHTML'));
+  const result=data.normalize(status,[{...task,actualOutcome:{text:'<img src=x onerror=alert(1)>'}}]);
+  assert(result.tasks[0].outcome.includes('<img'));
 });
 
 function browser(fetch) {
   class Element {
-    constructor() {this.value=''; this.textContent=''; this.children=[]; this.listeners={};}
+    constructor() {this.value='';this.textContent='';this.children=[];this.listeners={};this.files=[];}
     replaceChildren() {this.children=[];}
     append(...children) {this.children.push(...children);}
-    addEventListener(name, callback) {this.listeners[name]=callback;}
+    addEventListener(name,callback) {this.listeners[name]=callback;}
   }
-  const nodes = new Map();
-  const get = id => {if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id);};
-  get('mode').value='api'; get('api-url').value='http://localhost:8000'; get('interval').value='1000';
-  const scheduled = new Map(); let nextTimer=1;
-  const context = vm.createContext({DashboardData:data, document:{getElementById:get, createElement:()=>new Element()},
-    location:{search:''}, window:{addEventListener(){}}, URL, URLSearchParams, AbortController, Date,
-    setTimeout:(fn, ms)=>{const id=nextTimer++; scheduled.set(id,{fn,ms}); return id;}, clearTimeout:id=>scheduled.delete(id), fetch});
-  vm.runInContext(readFileSync('dashboard/app.js', 'utf8'), context);
-  return {context,get,scheduled};
+  const nodes=new Map();
+  const get=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
+  get('mode').value='api';get('task-ids').value='t1';get('interval').value='1000';
+  const scheduled=new Map();let nextTimer=1;
+  const context=vm.createContext({DashboardData:data,document:{getElementById:get,createElement:()=>new Element()},window:{addEventListener(){}},AbortController,Date,
+    setTimeout:(fn,ms)=>{const id=nextTimer++;scheduled.set(id,{fn,ms});return id;},clearTimeout:id=>scheduled.delete(id),fetch});
+  vm.runInContext(readFileSync('dashboard/app.js','utf8'),context);
+  return {get,scheduled,context};
 }
-const settle = () => new Promise(resolve => setImmediate(resolve));
-test('API rendering, periodic refresh, error clearing and mock mode separation', async () => {
-  let fail=false, calls=0;
-  const app = browser(async url => {
-    calls++;
-    if (fail) return {ok:false,status:500};
-    return {ok:true,json:async()=>url.endsWith('/status') ? data.mock.status : data.mock.tasks};
-  });
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('API rendering, periodic refresh, partial failures and mock isolation',async()=>{
+  let fail=false,calls=0;
+  const app=browser(async url=>{calls++;const result=fail?{status:500,body:{}}:routes[url.slice(4)];return {status:result.status,json:async()=>result.body};});
   await settle();
-  assert.equal(app.get('tasks').children.length,4);
-  assert.equal(app.get('mode-badge').textContent,'HTTP API · local simulation');
-  assert.equal([...app.scheduled.values()].filter(t=>t.ms===1000).length,1);
-  const periodic = [...app.scheduled.values()].find(t=>t.ms===1000);
-  fail=true; await periodic.fn(); await settle();
+  assert.equal(app.get('tasks').children.length,1);
+  assert.equal(app.get('tasks').children[0].children[4].textContent,'{"finalAction":"refunded"}');
+  assert.equal(app.get('mode-badge').textContent,'HTTP API');
+  assert.equal(app.get('service-health').textContent,'Healthy · worker running');
+  assert(app.get('recovery-health').textContent.includes('recovered 2'));
+  assert.equal(app.get('outbox').textContent,1);
+  fail=true;await [...app.scheduled.values()].find(t=>t.ms===1000).fn();await settle();
   assert(app.get('notice').textContent.includes('HTTP 500'));
-  assert.equal(app.get('tasks').children.length,0);
-  const before=calls;
-  app.get('mode').value='mock'; await app.get('mode').listeners.change(); await settle();
-  assert.equal(app.get('tasks').children.length,4);
+  assert.equal(app.get('tasks').children[0].children[1].textContent,'Unknown');
+  assert.equal(app.get('region').textContent,'Unavailable');
+  const before=calls;app.get('mode').value='mock';await app.get('mode').listeners.change();await settle();
+  assert.equal(app.get('tasks').children.length,4);assert.equal(calls,before);
   assert.equal(app.get('mode-badge').textContent,'Synthetic mock data');
-  assert.equal(calls,before);
 });
-test('malformed JSON and unreachable API have visible errors', async () => {
-  for (const fetch of [async()=>{throw new Error('connection refused');},
-    async()=>({ok:true,json:async()=>{throw new SyntaxError('bad JSON');}})]) {
-    const app=browser(fetch); await settle();
-    assert(app.get('notice').textContent.startsWith('Could not refresh:'));
-    assert.equal(app.get('tasks').children.length,0);
+test('manifest selection updates task IDs, rejects bad files without replacing selection',async()=>{
+  const app=browser(async url=>({status:200,json:async()=>routes[url.slice(4)].body}));await settle();
+  app.get('manifest').files=[{size:20,name:'run.json',text:async()=>'{"taskIds":["t1"]}'}];
+  await app.get('manifest').listeners.change();await settle();
+  assert.equal(app.get('task-ids').value,'t1');assert(app.get('manifest-notice').textContent.includes('Loaded 1'));
+  app.get('manifest').files=[{size:2,text:async()=>'[]'}];await app.get('manifest').listeners.change();
+  assert(app.get('manifest-notice').textContent.includes('rejected'));assert.equal(app.get('task-ids').value,'t1');
+});
+test('slow manifest reads cannot overwrite a newer selection or its errors',async()=>{
+  const app=browser(async url=>({status:200,json:async()=>routes[url.slice(4)].body}));await settle();
+  let finish;
+  app.get('manifest').files=[{size:20,name:'old.json',text:()=>new Promise(resolve=>{finish=resolve;})}];
+  const old=app.get('manifest').listeners.change();
+  app.get('manifest').files=[{size:20,name:'new.json',text:async()=>'{"taskIds":["t1"]}'}];
+  await app.get('manifest').listeners.change();
+  finish('{"taskIds":["old"]}');await old;await settle();
+  assert.equal(app.get('task-ids').value,'t1');
+  assert(app.get('manifest-notice').textContent.includes('new.json'));
+  let reject;
+  app.get('manifest').files=[{size:20,text:()=>new Promise((resolve,fail)=>{reject=fail;})}];
+  const rejected=app.get('manifest').listeners.change();
+  app.get('manifest').files=[{size:20,name:'latest.json',text:async()=>'{"taskIds":["t1"]}'}];
+  await app.get('manifest').listeners.change();
+  reject(new Error('old read failed'));await rejected;
+  assert(app.get('manifest-notice').textContent.includes('latest.json'));
+});
+test('malformed JSON and unreachable API have visible endpoint errors',async()=>{
+  for(const fetch of [async()=>{throw new Error('connection refused');},async()=>({status:200,json:async()=>{throw new SyntaxError('bad JSON');}})]){
+    const app=browser(fetch);await settle();assert(app.get('notice').textContent.includes('/status:'));
+    assert.equal(app.get('region').textContent,'Unavailable');
   }
+});
+test('timeout reports failure without stale health or counts',async()=>{
+  const app=browser(async(url,options)=>new Promise((resolve,reject)=>{options.signal.addEventListener('abort',()=>{const e=new Error('aborted');e.name='AbortError';reject(e);});}));
+  [...app.scheduled.values()].find(t=>t.ms===4000).fn();await settle();
+  assert(app.get('notice').textContent.includes('request timed out'));
+  assert.equal(app.get('service-health').textContent,'Unavailable');
+  assert.equal(app.get('counts').children[0].children[1].textContent,'—');
 });
 
-test('request timeout clears values and reports the timeout', async () => {
-  const app=browser(async (url, options)=>new Promise((resolve, reject)=>{
-    options.signal.addEventListener('abort',()=>{const error=new Error('aborted'); error.name='AbortError'; reject(error);});
-  }));
-  const timeout=[...app.scheduled.values()].find(t=>t.ms===4000);
-  timeout.fn(); await settle();
-  assert(app.get('notice').textContent.includes('request timed out'));
-  assert.equal(app.get('tasks').children.length,0);
+test('duplicate keys are snapshot observations, unknown without usable keys',()=>{
+  const outbox={count:3,items:[{idempotencyKey:'k'},{key:'k'},{key:'other'}]};
+  assert.equal(data.normalize(status,[task],{outbox}).outboxDuplicates,1);
+  assert.equal(data.normalize(status,[],{outbox:{count:0,items:[]}}).outboxDuplicates,0);
+  assert.equal(data.normalize(status,[]).outboxDuplicates,null);
+  assert.equal(data.normalize(status,[],{outbox:{items:[{}]}}).outboxDuplicates,null);
+});
+test('region timeline tracks changes and resets on a switch to mock',async()=>{
+  let region='us-east-1';
+  const app=browser(async url=>({status:200,json:async()=>url==='/api/status'?{...status,region}:routes[url.slice(4)].body}));
+  await settle();assert.equal(app.get('region-timeline').children.length,1);
+  region='us-west-2';await vm.runInContext('refresh()',app.context);
+  assert.equal(app.get('region-timeline').children.length,2);
+  assert(app.get('region-timeline').children[1].textContent.includes('us-west-2'));
+  assert.equal(app.get('outbox-duplicates').textContent,0);
+  app.get('mode').value='mock';await app.get('mode').listeners.change();await settle();
+  assert.equal(app.get('region-timeline').children.length,0);
 });
