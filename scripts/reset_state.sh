@@ -3,7 +3,7 @@
 # Usage: scripts/reset_state.sh <setup A|B|C> [run-prefix-to-clear]
 #
 # 1. SSM in both regions: /agents/crash-point = none, /agents/slow-down-ms = 0.
-# 2. Region A: normal ALB security group, 1 instance, healthy.
+# 2. Region A: normal ALB security group, 2 instances, healthy.
 # 3. Region B: normal ALB security group, 0 instances (setups A and B, cold
 #    standby) or 1 healthy instance (setup C, warm standby).
 # 4. Purges all four queues (tasks + DLQ in both regions). SQS allows one purge
@@ -33,7 +33,7 @@ for R in us-east-1 us-west-2; do
 done
 
 # Regions back to their setup state (restore_region.sh also waits for health).
-"$DIR/restore_region.sh" A 1 >/dev/null
+"$DIR/restore_region.sh" A 2 >/dev/null
 "$DIR/restore_region.sh" B "$B_N" >/dev/null
 
 for R in us-east-1:use1 us-west-2:usw2; do

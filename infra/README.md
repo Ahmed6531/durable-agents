@@ -40,7 +40,7 @@ Never create launch template versions from the CLI: the next apply would roll th
 | `network.tf`, `modules/network/` | #5: VPC, 2 public subnets in 2 AZs, internet gateway, route table, ALB, app and blocked security groups, in each region. No NAT gateway. |
 | `iam.tf` | EC2 instance role + instance profile (DynamoDB, SQS, SSM read, Lambda invoke, Bedrock invoke, logs, artifact read, Session Manager) |
 | `data.tf`, `modules/regional/` | #13: Global Table `agent_state` (replica in B, `status-index`), SQS + DLQ, SSM parameters, artifact bucket per region |
-| `compute.tf`, `modules/compute/` | #14 / #23: launch template, ALB, target group, ASG. A runs `a_desired` instances, B is a cold standby at 0. |
+| `compute.tf`, `modules/compute/` | #14 / #23: launch template, ALB, target group, ASG. A runs `a_desired` instances (2), B is a cold standby at 0. |
 | `lambdas.tf`, `modules/tools/` | #22: the four payment tool Lambdas in each region, from `tools_zip` |
 | `dns.tf` | #4: reads the `durable-agents.click` hosted zone created by the domain registration |
 | `failover.tf` | #30: Route 53 health check per ALB (10 s, 1 failure) and PRIMARY (A) / SECONDARY (B) alias records |
@@ -53,10 +53,10 @@ In `scripts/`, run from the repo root with `AWS_PROFILE=durable`. Each prints JS
 | Script | Does | Leaves |
 | --- | --- | --- |
 | `fail_region.sh A\|B` | ALB onto `agent-alb-blocked-sg-<sfx>`, ASG to 0, waits until `/health` stops answering, emits `failure_injected` | ALB blocked, ASG 0/0 |
-| `restore_region.sh A\|B [n]` | ALB back on `agent-alb-sg-<sfx>`, ASG to n (A default 1, B default 0), waits for a healthy target | Normal state, `terraform plan` clean |
+| `restore_region.sh A\|B [n]` | ALB back on `agent-alb-sg-<sfx>`, ASG to n (A default 2, B default 0), waits for a healthy target | Normal state, `terraform plan` clean |
 | `start_standby.sh B [n]` | Sets B's desired capacity, waits for a healthy target, prints `secondsToHealthy` (boot time for #40) | B running n instances |
 | `slow_region.sh A\|B <ms> <s>` | S3: sets `/agents/slow-down-ms`, waits `<s>` seconds, then `fail_region.sh`. Needs the service to read the parameter (not yet). | Same as `fail_region.sh` |
-| `reset_state.sh A\|B\|C [prefix]` | Before each run: crash point `none`, slow-down 0, A at 1, B at 0 (or 1 for C), all queues purged, optional run rows cleared; prints `reset_done` with `ok` | Clean start, exit 1 if a check failed |
+| `reset_state.sh A\|B\|C [prefix]` | Before each run: crash point `none`, slow-down 0, A at 2, B at 0 (or 1 for C), all queues purged, optional run rows cleared; prints `reset_done` with `ok` | Clean start, exit 1 if a check failed |
 | `teardown.sh night\|all` | `night`: both ASGs to 0, ALBs stay. `all`: `terraform destroy` (81 resources). Asks to type the mode. | Night: nothing running. All: only the state bucket, domain and budgets left. |
 
 `restore_region.sh` also sets `/agents/slow-down-ms` back to 0.

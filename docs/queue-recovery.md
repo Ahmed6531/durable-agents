@@ -24,7 +24,7 @@ Because `agent_state` is a Global Table, B sees A's tasks, subject to replicatio
 
 ## When A comes back
 
-`restore_region.sh A` starts a fresh instance, whose worker reads `agent-tasks-use1` again and finds the old messages. They are safe:
+`restore_region.sh A` starts fresh instances, whose workers read `agent-tasks-use1` again and finds the old messages. They are safe:
 
 - the worker drops a message whose iteration is behind the task's saved iteration (#89, "dropping stale message")
 - the lease check, the version-conditional checkpoint and the outbox key stop a second effect
