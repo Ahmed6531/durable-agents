@@ -8,6 +8,9 @@
 # The service reads /agents/slow-down-ms at the start of every iteration (5 s
 # cache, capped at 300000 ms; T45, needs a release after c9c5a36).
 # restore_region.sh sets it back to 0.
+# The lease (30 s) is renewed once per iteration, before the sleep, so <slow_ms>
+# of 30000 or more makes A lose its own lease: A stops making progress even
+# before B takes over. Below about 25000, A is slow but still finishes.
 # DRY_RUN=1 prints the AWS calls without making them. Optional env: RUN_ID, SCENARIO.
 
 source "$(dirname "$0")/_region.sh"
