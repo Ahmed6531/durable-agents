@@ -64,6 +64,17 @@ class SsmCrashPoint:
 
 _ssm_crash_point = SsmCrashPoint()
 _ssm_slow_down = SsmCrashPoint(name=SSM_SLOW_PARAM, default="0")
+SSM_FAILURE_PARAM = "/agents/failure-id"  # written by fail_region.sh in both regions, "none" after reset
+_ssm_failure_id = SsmCrashPoint(name=SSM_FAILURE_PARAM, default="none")
+
+
+def current_failure_id():
+    """The failureId of the last injected failure, for task_resumed (metrics correlate on it).
+    None off EC2, when unset ("none") or unreadable: a missing ID never stops a resume."""
+    if os.environ.get("TOOL_CLIENT") != "lambda":
+        return None
+    value = (_ssm_failure_id() or "").strip()
+    return None if value in ("", "none") else value
 
 
 def parse_slow_down(value):

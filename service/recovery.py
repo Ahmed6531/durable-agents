@@ -98,7 +98,12 @@ class RecoveryJob:
             released = self._release(task.task_id, owner)
         if not released or fresh is None or fresh.status not in (NEW, RUNNING):
             return False  # someone newer owns it, or it finished while we looked
-        self.queue.send({"taskId": fresh.task_id, "iteration": fresh.iteration})
+        # "recovered" is optional (older workers ignore it): the worker that runs this message
+        # emits task_resumed, the metrics' marker for "work after takeover" (work lost).
+        self.queue.send({"taskId": fresh.task_id, "iteration": fresh.iteration,
+                         "recovered": {"previousRegion": task.owner_region,
+                                       "previousStatus": task.status,
+                                       "recoveredBy": self.instance_id}})
         log.info("recovered %s at iteration %s (was %s in %s, status %s)", fresh.task_id,
                  fresh.iteration, task.lease_owner, task.owner_region, fresh.status)
         self._event(fresh, task)

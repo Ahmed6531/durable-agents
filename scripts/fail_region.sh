@@ -20,6 +20,13 @@ FAILURE_ID="fail-${SFX}-$(date +%s)"
 emit failure_injection_started failureId="$FAILURE_ID" region="$REGION" \
   runId="${RUN_ID:-}" scenario="${SCENARIO:-}" mechanism="alb-sg-block+asg-zero"
 
+# The service puts this ID on task_resumed (metrics correlate work lost on it). Both
+# regions: the standby reads its own region's copy. reset_state.sh sets it back to none.
+for R in us-east-1 us-west-2; do
+  run aws ssm put-parameter --region "$R" --name /agents/failure-id --type String \
+    --overwrite --value "$FAILURE_ID" >/dev/null
+done
+
 BLOCKED_SG=$(sg_id "agent-alb-blocked-sg-${SFX}")
 run aws_r elbv2 set-security-groups --load-balancer-arn "$(alb_arn)" --security-groups "$BLOCKED_SG" >/dev/null
 run aws_r autoscaling update-auto-scaling-group --auto-scaling-group-name "$ASG" \
