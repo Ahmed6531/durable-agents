@@ -42,3 +42,17 @@ A task is correct when it is DONE and its outbox rows match `expectedOutcome`:
 - `notified`: exactly one `notify_customer` row for the task.
 
 More than one row for the same tool and task is a duplicate side effect, counted separately.
+
+## `s1-long5.jsonl` (Day 5 S1 runs)
+
+Five long tickets copied unchanged from `tickets-v1.jsonl`, so a region failure lands mid-task:
+
+| Ticket | Iterations | Expected | Refunds |
+| --- | ---: | --- | --- |
+| v1-21 | 8 | refunded (two orders) | ORD-1001 $45, ORD-1006 $60 |
+| v1-23 | 8 | refunded (two orders) | ORD-1003 $30, ORD-1005 $99 |
+| v1-29 | 7 | escalated+refunded | ORD-1001 $45 (second order above limit) |
+| v1-31 | 7 | denied+refunded | ORD-1004 $12.50 (second order disputed) |
+| v1-38 | 6 | denied+escalated | none |
+
+6 refunds per run, refunds at iterations 2 and 5. Checked locally: all five reach the expected outcome together in one store, in setups A and B, with seeds 0 and 7. Use with the runner: `--dataset data/s1-long5.jsonl` (it scopes task IDs per run).
