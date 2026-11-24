@@ -15,7 +15,7 @@
     <label>Data source<select id="mode"><option value="mock">Mock demo</option><option value="api">HTTP API</option></select></label>
     <label class="url-label">Monitored task IDs (spaces, commas or lines)<textarea id="task-ids" rows="2" placeholder="run-001-task-1, run-001-task-2"></textarea></label>
     <label>Load run manifest<input id="manifest" type="file" accept=".json,.jsonl,application/json"></label>
-    <label>Refresh<select id="interval"><option value="5000">Every 5 seconds</option><option value="1000">Every second</option><option value="0">Manual only</option></select></label>
+    <label>Refresh<select id="interval"><option value="5000">Every 5 seconds</option><option value="1000" selected>Every second</option><option value="0">Manual only</option></select></label>
     <button type="submit" id="refresh">Refresh now</button>
   </form>
   <p id="manifest-notice" role="status">API target is configured by dashboard/serve.py --api. Manifests stay in your browser.</p>

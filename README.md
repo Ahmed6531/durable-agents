@@ -144,3 +144,5 @@ See [T35 instructions](docs/t35.md) before any live use: only Kamel operates rea
 region-failure scripts. Script execution needs explicit opt-ins; dry-run performs
 no submissions or SSM writes but the existing shell scripts still make AWS describe
 calls. Local simulations and in-memory recovery tests do not establish AWS durability.
+
+Post-merge T29/T35 operations and worker resume instrumentation: [integration handoff](docs/mi-integration.md). Includes audit-safe read-only probe commands and pending S1 prerequisites.

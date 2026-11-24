@@ -152,3 +152,16 @@ test('region timeline tracks changes and resets on a switch to mock',async()=>{
   app.get('mode').value='mock';await app.get('mode').listeners.change();await settle();
   assert.equal(app.get('region-timeline').children.length,0);
 });
+
+test('auto polling waits for completion and stale responses cannot replace mock',async()=>{
+  const pending=[];
+  const app=browser((url,options)=>new Promise(resolve=>pending.push({url,resolve,options})));
+  assert(![...app.scheduled.values()].some(t=>t.ms===1000));
+  app.get('mode').value='mock';await app.get('mode').listeners.change();await settle();
+  assert.equal(app.get('mode-badge').textContent,'Synthetic mock data');
+  for(const p of pending)p.resolve({status:200,json:async()=>routes[p.url.slice(4)].body});
+  await settle();
+  assert.equal(app.get('mode-badge').textContent,'Synthetic mock data');
+  assert.equal(app.get('tasks').children.length,4);
+  assert.equal([...app.scheduled.values()].filter(t=>t.ms===1000).length,1);
+});
