@@ -35,7 +35,9 @@ def check(store, task_ids, dataset):
 def summary(rows):
     return {"tasks": len(rows), "done": sum(r["status"] == "DONE" for r in rows),
             "correct": sum(r["correct"] for r in rows),
-            "recovered": sum((r["leaseEpoch"] or 0) >= 1 for r in rows),
+            # Only a takeover from a live lease bumps the epoch. A region scaled to 0 shuts down
+            # cleanly and releases its leases, so its tasks are claimed fresh: read byRegion too.
+            "leaseTakeovers": sum((r["leaseEpoch"] or 0) >= 1 for r in rows),
             "byRegion": {reg: sum(r["ownerRegion"] == reg for r in rows)
                          for reg in sorted({r["ownerRegion"] for r in rows if r["ownerRegion"]})}}
 

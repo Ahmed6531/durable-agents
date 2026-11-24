@@ -26,7 +26,7 @@ def test_finished_run_is_all_correct():
     rows = co.check(store, sorted(f"s1x-{t['taskId']}" for t in DATASET), DATASET)
     assert [r["ticket"] for r in rows] == sorted(t["taskId"] for t in DATASET)
     assert all(r["correct"] and r["status"] == "DONE" for r in rows)
-    assert co.summary(rows) == {"tasks": 5, "done": 5, "correct": 5, "recovered": 0, "byRegion": {}}
+    assert co.summary(rows) == {"tasks": 5, "done": 5, "correct": 5, "leaseTakeovers": 0, "byRegion": {}}
 
 
 def test_unfinished_duplicated_and_unknown_tasks_are_not_correct():
