@@ -103,11 +103,12 @@ def create_app(store=None, queue=None, start_worker=True, step=None, session_ste
         if not ok:
             response.status_code = 503
         return {"ok": ok, "region": REGION, "instanceId": INSTANCE_ID,
-                "appVersion": APP_VERSION, "time": time.time(),
+                "appVersion": APP_VERSION, "setup": (os.environ.get("SETUP") or "B").upper(),
+                "time": time.time(),
                 "worker": {"running": worker_alive}, "recovery": rec}
 
     @app.post("/tasks", status_code=202)
-    def create_task(body: TaskIn):
+    def create_task(body: TaskIn, response: Response):
         now = time.time()
         task = {
             "taskId": body.taskId or "t-" + uuid.uuid4().hex[:12],
@@ -121,7 +122,16 @@ def create_app(store=None, queue=None, start_worker=True, step=None, session_ste
         try:
             store.create_task(task)
         except AlreadyExists:
-            raise HTTPException(status_code=409, detail="task ID already exists") from None
+            # T37: a retried submission (e.g. A died before answering, the client retried on B)
+            # is answered with the existing task instead of an error. Not re-enqueued here: if
+            # its first message died with A's queue, the recovery job's NEW-task scan (#36)
+            # enqueues it after the quiet period, without racing A on iteration 0.
+            existing = store.get_task(task["taskId"])
+            if existing is None or existing.get("ticketText") != body.ticketText:
+                raise HTTPException(status_code=409, detail="task ID already exists") from None
+            response.status_code = 200
+            return {"taskId": existing["taskId"], "status": existing["status"],
+                    "ownerRegion": existing.get("ownerRegion"), "alreadyExisted": True}
         queue.send({"taskId": task["taskId"], "iteration": 0})
         return {"taskId": task["taskId"], "status": "NEW"}
 

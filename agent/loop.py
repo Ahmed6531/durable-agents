@@ -12,6 +12,11 @@ same key, so the Lambda replays its outbox row instead of writing a second one.
 Crash point: the crash_point argument or CRASH_POINT raises SimulatedCrash (tests, laptop). On EC2
 (TOOL_CLIENT=lambda) it is read from SSM /agents/crash-point (T34) and ends the process.
 Slow-down (S3, T45): on EC2 each iteration first sleeps /agents/slow-down-ms, read the same cached way.
+
+Setup A (T37, SETUP=A): the comparison baseline without durability. One delivery runs the whole task
+in memory: no intents, no effects, no progress checkpoints, only the final result is saved. A crash
+loses everything, so the redelivered message (iteration 0) starts over; repeated tool calls reuse the
+same keys, so the Lambdas replay them (replayed=true), which is how the repeated work is counted.
 """
 import importlib
 import os
@@ -151,7 +156,7 @@ def make_tool_client(store):
     return LambdaToolClient() if os.environ.get("TOOL_CLIENT", "local") == "lambda" else LocalToolClient(store)
 
 
-def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, crash_point=None):
+def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, crash_point=None, setup=None):
     """Run iteration `iteration` of task {taskId, ticketText}; returns "continue" or "final".
 
     `session` is the worker's TaskSession: .store, .call_tool(fn, *args) (checks the lease
@@ -167,13 +172,15 @@ def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, cras
     attempt = uuid.uuid4().hex[:12]
     run_id = os.environ.get("RUN_ID", "local")
     region = os.environ.get("AWS_REGION") or os.environ.get("REGION", "local")
+    setup = (setup or os.environ.get("SETUP") or "B").upper()  # A | B | C; C runs like B
+    current = [iteration]  # setup A walks through every iteration inside this one call
 
     def ev(event, **details):
-        log_event(run_id, region, task_id, iteration, event, attemptId=attempt, **details)
+        log_event(run_id, region, task_id, current[0], event, attemptId=attempt, **details)
 
     def crash(point):
         target, target_task, target_iteration = parse_crash_point(_ssm_crash_point() if from_ssm else crash_point)
-        if point != target or target_task not in (None, task_id) or target_iteration not in (None, iteration):
+        if point != target or target_task not in (None, task_id) or target_iteration not in (None, current[0]):
             return
         # Takeovers bump the lease epoch, so after the first crash the recovered run goes through.
         if from_ssm and getattr(getattr(session, "lease", None), "epoch", 0):
@@ -183,16 +190,22 @@ def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, cras
             _die()
         raise SimulatedCrash(point)
 
+    def slow_down():
+        slow_ms = parse_slow_down(_ssm_slow_down()) if on_ec2 else 0
+        if slow_ms:  # S3: a slow region; the lease check before the tool call stops it if B took over meanwhile
+            ev("slow_down", slowMs=slow_ms)
+            time.sleep(slow_ms / 1000)
+
+    if setup == "A":
+        return _run_setup_a(task, session, tools, ev, crash, slow_down, current, mode, seed)
+
     cp = store.get_checkpoint(task_id)
     if cp and cp.iteration > iteration:  # redelivered message for an iteration already checkpointed
         return "final" if "answer" in cp.history[iteration] else "continue"  # one history entry per iteration
     history = list(cp.history) if cp else []
     started = time.time()
     ev("iteration_started", leaseEpoch=getattr(getattr(session, "lease", None), "epoch", None))
-    slow_ms = parse_slow_down(_ssm_slow_down()) if on_ec2 else 0
-    if slow_ms:  # S3: a slow region; the lease check before the tool call stops it if B took over meanwhile
-        ev("slow_down", slowMs=slow_ms)
-        time.sleep(slow_ms / 1000)
+    slow_down()
 
     intent = store.get_intent(task_id, iteration)
     if intent is None:
@@ -234,6 +247,45 @@ def run_iteration(task, iteration, session, tools, *, mode=None, seed=None, cras
     ev("checkpoint_saved", version=version, lastIteration=iteration)
     ev("iteration_completed", outcome=outcome, durationMs=int((time.time() - started) * 1000))
     return outcome
+
+
+def _run_setup_a(task, session, tools, ev, crash, slow_down, current, mode, seed):
+    """Setup A: the whole task from iteration 0 in this delivery, nothing saved until the end."""
+    store, task_id = session.store, task["taskId"]
+    cp = store.get_checkpoint(task_id)
+    if cp and cp.last_result == {"workerOutcome": "final"}:  # already finished, message redelivered
+        return "final"
+    history, iteration = [], 0
+    while True:
+        current[0] = iteration
+        if iteration and hasattr(session, "begin_iteration"):
+            session.begin_iteration()  # renew the lease each iteration, like setup B's one message per iteration
+        started = time.time()
+        ev("iteration_started", setup="A", leaseEpoch=getattr(getattr(session, "lease", None), "epoch", None))
+        slow_down()
+        ev("model_started", mode=mode)
+        decision = call_model(history, task_id, iteration, mode=mode, seed=seed, ticket=task["ticketText"])
+        ev("model_completed", mode=mode, decision=({"tool": decision.tool, "args": decision.args}
+           if isinstance(decision, Action) else {"final": decision.answer}), **(decision.usage or {}))
+        crash("before_intent")  # same four hook points as setup B, but nothing is recorded at them
+        crash("after_intent")
+        if isinstance(decision, Action):
+            key = idempotency_key(task_id, iteration, decision.tool)
+            observation = _call_tool(session, tools, key, decision.tool, decision.args, ev)
+            crash("after_tool")
+            entry, outcome = ({"thought": "", "action": {"tool": decision.tool, "args": decision.args},
+                               "observation": observation}, "continue")
+        else:
+            entry, outcome = {"thought": "", "action": None, "observation": None, "answer": decision.answer}, "final"
+        history.append(entry)
+        crash("before_checkpoint")
+        ev("iteration_completed", setup="A", outcome=outcome, durationMs=int((time.time() - started) * 1000))
+        if outcome == "final":
+            # Only the result is stored (the service and actual_outcome read it); no progress was saved.
+            version = session.checkpoint(len(history), history, {"workerOutcome": "final"})
+            ev("checkpoint_saved", setup="A", version=version, lastIteration=iteration, finalOnly=True)
+            return "final"
+        iteration += 1
 
 
 def _call_tool(session, tools, key, tool, args, ev):
