@@ -68,10 +68,10 @@ def test_connection_failure_saves_partial_run(tmp_path):
     assert (output / "summary.json").exists() and (output / "metrics.json").exists()
 
 
-def test_no_external_failure_injector_and_missing_dataset(tmp_path):
+def test_external_script_execution_requires_explicit_flags_and_missing_dataset(tmp_path):
     config = local_config(tmp_path)
-    with pytest.raises(ValueError, match="injector unavailable"):
-        run_one(config)
+    with pytest.raises(ValueError, match="script mode requires"):
+        run_one(config, failure_mode='scripts')
     assert list(tmp_path.iterdir()) == []
     with pytest.raises(OSError):
         load_dataset(tmp_path / "missing.jsonl")
@@ -247,7 +247,7 @@ def test_partial_submission_failure_keeps_accepted_manifest(api_server, tmp_path
     output = Path(summary["output"])
     events = [json.loads(line) for line in (output / "client-events.jsonl").read_text().splitlines()]
     manifest = next(e for e in events if e["eventType"] == "run_started")
-    assert manifest["details"]["taskIds"] == ["local-01"]
+    assert manifest["details"]["taskIds"] == [summary['runId'] + '-local-01']
     assert len(json.loads((output / "tasks.json").read_text())) == 1
 
 
@@ -260,3 +260,11 @@ def test_config_rejects_ambiguous_regions_and_missing_url(tmp_path, change):
     path.write_text(yaml.safe_dump(config))
     with pytest.raises(ValueError):
         load_config(path)
+
+
+@pytest.mark.parametrize('change', [dict(script_timeout_seconds=0),dict(cleanup_timeout_seconds=float('inf')),
+    dict(s0_cache_seconds=True),dict(expected_app_version=''),dict(failure={'iteration':True})])
+def test_t35_config_rejects_invalid_operator_controls(tmp_path,change):
+    value=yaml.safe_load((ROOT/'experiments/local.yaml').read_text());value.update(change)
+    path=tmp_path/'bad-controls.yaml';path.write_text(yaml.safe_dump(value))
+    with pytest.raises(ValueError):load_config(path)

@@ -37,7 +37,14 @@ def load_config(path, **overrides):
         positive(config["probe"].get(key), f"probe.{key}")
     for key, default in (("task_timeout_seconds", None), ("request_timeout_seconds", 2), ("poll_interval_seconds", 0.1)):
         config[key] = positive(config.get(key, default), key)
+    for key in ('script_timeout_seconds', 'cleanup_timeout_seconds'):
+        config[key] = positive(config.get(key, 660), key)
+    config['s0_cache_seconds'] = positive(config.get('s0_cache_seconds', 6), 's0_cache_seconds')
+    if config.get('expected_app_version') is not None and (not isinstance(config['expected_app_version'], str) or not config['expected_app_version'].strip()):
+        raise ValueError('expected_app_version must be a nonempty string or null')
     failure = config["failure"]
+    if type(failure.get('iteration', 2)) is not int or failure.get('iteration', 2) < 0:
+        raise ValueError('failure.iteration must be a nonnegative integer')
     if failure.get("trigger") not in ("none", "after_seconds", "crash_point", "after_checkpoint"):
         raise ValueError("unsupported failure trigger")
     for key in ("after_seconds", "slow_seconds"):

@@ -42,7 +42,7 @@ make test
 ```
 
 The health endpoint should return HTTP 200 JSON with a nonempty `region` string.
-`service/` currently contains no app; the automated tests use a local mock server.
+The real FastAPI app is `service/app.py`; tests cover it and the local simulator.
 Connection failures are recorded too. Use a fresh output filename each time;
 existing CSVs are never overwritten. Ctrl+C preserves flushed rows and exits 130.
 
@@ -69,21 +69,48 @@ python experiments/run_experiment.py --local --scenario S1 --setup B --runs 1
 # Standalone local API: prints its assigned port; Ctrl+C stops it
 python -m experiments.local_api --port 0
 
-# Serve the static dashboard in another terminal
-python -m http.server 8080 --bind 127.0.0.1 --directory dashboard
+# Serve the dashboard with a read-only same-origin proxy in another terminal
+python dashboard/serve.py --api http://127.0.0.1:<port>
 ```
 
-Open `http://127.0.0.1:8080` for mock mode. Select **HTTP API**, paste the
-printed local API URL, and refresh (or use `?api=http://127.0.0.1:<port>`).
-An empty API has no tasks; submit one to populate the dashboard:
+Open `http://127.0.0.1:8080` for mock mode. Select **HTTP API**, enter known task
+IDs or load a run manifest, and refresh. The API target is configured by `--api`,
+not a browser URL parameter. An empty local simulator has no tasks; to add a
+synthetic task locally:
 
 ```sh
 curl -i -H 'Content-Type: application/json' -d '{"taskId":"demo-1","ticketText":"Synthetic payment ticket"}' http://127.0.0.1:<port>/tasks
 ```
 
 The CLI's `--local` server is temporary and stops after the run. Use the
-standalone API for dashboard exploration. Its response shapes are provisional;
-this simulator is isolated from Mazen's future production service.
+standalone API for synthetic exploration. To monitor the real FastAPI app or AWS,
+use the T29 instructions below; the simulator is isolated from the production service.
+
+## Day 3: real service dashboard and health probe (T29)
+
+```sh
+source .venv/mi-day3-day5/bin/activate  # or your own development environment
+python dashboard/serve.py --api https://durable-agents.click
+# Open the printed http://127.0.0.1:8080 URL; select HTTP API.
+
+# Ten-minute read-only probe, with a fresh output path for each run
+python experiments/probe.py --url https://durable-agents.click --interval 1 --duration 600 --timeout 2 --run-id t29-001 --output results/t29-001/probe.csv
+```
+
+The dashboard monitors known IDs through `GET /tasks/{id}`, alongside global
+`/status`, `/outbox` and deeper `/region-health`. No task-list endpoint or API
+change is required. Load `{"taskIds":["task-1","task-2"]}`, the runner's
+`client-events.jsonl`, or its `tasks.json` using **Load run manifest**. Files stay
+in the browser; a maximum of 100 unique IDs is monitored. `tasks.json` includes
+only observed tasks, so prefer `client-events.jsonl` for all accepted task IDs.
+Switch back to **Mock demo** for synthetic data without API requests.
+
+The loopback server proxies fixed GET routes to the command-line API target;
+it forwards no browser credentials, follows no redirects, verifies HTTPS, and
+requires no service CORS or infrastructure changes. Use the printed `127.0.0.1`
+URL, not `localhost`; do not expose this development server publicly. See
+[T29 verification and acceptance notes](docs/t29.md) for local setup, limitations,
+the recorded connectivity failure, and the remaining AWS acceptance steps.
 
 Run checks with Python 3.11 and Node (no npm packages or frontend build):
 
@@ -98,3 +125,22 @@ python -m pip check
 See [Day 2 integration notes](docs/day2.md) for supported inputs, output meanings,
 local-simulation limits and remaining team dependencies. Independent calculations
 for both fixtures are in [tests/fixtures/README.md](tests/fixtures/README.md).
+
+## Day 4: S0/S1 orchestration (T35)
+
+```sh
+python experiments/run_experiment.py --local --scenario S0 --runs 1
+python experiments/run_experiment.py --local --scenario S1 --runs 1
+```
+
+Live runs use [experiments/t35.yaml](experiments/t35.yaml) and default to manual
+operator coordination. They generate unique task IDs, monitor through temporary
+outages, and retain events, probe CSV, outcomes, outbox observations, timelines
+and seven-metric results. The dashboard now shows observed region changes and
+duplicate keys in its current outbox snapshot. Missing physical-effect evidence
+remains unknown.
+
+See [T35 instructions](docs/t35.md) before any live use: only Kamel operates real
+region-failure scripts. Script execution needs explicit opt-ins; dry-run performs
+no submissions or SSM writes but the existing shell scripts still make AWS describe
+calls. Local simulations and in-memory recovery tests do not establish AWS durability.
