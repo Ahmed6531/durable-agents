@@ -146,7 +146,7 @@ def test_s1_authorized_scripts_use_real_repository_order_with_fake_aws(api_serve
     assert result['simulation'] and result['cleanupConfirmed']
     jobs = read(result['output'], 'scripts.json')
     assert [j['name'] for j in jobs] == ['fail_region','start_standby','restore_region','restore_region']
-    assert jobs[2]['command'][-2:] == ['A','1'] and jobs[3]['command'][-2:] == ['B','0']
+    assert jobs[2]['command'][-1:] == ['A'] and jobs[3]['command'][-2:] == ['B','0']  # A: default count
     assert all(j['returncode'] == 0 for j in jobs)
     artifact = read(result['output'], 'metrics.json')['runs'][result['runId']]['metrics']
     assert artifact['failover_time_seconds']['value']
@@ -359,7 +359,7 @@ def test_interruption_after_script_launch_runs_cleanup(api_server,tmp_path,monke
                           execute_scripts=True,allow_aws_changes=True,operator='Kamel')
     assert not result['valid'] and 'interrupted' in result['errors']
     jobs=read(result['output'],'scripts.json')
-    assert [j['command'][-2:] for j in jobs if j['name']=='restore_region']==[['A','1'],['B','0']]
+    assert [j['command'][-1] for j in jobs if j['name']=='restore_region']==['A','0'] and jobs[-1]['command'][-2]=='B'
     assert all(j['returncode'] is not None for j in jobs)
 
 

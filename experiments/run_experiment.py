@@ -137,7 +137,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     (output / 'manual.stderr').touch()
     commands = {
         'S1': ['bash scripts/fail_region.sh A', 'bash scripts/start_standby.sh B 1'],
-        'cleanup': ['bash scripts/restore_region.sh A 1', f"bash scripts/restore_region.sh B {1 if config['setup'] == 'C' else 0}"],
+        'cleanup': ['bash scripts/restore_region.sh A', f"bash scripts/restore_region.sh B {1 if config['setup'] == 'C' else 0}"],
         'S0': dict(parameter='/agents/crash-point', value=f"{failure.get('crash_point')}:{tickets[0]['taskId']}:{failure.get('iteration', 2)}",
                    reset='none', cacheSeconds=config.get('s0_cache_seconds', 6)),
     }
@@ -370,7 +370,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                     if config['scenario'] == 'S0':
                         cleanup_ok = scripts.wait(scripts.start('s0_reset', [config['regions']['A'], 'none']))
                     else:
-                        cleanup_ok = scripts.wait(scripts.start('restore_region', ['A', '1']))
+                        cleanup_ok = scripts.wait(scripts.start('restore_region', ['A']))
                         if cleanup_ok:
                             cleanup_ok = scripts.wait(scripts.start('restore_region', ['B', '1' if config['setup'] == 'C' else '0']))
                         else:
