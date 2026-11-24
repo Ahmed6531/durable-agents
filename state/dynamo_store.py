@@ -297,13 +297,15 @@ class DynamoStore(StateStore):
                 return result
 
     def find_stale_new(self, older_than_ms):
-        # T36: NEW tasks whose first message was lost. The index sort key is updatedAt, so the
-        # age filter is part of the key condition; each hit is strongly re-read, as above.
+        # T36: NEW tasks whose first message was lost. status-index has only `status` as its
+        # key (infra/data.tf), so the age check is a filter, not a key condition; each hit is
+        # strongly re-read and the cutoff checked again, as above.
         cutoff = self.clock() - older_than_ms
         result, seen, start = [], set(), None
         while True:
             args = dict(TableName=self.table, IndexName=self.status_index,
-                        KeyConditionExpression="#s = :new AND #u <= :cutoff",
+                        KeyConditionExpression="#s = :new",
+                        FilterExpression="#u <= :cutoff",
                         ExpressionAttributeNames={"#s": "status", "#u": "updatedAt"},
                         ExpressionAttributeValues=_enc({":new": NEW, ":cutoff": cutoff}),
                         ConsistentRead=False)
@@ -341,16 +343,16 @@ class DynamoStore(StateStore):
 
 
 def create_local_table(client, table_name: str = "agent_state", status_index=STATUS_INDEX) -> None:
-    """Create the table on DynamoDB Local (tests / dev only; real tables come from Terraform)."""
+    """Create the table on DynamoDB Local (tests / dev only; real tables come from Terraform).
+    The index must match infra/data.tf exactly (hash key `status` only, projection ALL), or
+    a query the real table rejects can pass here."""
     client.create_table(TableName=table_name, BillingMode="PAY_PER_REQUEST",
                         AttributeDefinitions=[{"AttributeName": "PK", "AttributeType": "S"},
                                               {"AttributeName": "SK", "AttributeType": "S"},
-                                              {"AttributeName": "status", "AttributeType": "S"},
-                                              {"AttributeName": "updatedAt", "AttributeType": "N"}],
+                                              {"AttributeName": "status", "AttributeType": "S"}],
                         KeySchema=[{"AttributeName": "PK", "KeyType": "HASH"},
                                    {"AttributeName": "SK", "KeyType": "RANGE"}],
                         GlobalSecondaryIndexes=[{
                             "IndexName": status_index,
-                            "KeySchema": [{"AttributeName": "status", "KeyType": "HASH"},
-                                          {"AttributeName": "updatedAt", "KeyType": "RANGE"}],
-                            "Projection": {"ProjectionType": "KEYS_ONLY"}}])
+                            "KeySchema": [{"AttributeName": "status", "KeyType": "HASH"}],
+                            "Projection": {"ProjectionType": "ALL"}}])

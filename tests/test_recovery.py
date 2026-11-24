@@ -218,6 +218,37 @@ class RecoveryCases:
             self.assertEqual(job_b.scan_once(), [])
         claim.assert_not_called()  # the list already applies the margin: no failed claims
 
+    def test_new_task_discovery_failure_never_stops_running_recovery(self):
+        """Review on #99: a broken NEW query must not take RUNNING recovery down with it."""
+        self.dead_worker()
+        self.clock.advance(46)
+        with mock.patch.object(self.state, "find_stale_new",
+                               side_effect=RuntimeError("ValidationException")):
+            self.assertEqual(self.job.scan_once(), ["t1"])
+        h = self.job.health()
+        self.assertTrue(h["lastScanOk"])
+        self.assertIn("ValidationException", h["newTasksError"])
+        self.job.scan_once()
+        self.assertIsNone(self.job.health()["newTasksError"])  # cleared once it works again
+
+    def test_new_task_with_a_dead_claimers_lease_is_recovered(self):
+        """Review on #99: the claimer died between claim_lease and set_status(RUNNING)."""
+        self.state.claim_lease("t1", "a-worker:dead", "us-east-1")  # t1 stays NEW
+        self.clock.advance(60)  # lease expired + margin, but inside the quiet period
+        self.assertEqual(self.job.scan_once(), [])
+        self.clock.advance(31)
+        self.assertEqual(self.job.scan_once(), ["t1"])
+        self.assertEqual(self.messages(), [{"taskId": "t1", "iteration": 0}])
+        self.assertEqual(self.state.get_task("t1").lease_epoch, 1)  # the dead claimer is fenced
+
+    def test_new_task_with_a_live_lease_is_left_alone(self):
+        # quiet_ms=0 so only the lease can keep the job away: a worker is mid-claim.
+        job = RecoveryJob(self.state, self.q, "us-east-1", "i-test", quiet_ms=0)
+        self.state.claim_lease("t1", "a-worker:alive", "us-east-1")
+        self.clock.advance(20)  # lease still valid
+        self.assertEqual(job.scan_once(), [])
+        self.assertEqual(self.messages(), [])
+
     def test_recovery_event_failure_never_blocks_recovery(self):
         self.dead_worker()
         self.clock.advance(46)

@@ -63,6 +63,7 @@ class RecoveryJob:
         self.last_scan_at = None      # epoch seconds of the last finished scan
         self.last_scan_ok = None
         self.last_error = None
+        self.last_new_error = None    # NEW-task discovery only; does not fail the scan
         self.last_recovered = []
         self.total_recovered = 0
         self.scans = 0
@@ -70,7 +71,11 @@ class RecoveryJob:
     # ---------- one scan ----------
     def _is_candidate(self, task, now_ms):
         if task.status == NEW:  # first message lost (find_stale_new already checked age)
-            return task.lease_owner is None and now_ms - (task.updated_at or 0) >= self.quiet_ms
+            # A NEW task can still hold a lease if its claimer died between claim_lease and
+            # set_status(RUNNING), or a recovery job died before its release: take it over
+            # under the same margin rules as RUNNING tasks.
+            return (self.state._takeover_allowed(task, "\0recovery", now_ms, self.region)
+                    and now_ms - (task.updated_at or 0) >= self.quiet_ms)
         if task.status != RUNNING:
             return False
         if task.lease_owner is not None:
@@ -118,14 +123,25 @@ class RecoveryJob:
         except LeaseHeld:
             return False
 
+    def _stale_new(self):
+        """NEW-task discovery, isolated: if it fails, RUNNING recovery still runs this scan."""
+        try:
+            tasks = self.state.find_stale_new(self.quiet_ms)
+            self.last_new_error = None
+            return tasks
+        except Exception as e:
+            log.exception("NEW-task discovery failed; RUNNING recovery continues")
+            self.last_new_error = f"{type(e).__name__}: {e}"
+            return []
+
     def scan_once(self):
         """Run one recovery pass. Returns the task IDs that were re-enqueued."""
         recovered = []
         try:
             now_ms = self.state.clock()
             # The caller's region makes A's tasks wait for the cross-region margin (T33).
-            candidates = (self.state.find_recoverable(region=self.region)
-                          + self.state.find_stale_new(self.quiet_ms))
+            candidates = self.state.find_recoverable(region=self.region)
+            candidates += self._stale_new()
             for task in candidates:
                 if self._stop.is_set():
                     break
@@ -177,5 +193,6 @@ class RecoveryJob:
             "lastError": self.last_error,
             "lastRecovered": self.last_recovered,
             "totalRecovered": self.total_recovered,
+            "newTasksError": self.last_new_error,
             "ok": bool(self.alive and fresh and self.last_scan_ok),
         }
