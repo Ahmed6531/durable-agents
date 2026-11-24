@@ -5,7 +5,7 @@ import copy
 import threading
 from typing import Optional
 
-from .store import (RUNNING, STATUSES, AlreadyExists, Checkpoint, Lease, LeaseHeld,
+from .store import (NEW, RUNNING, STATUSES, AlreadyExists, Checkpoint, Lease, LeaseHeld,
                     StateStore, Task, TaskNotFound, VersionConflict)
 
 
@@ -130,6 +130,12 @@ class InMemoryStore(StateStore):
             return [copy.deepcopy(t) for t in self._tasks.values()
                     if t.status == RUNNING
                     and self._takeover_allowed(t, "\0recovery", now, region)]
+
+    def find_stale_new(self, older_than_ms):
+        with self._lock:
+            cutoff = self.clock() - older_than_ms
+            return [copy.deepcopy(t) for t in self._tasks.values()
+                    if t.status == NEW and (t.updated_at or 0) <= cutoff]
 
     # outbox
     def put_outbox(self, idempotency_key, record):

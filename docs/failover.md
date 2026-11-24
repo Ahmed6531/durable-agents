@@ -58,5 +58,6 @@ completes iteration 1, then dies without releasing its lease.
   receives a message for the task is not stopped by it.
 - Lease times come from each instance's clock, not the table's. Skew is not modelled in the
   tests (both regions share one fake clock); chrony keeps it small on EC2.
-- NEW tasks are not returned by `find_recoverable`. A ticket whose first queue message dies
-  with region A is not recovered (T36, Day 5).
+- NEW tasks are not returned by `find_recoverable`. Since T36 the recovery job also asks
+  `find_stale_new(quiet_ms)`, so a ticket whose first queue message died with region A is
+  enqueued at iteration 0 in B once it has been untouched for the quiet period (90 s).

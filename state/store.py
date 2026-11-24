@@ -182,6 +182,12 @@ class StateStore(abc.ABC):
         so the list matches what claim_lease(..., region) will grant. Without it, the
         same-region margin is used for every task (claim_lease still enforces the rule)."""
 
+    @abc.abstractmethod
+    def find_stale_new(self, older_than_ms: int) -> list[Task]:
+        """NEW tasks not updated for at least `older_than_ms` (T36). Such a task's first queue
+        message was lost, e.g. with region A's queue. Discovery only, from the status index:
+        the caller still claims the lease before re-enqueueing."""
+
     # outbox (written once per idempotency key)
     @abc.abstractmethod
     def put_outbox(self, idempotency_key: str, record: dict) -> None:
