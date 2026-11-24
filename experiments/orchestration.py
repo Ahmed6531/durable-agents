@@ -43,6 +43,8 @@ class EventCollector:
             return  # unlabelled global records in a shared worker log cannot be joined
         if original_run != self.run_id and task is None and not str(kind).startswith(('failure_', 'standby_', 'region_restore', 's0_armed', 'cleanup_confirmed')):
             return
+        if 'event' in record and 'eventType' in record and record['event'] != kind:
+            raise ValueError('conflicting event aliases')
         if not isinstance(record.get('details', {}), dict):
             raise ValueError('event details must be an object')
         details = dict(record.get('details', {}))
@@ -59,8 +61,15 @@ class EventCollector:
         record.pop('event', None)
         for key in ('instances', 'secondsToHealthy'):
             if key in details:
-                details[key] = int(details[key]) if key == 'instances' else float(details[key])
+                value = details[key]
+                if isinstance(value, bool) or (key == 'instances' and not isinstance(value, (int, str))):
+                    raise ValueError(f'invalid {key}')
+                details[key] = int(value) if key == 'instances' else float(value)
+                if details[key] < 0:
+                    raise ValueError(f'invalid {key}')
         if 'exitStatus' in details:
+            if type(details['exitStatus']) not in (int, str):
+                raise ValueError('exitStatus must be an integer')
             details['exitStatus'] = int(details['exitStatus'])
         if 'affectedRegions' in details and isinstance(details['affectedRegions'], str):
             details['affectedRegions'] = [x for x in details['affectedRegions'].split(',') if x]
@@ -76,6 +85,8 @@ class EventCollector:
         key = canonical(dict(event, details={k: v for k, v in details.items() if k not in ('source', 'sourceRunId')}))
         if key in self.seen:
             return
+        if kind == 'failure_injection_started' and details['failureId'] in self.starts:
+            raise ValueError('conflicting failure start for one failureId')
         self.seen.add(key)
         self.events.append(event)
         with (self.output / 'normalized-events.jsonl').open('a', encoding='utf-8') as stream:
@@ -86,44 +97,47 @@ class EventCollector:
     def poll(self, paths, *, final=False, scoped_paths=()):
         scoped_paths = set(map(Path, scoped_paths))
         for path in dict.fromkeys(map(Path, paths)):
-            if not path.exists():
-                if final:
-                    self.issues.append(f'event collection failed: {path} not found')
-                continue
-            offset = self.offsets.get(path, 0)
-            if not path.resolve().is_relative_to(self.output.resolve()) and path not in self.raw_paths:
-                self.raw_paths[path] = self.output / f'raw-tail-{len(self.raw_paths)}.jsonl'
-                (self.output / 'raw-source-map.json').write_text(json.dumps({str(k): str(v) for k, v in self.raw_paths.items()}, indent=2) + '\n')
-            with path.open('rb') as stream:
-                if path.stat().st_size < offset:
-                    self.issues.append(f'{path}: log was truncated during observation')
+            try:
+                if not path.exists():
+                    if final:
+                        self.issues.append(f'event collection failed: {path} not found')
                     continue
-                stream.seek(offset)
-                while True:
-                    line = stream.readline()
-                    if not line:
-                        break
-                    if not line.endswith(b'\n'):
-                        if final:
-                            self.issues.append(f'{path}: incomplete final JSONL record')
-                            if path in self.raw_paths:
-                                with self.raw_paths[path].open('ab') as raw:
-                                    raw.write(line)
-                        break
-                    offset += len(line)
-                    if path in self.raw_paths:
-                        with self.raw_paths[path].open('ab') as raw:
-                            raw.write(line)
-                    if not line.strip():
+                offset = self.offsets.get(path, 0)
+                if not path.resolve().is_relative_to(self.output.resolve()) and path not in self.raw_paths:
+                    self.raw_paths[path] = self.output / f'raw-tail-{len(self.raw_paths)}.jsonl'
+                    (self.output / 'raw-source-map.json').write_text(json.dumps({str(k): str(v) for k, v in self.raw_paths.items()}, indent=2) + '\n')
+                with path.open('rb') as stream:
+                    if path.stat().st_size < offset:
+                        self.issues.append(f'{path}: log was truncated during observation')
                         continue
-                    try:
-                        record = read_json(line)
-                        if not isinstance(record, dict):
-                            raise ValueError('event must be an object')
-                        self.add(record, path, scoped=path in scoped_paths)
-                    except (ValueError, TypeError, KeyError, OverflowError, OSError, RecursionError) as exc:
-                        self.issues.append(f'{path}:{offset}: {exc}')
-                self.offsets[path] = offset
+                    stream.seek(offset)
+                    while True:
+                        line = stream.readline()
+                        if not line:
+                            break
+                        if not line.endswith(b'\n'):
+                            if final:
+                                self.issues.append(f'{path}: incomplete final JSONL record')
+                                if path in self.raw_paths:
+                                    with self.raw_paths[path].open('ab') as raw:
+                                        raw.write(line)
+                            break
+                        offset += len(line)
+                        if path in self.raw_paths:
+                            with self.raw_paths[path].open('ab') as raw:
+                                raw.write(line)
+                        if not line.strip():
+                            continue
+                        try:
+                            record = read_json(line)
+                            if not isinstance(record, dict):
+                                raise ValueError('event must be an object')
+                            self.add(record, path, scoped=path in scoped_paths)
+                        except (ValueError, TypeError, KeyError, OverflowError, OSError, RecursionError) as exc:
+                            self.issues.append(f'{path}:{offset}: {exc}')
+                    self.offsets[path] = offset
+            except OSError as exc:
+                self.issues.append(f'event collection failed: {path}: {exc}')
 
     def failures(self, affected):
         """Keep confirmation time; provide the earlier availability window separately."""

@@ -418,3 +418,122 @@ def test_external_raw_records_survive_source_truncation(tmp_path):
     collector.poll([source],final=True,scoped_paths=[source])
     assert (output/'raw-tail-0.jsonl').read_bytes()==original
     assert collector.issues and (output/'raw-source-map.json').exists()
+
+
+def test_dry_run_coordination_plan_cannot_advertise_live_commands(api_server,tmp_path,monkeypatch,fake_aws):
+    result=run_one(config(tmp_path,service_url=api_server.url),failure_mode='scripts',execute_scripts=True,dry_run=True)
+    assert read(result['output'],'coordination.json')['environment']['DRY_RUN']=='1'
+    assert result['errors']==['dry-run: no experiment performed']
+
+
+def test_cleanup_confirmation_before_request_is_not_accepted(api_server,tmp_path):
+    failures=[]
+    def operator():
+        try:
+            plan_path=until(lambda:next((tmp_path/'runs').glob('*/coordination.json'),None))
+            plan=until(lambda:read(plan_path.parent,'coordination.json') if read(plan_path.parent,'coordination.json')['ready'] else None)
+            append(plan['eventsFile'],dict(ts=time.time(),event='cleanup_confirmed'))
+            append(plan['eventsFile'],dict(ts=time.time(),event='failure_injection_started',failureId='f'))
+            request_json(api_server.url,'/__simulation__/failure',method='POST',data={'scenario':'S1'})
+            append(plan['eventsFile'],dict(ts=time.time(),event='failure_injected',failureId='f'))
+        except Exception as exc:failures.append(exc)
+    thread=threading.Thread(target=operator);thread.start()
+    result=run_one(config(tmp_path,service_url=api_server.url,cleanup_timeout_seconds=0.03))
+    thread.join(5)
+    assert not failures and not result['valid'] and not result['cleanupConfirmed']
+    assert any('cleanup not confirmed' in e for e in result['errors'])
+
+
+def test_running_readiness_requires_current_successful_observations(tmp_path,monkeypatch):
+    import experiments.run_experiment as runner
+    counts={}
+    def request(base,path,**kwargs):
+        if path=='/health':return {'region':'us-east-1','simulation':True}
+        if path=='/region-health':return {'appVersion':'test'}
+        if path=='/status':return {'region':'us-east-1','counts':{}}
+        if path=='/outbox':return {'count':0,'items':[]}
+        if path=='/tasks':return {'taskId':kwargs['data']['taskId'],'status':'NEW'}
+        tid=path.split('/')[-1];n=counts.get(tid,0)+1;counts[tid]=n
+        if tid.endswith('local-01') and n==2:raise RuntimeError('temporary outage')
+        status=('RUNNING' if tid.endswith('local-01') else 'NEW') if n==1 else 'RUNNING' if n==2 else 'DONE'
+        return {'taskId':tid,'status':status}
+    monkeypatch.setattr(runner,'request_json',request)
+    conf=config(tmp_path,task_timeout_seconds=0.25,cleanup_timeout_seconds=0.01)
+    conf['failure']['after_seconds']=0
+    result=runner.run_one(conf)
+    events=[json.loads(line) for line in (Path(result['output'])/'client-events.jsonl').read_text().splitlines()]
+    assert not any(e['eventType']=='failure_ready' for e in events)
+
+
+def test_unreadable_event_source_is_reported_without_bypassing_s0_cleanup(api_server,tmp_path,monkeypatch,fake_aws):
+    conf=config(tmp_path,scenario='S0',service_url=api_server.url,task_timeout_seconds=1)
+    conf['failure'].update(trigger='crash_point',crash_point='after_tool')
+    result=run_one(conf,failure_mode='scripts',execute_scripts=True,allow_aws_changes=True,operator='Local-test',event_files=[tmp_path])
+    assert not result['valid']
+    jobs=read(result['output'],'scripts.json')
+    assert [j['name'] for j in jobs]==['s0_arm','s0_reset']
+    assert any('event collection' in e for e in result['errors'])
+
+
+@pytest.mark.parametrize('record',[
+    dict(ts=1,event='standby_start_requested',eventType='standby_healthy',details={}),
+    dict(ts=1,event='operation_finished',exitStatus=0.5),
+    dict(ts=1,event='standby_healthy',instances=0.5),
+    dict(ts=1,event='standby_healthy',secondsToHealthy=-1),
+    dict(ts=1,event='operation_finished',exitStatus=False),
+])
+def test_invalid_event_aliases_and_fractional_exit_status_are_rejected(tmp_path,record):
+    collector=EventCollector('run',[],tmp_path,{})
+    with pytest.raises(ValueError):collector.add(dict(record,runId='run'),'operator',scoped=True)
+
+
+def test_domain_unavailable_past_deadline_is_censored_and_still_cleans_up(api_server,tmp_path,monkeypatch,fake_aws):
+    from experiments.local_api import Handler
+    class UnavailableAfterFailure(Handler):
+        def do_GET(self):
+            if self.server.fail_until:
+                self.reply(503,{'region':self.server.region,'simulation':True})
+            else:super().do_GET()
+    api_server.RequestHandlerClass=UnavailableAfterFailure
+    monkeypatch.setenv('FAKE_API',api_server.url)
+    started=time.monotonic()
+    result=run_one(config(tmp_path,service_url=api_server.url,task_timeout_seconds=1),
+                   failure_mode='scripts',execute_scripts=True,allow_aws_changes=True,operator='Kamel')
+    assert time.monotonic()-started < 10
+    assert not result['valid'] and result['cleanupConfirmed']
+    assert any('successful B response' in e for e in result['errors'])
+    jobs=read(result['output'],'scripts.json')
+    assert [j['name'] for j in jobs][-2:]==['restore_region','restore_region']
+    assert all(j['returncode']==0 for j in jobs)
+    metric=read(result['output'],'metrics.json')['runs'][result['runId']]['metrics']['failover_time_seconds']
+    assert metric['value'] and all(m['status']=='censored' and m['lower_bound_seconds']>0 for m in metric['value'].values())
+    assert not any(e['kind']=='first_successful_b' for e in read(result['output'],'timeline.json'))
+
+
+def test_conflicting_failure_start_cannot_overwrite_the_original_window(tmp_path):
+    collector=EventCollector('run',[],tmp_path,{})
+    collector.add(dict(ts=1,event='failure_injection_started',failureId='f',runId='run'),'operator')
+    with pytest.raises(ValueError,match='conflicting failure start'):
+        collector.add(dict(ts=2,event='failure_injection_started',failureId='f',runId='run'),'operator')
+    assert datetime.fromisoformat(collector.starts['f']['timestamp']).timestamp()==1
+
+
+def test_manual_failure_after_all_tasks_finish_is_not_valid_recovery_evidence(api_server,tmp_path):
+    failures=[]
+    def operator():
+        try:
+            plan_path=until(lambda:next((tmp_path/'runs').glob('*/coordination.json'),None))
+            plan=until(lambda:read(plan_path.parent,'coordination.json') if read(plan_path.parent,'coordination.json')['ready'] else None)
+            client=plan_path.parent/'client-events.jsonl'
+            until(lambda:len([json.loads(line) for line in client.read_text().splitlines() if '"eventType": "task_done"' in line])==2)
+            append(plan['eventsFile'],dict(ts=time.time(),event='failure_injection_started',failureId='late'))
+            request_json(api_server.url,'/__simulation__/failure',method='POST',data={'scenario':'S1'})
+            append(plan['eventsFile'],dict(ts=time.time(),event='failure_injected',failureId='late'))
+            until(lambda:'cleanup_requested' in client.read_text())
+            append(plan['eventsFile'],dict(ts=time.time(),event='cleanup_confirmed'))
+        except Exception as exc:failures.append(exc)
+    thread=threading.Thread(target=operator);thread.start()
+    result=run_one(config(tmp_path,service_url=api_server.url))
+    thread.join(5)
+    assert not failures and not result['valid']
+    assert any('after all accepted tasks' in e for e in result['errors'])

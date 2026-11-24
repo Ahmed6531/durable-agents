@@ -139,15 +139,15 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
         'S1': ['bash scripts/fail_region.sh A', 'bash scripts/start_standby.sh B 1'],
         'cleanup': ['bash scripts/restore_region.sh A 1', f"bash scripts/restore_region.sh B {1 if config['setup'] == 'C' else 0}"],
         'S0': dict(parameter='/agents/crash-point', value=f"{failure.get('crash_point')}:{tickets[0]['taskId']}:{failure.get('iteration', 2)}",
-                   reset='none', cacheSeconds=6),
+                   reset='none', cacheSeconds=config.get('s0_cache_seconds', 6)),
     }
     save('coordination.json', dict(runId=run_id, scenario=config['scenario'], operator=operator,
          eventsFile=str(manual_path), stderrFile=str(output / 'manual.stderr'), ready=False, commands=commands,
-         environment=dict(RUN_ID=run_id, SCENARIO=config['scenario'], DRY_RUN='0'),
+         environment=dict(RUN_ID=run_id, SCENARIO=config['scenario'], DRY_RUN='1' if dry_run else '0'),
          instructions='Manual mode executes no commands. Append operator JSONL with original timestamps. S1: start B immediately after launching fail A, without waiting for its health-down loop. Confirm cleanup explicitly.'))
     print(f'Run {run_id}: {output}; operator events: {manual_path}', flush=True)
     tasks, accepted, errors, statuses, snapshots = {}, [], [], [], []
-    start_done, failed_tasks, running = set(), set(), set()
+    start_done, failed_tasks = set(), set()
     probe, manifest_written, failure_sent, simulation = None, False, False, local
     scripts = Scripts(output, run_id, config['scenario'], dry_run, config.get('script_timeout_seconds', 660))
     collector = EventCollector(run_id, list(expected), output, config['regions'])
@@ -269,6 +269,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                 current_status = read('/status')
                 if current_status is not None:
                     statuses.append(dict(timestamp=utc(), response=current_status))
+                running = set()  # readiness must use this poll, never stale task reads
                 for task_id in accepted:
                     task = read('/tasks/' + quote(task_id, safe=''))
                     if task is None:
@@ -379,12 +380,13 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                 except (OSError, RuntimeError, KeyboardInterrupt) as exc:
                     errors.append(f'cleanup failed: {exc}; operator action required')
             elif inject and not local and not dry_run and (launch_started or operation_started or failure_sent or collector.starts):
-                emit('cleanup_requested', scenario=config['scenario'], instructions='Operator must restore/reset and append cleanup_confirmed')
+                cleanup_requested = emit('cleanup_requested', scenario=config['scenario'], instructions='Operator must restore/reset and append cleanup_confirmed')['timestamp']
                 cleanup_deadline = time.monotonic() + config.get('cleanup_timeout_seconds', 660)
                 try:
                     while time.monotonic() < cleanup_deadline:
                         ingest()
-                        cleanup_ok = any(e['eventType'] == 'cleanup_confirmed' for e in collector.events)
+                        cleanup_ok = any(e['eventType'] == 'cleanup_confirmed'
+                                         and timestamp(e['timestamp']) >= timestamp(cleanup_requested) for e in collector.events)
                         if cleanup_ok:
                             break
                         time.sleep(min(config['poll_interval_seconds'], max(0, cleanup_deadline - time.monotonic())))
@@ -406,10 +408,17 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                             and e['details'].get('crashPoint') == failure['crash_point']]
                 if not matching:
                     errors.append('no worker crash evidence matching the targeted S0 task, point and iteration')
-            if inject and not local and config['scenario'] == 'S1':
+            if inject and not local and not dry_run and config['scenario'] == 'S1':
                 plan = read_json((output / 'coordination.json').read_text())
                 if collector.starts and (not plan['ready'] or any(timestamp(e['timestamp']) < timestamp(plan['readyAt']) for e in collector.starts.values())):
                     errors.append('S1 failure started before all submitted tasks were observed RUNNING')
+                client_observations, _ = read_events([event_path])
+                for start in collector.starts.values():
+                    terminal_before = {e['taskId'] for e in client_observations
+                                       if e['eventType'] in ('task_done', 'task_failed')
+                                       and timestamp(e['timestamp']) <= timestamp(start['timestamp'])}
+                    if accepted and set(accepted) <= terminal_before:
+                        errors.append('S1 failure began after all accepted tasks were already observed terminal')
             if not manifest_written:
                 emit('run_started', taskIds=accepted, scenario=config['scenario'], setup=config['setup'], regions=config['regions'], simulation=simulation)
             script_errors = [j['name'] for j in scripts.jobs if j['returncode'] != 0 or j['timedOut']]
