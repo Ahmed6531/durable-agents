@@ -10,7 +10,14 @@ Two sources, because neither is enough on its own:
   (Global Tables keep the last writer).
 * The events (`tool_completed` with `replayed: false`), from JSONL files or the service's
   CloudWatch log groups. Two non-replayed executions of one key mean the tool really ran
-  twice. This is the duplicate count the report uses.
+  twice.
+* The outbox row's `region` (which region's Lambda wrote it). A dying instance can lose its
+  last log lines (seen in S1 run s1-r2: a refund region A made 27 s after the failure
+  started has no event). A row written by a region that has no event for that key is an
+  *unlogged execution* and is counted; a row from one region plus a non-replayed event from
+  the other is a duplicate even if one side's log was lost.
+  Blind spot: if the region whose log was lost also lost the last-writer-wins race on the
+  row, its execution leaves no trace here (docs/duplicates.md).
 
 Usage (after a run; give the run's task IDs or their common prefix):
   python -m scripts.audit_run --prefix s1-r1- --events-from-cloudwatch --since-min 30
@@ -137,8 +144,14 @@ def executions(events, task_ids):
 def audit(replicas, task_ids, events=None):
     """replicas: {region: StateStore}. events: iterable of event records, or None."""
     tasks, skipped, unfinished, diverged, holes = {}, [], [], [], []
+    outbox_writers = {}  # money key -> region whose Lambda wrote the surviving outbox row
     for tid in task_ids:
         snaps = {region: snapshot(store, tid) for region, store in replicas.items()}
+        for s in snaps.values():
+            for it in (s or {}).get("iterations", []):
+                if it["tool"] in MONEY_TOOLS and it["outbox"]:
+                    key = key_for(tid, it["iteration"], it["tool"])
+                    outbox_writers.setdefault(key, it["outbox"].get("region"))
         problems = {region: table_problems(s) for region, s in snaps.items()}
         div = divergence(snaps)
         any_snap = next((s for s in snaps.values() if s), None)
@@ -166,7 +179,13 @@ def audit(replicas, task_ids, events=None):
         report["note"] = "no events given: duplicates cannot be counted from the table alone"
         return report
     ex = executions(events, set(task_ids))
-    money = {k: v for k, v in ex.items() if k.rsplit("#", 1)[-1] in MONEY_TOOLS}
+    money = {k: list(v) for k, v in ex.items() if k.rsplit("#", 1)[-1] in MONEY_TOOLS}
+    unlogged = {}
+    for key, writer in outbox_writers.items():  # rows whose writer left no event
+        if writer and writer not in {e["region"] for e in money.get(key, [])}:
+            unlogged[key] = writer
+            money.setdefault(key, []).append({"region": writer, "timestamp": None,
+                                              "attemptId": None, "source": "outbox row only"})
     dup = {k: v for k, v in money.items() if len(v) > 1}
     reads = {k: len(v) for k, v in ex.items() if k not in money and len(v) > 1}
     report.update({
@@ -175,6 +194,7 @@ def audit(replicas, task_ids, events=None):
         "duplicates": len(dup),
         "duplicateKeys": {k: [e["region"] for e in v] for k, v in sorted(dup.items())},
         "duplicateDetail": dict(sorted(dup.items())),
+        "unloggedExecutions": dict(sorted(unlogged.items())),  # counted, but no event
         "repeatedReads": reads,  # non-money tools run more than once: harmless, reported
     })
     return report
