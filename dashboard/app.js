@@ -1,13 +1,25 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let timer, controller, generation = 0, manifestGeneration = 0;
+let regionHistory = [];
 function clearData() {
   $("tasks").replaceChildren(); $("counts").replaceChildren();
   for (const id of ["region", "updated", "service-health", "recovery-health"]) $(id).textContent = "—";
   $("outbox-box").hidden = true; $("task-caption").textContent = "No current data";
+  $('outbox-duplicates').textContent = 'Unknown';
 }
 function render(data) {
   $("region").textContent = data.region ?? "Unavailable";
+  if ($('mode').value === 'api' && data.region && regionHistory.at(-1)?.region !== data.region) {
+    regionHistory.push({region: data.region, timestamp: new Date().toISOString()});
+    regionHistory = regionHistory.slice(-100);
+  }
+  $('region-timeline').replaceChildren();
+  for (const entry of regionHistory) {
+    const item = document.createElement('li');
+    item.textContent = `${entry.timestamp} · ${entry.region}`;
+    $('region-timeline').append(item);
+  }
   $("updated").textContent = new Date().toLocaleTimeString();
   $("mode-badge").textContent = $("mode").value === "mock" ? "Synthetic mock data" : data.simulation ? "HTTP API · local simulation" : "HTTP API";
   $("counts").replaceChildren();
@@ -29,6 +41,7 @@ function render(data) {
   $("task-caption").textContent = `${data.tasks.length} monitored · ${data.tasks.filter(t => t.status !== "Unknown").length} available`;
   $("outbox-box").hidden = data.outboxCount === null;
   $("outbox").textContent = data.outboxCount ?? "—";
+  $('outbox-duplicates').textContent = data.outboxDuplicates ?? 'Unknown';
   const health = data.health, recovery = health?.recovery;
   const state = value => value === true ? "running" : value === false ? "stopped" : "unknown";
   $("service-health").textContent = health ? `${health.ok ? "Healthy" : "Degraded"} · worker ${state(health.worker?.running)}` : "Unavailable";
@@ -80,6 +93,7 @@ $("manifest").addEventListener("change", async () => {
   }
 });
 $("controls").addEventListener("submit", event => {event.preventDefault(); refresh();});
-for (const id of ["mode", "interval"]) $(id).addEventListener("change", () => {clearData(); refresh();});
+$('mode').addEventListener('change', () => {regionHistory = []; clearData(); refresh();});
+$('interval').addEventListener('change', () => {clearData(); refresh();});
 window.addEventListener("pagehide", () => {clearTimeout(timer); controller?.abort();});
 refresh();

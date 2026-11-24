@@ -125,3 +125,22 @@ python -m pip check
 See [Day 2 integration notes](docs/day2.md) for supported inputs, output meanings,
 local-simulation limits and remaining team dependencies. Independent calculations
 for both fixtures are in [tests/fixtures/README.md](tests/fixtures/README.md).
+
+## Day 4: S0/S1 orchestration (T35)
+
+```sh
+python experiments/run_experiment.py --local --scenario S0 --runs 1
+python experiments/run_experiment.py --local --scenario S1 --runs 1
+```
+
+Live runs use [experiments/t35.yaml](experiments/t35.yaml) and default to manual
+operator coordination. They generate unique task IDs, monitor through temporary
+outages, and retain events, probe CSV, outcomes, outbox observations, timelines
+and seven-metric results. The dashboard now shows observed region changes and
+duplicate keys in its current outbox snapshot. Missing physical-effect evidence
+remains unknown.
+
+See [T35 instructions](docs/t35.md) before any live use: only Kamel operates real
+region-failure scripts. Script execution needs explicit opt-ins; dry-run performs
+no submissions or SSM writes but the existing shell scripts still make AWS describe
+calls. Local simulations and in-memory recovery tests do not establish AWS durability.

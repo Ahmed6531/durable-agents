@@ -4,6 +4,18 @@
   const statuses = ["NEW", "RUNNING", "DONE", "FAILED"];
   const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  function duplicateRows(outbox) {
+    if (!Array.isArray(outbox?.items)) return null;
+    const seen = new Set();
+    let duplicates = 0;
+    for (const row of outbox.items) {
+      const key = row?.idempotencyKey ?? row?.key;
+      if (typeof key !== 'string' || !key) return null;
+      if (seen.has(key)) duplicates++;
+      seen.add(key);
+    }
+    return duplicates;
+  }
   function taskIds(value) {
     if (typeof value === "string") value = value.split(/[\s,]+/).filter(Boolean);
     if (!Array.isArray(value) || value.some(id => typeof id !== "string" || !/^[A-Za-z0-9_-]+$/.test(id))) {
@@ -54,7 +66,7 @@
       region: typeof status.region === "string" && status.region ? status.region :
         typeof health?.region === "string" ? health.region : null,
       simulation: status.simulation === true || payload?.simulation === true,
-      outboxCount: count(outbox?.count)};
+      outboxCount: count(outbox?.count), outboxDuplicates: duplicateRows(outbox)};
   }
   async function load(request, ids) {
     const warnings = [];

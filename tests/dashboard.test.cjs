@@ -133,3 +133,22 @@ test('timeout reports failure without stale health or counts',async()=>{
   assert.equal(app.get('service-health').textContent,'Unavailable');
   assert.equal(app.get('counts').children[0].children[1].textContent,'—');
 });
+
+test('duplicate keys are snapshot observations, unknown without usable keys',()=>{
+  const outbox={count:3,items:[{idempotencyKey:'k'},{key:'k'},{key:'other'}]};
+  assert.equal(data.normalize(status,[task],{outbox}).outboxDuplicates,1);
+  assert.equal(data.normalize(status,[],{outbox:{count:0,items:[]}}).outboxDuplicates,0);
+  assert.equal(data.normalize(status,[]).outboxDuplicates,null);
+  assert.equal(data.normalize(status,[],{outbox:{items:[{}]}}).outboxDuplicates,null);
+});
+test('region timeline tracks changes and resets on a switch to mock',async()=>{
+  let region='us-east-1';
+  const app=browser(async url=>({status:200,json:async()=>url==='/api/status'?{...status,region}:routes[url.slice(4)].body}));
+  await settle();assert.equal(app.get('region-timeline').children.length,1);
+  region='us-west-2';await vm.runInContext('refresh()',app.context);
+  assert.equal(app.get('region-timeline').children.length,2);
+  assert(app.get('region-timeline').children[1].textContent.includes('us-west-2'));
+  assert.equal(app.get('outbox-duplicates').textContent,0);
+  app.get('mode').value='mock';await app.get('mode').listeners.change();await settle();
+  assert.equal(app.get('region-timeline').children.length,0);
+});

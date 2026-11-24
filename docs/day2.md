@@ -50,12 +50,13 @@ settings are in YAML. Paths resolve relative to the configuration file; CLI outp
 directories resolve relative to the current directory. Invalid/nonfinite timing,
 invalid YAML/enums, empty/duplicate datasets and unavailable files fail explicitly.
 
-`failure.trigger: none` is an explicit Day 2 baseline extension. Nonlocal failure
-runs fail **before submission** because the repository has no approved injector.
-There is no arbitrary shell-command hook. Local runs use after_seconds as the
+`failure.trigger: none` is an explicit Day 2 baseline extension. T35 now supports
+live S0/S1 through manual coordination by default, with separately authorized
+fixed-script execution; see [T35 operations](t35.md). There is no arbitrary
+shell-command hook. Local runs use after_seconds as the
 simulation trigger time (plus slow_seconds for S3); crash-point labels do not
 execute the production SSM hook. Bedrock local mode is rejected. Model/setup/seed
-are recorded, not silently applied to an unimplemented external worker. A live
+are recorded, not silently applied to an external worker's configuration. A live
 service must confirm and implement them before comparative experiments; running
 against an API does not configure its worker or standby topology.
 
@@ -64,10 +65,12 @@ base seed and repetition index, SHA-256 dataset hash and original dataset bytes,
 dirty-worktree marker, client events, incremental probe CSV, probe process log, task/status snapshots,
 metrics JSON/CSV, and a summary with validity/errors/simulation limits. The local
 server resets by construction. External reset is the service/operator's
-responsibility; duplicate task IDs are reported as rejected submissions, not
-silently reused. Raw input files supplied by `--events FILE ...` and
+responsibility; T35 scopes task IDs to each repetition and never resets live
+data. Raw input files supplied by `--events FILE ...` and
 `--cost-events FILE` are copied into the run directory after observation. Producers
-must use the runId sent with each submission. Only that run's events enter its
+may use a process-level runId; T35 correlates worker events by unique task ID and
+preserves the source runId. Global audit events must already identify the run.
+Only that run's events enter its
 metrics; raw copied files preserve all records. Missing requested inputs invalidate
 the summary and metrics. No uncontracted events/cost API endpoint is assumed.
 

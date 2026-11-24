@@ -325,3 +325,26 @@ def test_missing_b_region_cannot_assert_failover_censoring_bound(region):
     result = metrics(events, probes)["failover_time_seconds"]["value"]["f1"]
     assert result["value"] is None and result["status"] == "unknown"
     assert result["lower_bound_seconds"] is None
+
+
+def test_script_confirmation_does_not_hide_earlier_outage_probe():
+    events, probes = fixture()
+    failure = next(e for e in events if e['eventType'] == 'failure_injected')
+    failure['details']['probeWindowStart'] = failure['timestamp']
+    # Derive the confirmation from the fixture's actual date instead of assuming it.
+    from datetime import timedelta
+    from experiments.metrics import timestamp
+    failure['timestamp'] = (timestamp(failure['details']['probeWindowStart']) + timedelta(seconds=2)).isoformat()
+    result = metrics(events, probes)
+    assert result['failover_time_seconds']['value']['f1']['value'] == pytest.approx(3.2)
+    assert result['task_recovery_seconds']['value']['f1']['t1'] == 8
+
+
+def test_probe_window_cannot_begin_after_failure_confirmation():
+    from datetime import timedelta
+    from experiments.metrics import timestamp
+    events, probes=fixture()
+    failure=next(e for e in events if e['eventType']=='failure_injected')
+    failure['details']['probeWindowStart']=(timestamp(failure['timestamp'])+timedelta(seconds=1)).isoformat()
+    result=calculate(events,probes)['runs']['recovery']
+    assert 'probeWindowStart' in result['error']

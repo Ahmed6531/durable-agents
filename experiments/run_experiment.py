@@ -1,4 +1,4 @@
-"""Run draft-v1 experiments via HTTP; --local is a synthetic localhost simulation."""
+"""S0/S1 HTTP experiments. Live failures default to manual operator coordination."""
 import argparse
 import contextlib
 import hashlib
@@ -21,7 +21,7 @@ if __package__ in (None, ""):
 from agent.events import log_event
 from experiments.config import load_config
 from experiments.local_api import LocalAPI
-from experiments.metrics import calculate, canonical, read_events, read_json, read_probes, write_results
+from experiments.metrics import calculate, canonical, read_events, read_json, read_probes, timestamp, write_results
 from experiments.probe import health_url
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,169 +70,389 @@ def load_dataset(path):
     return tickets, hashlib.sha256(data).hexdigest()
 
 
-def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0):
-    tickets, dataset_hash = load_dataset(config["dataset"])
-    if not local and config["failure"]["trigger"] != "none":
-        raise ValueError("Failure injector unavailable: use --local simulation or explicitly configure trigger: none for a baseline")
-    if local and config["model_mode"] != "stub":
-        raise ValueError("local simulation supports stub mode only; it does not call Bedrock")
+def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0,
+            failure_mode='manual', execute_scripts=False, allow_aws_changes=False,
+            operator=None, dry_run=False, manual_events=None):
+    from experiments.orchestration import EventCollector, Scripts, duplicate_evidence, timeline, utc
+    import os
+    import re
+    import shutil
+
+    tickets, dataset_hash = load_dataset(config['dataset'])
+    failure = config['failure']
+    inject = failure['trigger'] != 'none'
+    dry_run = dry_run or os.environ.get('DRY_RUN') == '1'
+    if failure_mode not in ('manual', 'scripts'):
+        raise ValueError('failure_mode must be manual or scripts')
+    if not local and inject and config['scenario'] not in ('S0', 'S1'):
+        raise ValueError('live failure orchestration supports S0/S1 only')
+    if not local and inject and ((config['scenario'] == 'S0' and failure['trigger'] != 'crash_point')
+                                or (config['scenario'] == 'S1' and failure['trigger'] != 'after_seconds')):
+        raise ValueError('live S0 requires crash_point; live S1 requires after_seconds')
+    if failure_mode == 'scripts' and (not execute_scripts or (not dry_run and not allow_aws_changes)):
+        raise ValueError('script mode requires --execute-scripts and, unless dry-run, --allow-aws-changes')
+    if failure_mode == 'scripts' and not dry_run and config['scenario'] == 'S1' and operator != 'Kamel':
+        raise ValueError('only Kamel is authorized for live S1 scripts (--operator Kamel)')
+    if not local and inject and config['scenario'] == 'S1' and config['regions'] != {'A': 'us-east-1', 'B': 'us-west-2'}:
+        raise ValueError('repository S1 scripts fix A=us-east-1 and B=us-west-2; configuration must agree')
+    if local and failure_mode != 'manual':
+        raise ValueError('--local uses synthetic failures, never scripts')
+    if dry_run and failure_mode != 'scripts':
+        raise ValueError('dry-run requires explicitly enabled script mode')
+    if failure_mode == 'scripts' and not dry_run and not operator:
+        raise ValueError('script mode requires a named authorized operator')
+    if local and config['model_mode'] != 'stub':
+        raise ValueError('local simulation supports stub mode only; it does not call Bedrock')
+    if any(not re.fullmatch(r'[A-Za-z0-9_-]+', t['taskId']) for t in tickets):
+        raise ValueError('dataset taskIds must match the real service task ID syntax')
+    if manual_events and Path(manual_events).exists() and Path(manual_events).stat().st_size:
+        raise ValueError('manual event file must be empty and unique to this run')
     run_id = f"{config['scenario'].lower()}-{config['setup'].lower()}-{uuid.uuid4().hex[:12]}"
-    output = Path(config["output_dir"]) / run_id
+    tickets = [dict(t, sourceTaskId=t['taskId'], taskId=f"{run_id}-{t['taskId']}") for t in tickets]
+    expected = {t['taskId']: t for t in tickets}
+    output = Path(config['output_dir']) / run_id
     output.mkdir(parents=True, exist_ok=False)
-    event_path = output / "client-events.jsonl"
+    event_path = output / 'client-events.jsonl'
+    def save(name, value):
+        target = output / name
+        temporary = target.with_suffix(target.suffix + '.tmp')
+        temporary.write_text(json.dumps(value, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+        temporary.replace(target)
     def emit(event, task=None, region=None, **details):
         return log_event(run_id, region, task, None, event, jsonl_path=event_path, **details)
     try:
-        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        code_dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip())
+        revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+        code_dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True).strip())
     except (OSError, subprocess.CalledProcessError):
-        revision, code_dirty = "unknown", True
+        revision, code_dirty = 'unknown', True
     saved_config = dict(config, simulation=local, repetition=repetition, runId=run_id,
-                        datasetHash=dataset_hash, codeRevision=revision, codeDirty=code_dirty)
-    (output / "config.json").write_text(json.dumps(saved_config, indent=2) + "\n")
-    (output / "dataset.jsonl").write_bytes(Path(config["dataset"]).read_bytes())
-    tasks, accepted, errors = {}, [], []
-    statuses, start_done, probe = [], set(), None
-    failed_tasks = set()
-    failure_sent, simulation = False, local
+                        datasetHash=dataset_hash, codeRevision=revision, codeDirty=code_dirty,
+                        failureMode=failure_mode, operator=operator, dryRun=dry_run)
+    save('config.json', saved_config)
+    (output / 'dataset.jsonl').write_bytes(Path(config['dataset']).read_bytes())
+    save('task-manifest.json', dict(runId=run_id, taskIds=list(expected), tickets=tickets))
+    manual_path = Path(manual_events) if manual_events else output / 'manual-events.jsonl'
+    manual_path.parent.mkdir(parents=True, exist_ok=True)
+    manual_path.touch(exist_ok=True)
+    (output / 'manual.stderr').touch()
+    commands = {
+        'S1': ['bash scripts/fail_region.sh A', 'bash scripts/start_standby.sh B 1'],
+        'cleanup': ['bash scripts/restore_region.sh A 1', f"bash scripts/restore_region.sh B {1 if config['setup'] == 'C' else 0}"],
+        'S0': dict(parameter='/agents/crash-point', value=f"{failure.get('crash_point')}:{tickets[0]['taskId']}:{failure.get('iteration', 2)}",
+                   reset='none', cacheSeconds=6),
+    }
+    save('coordination.json', dict(runId=run_id, scenario=config['scenario'], operator=operator,
+         eventsFile=str(manual_path), stderrFile=str(output / 'manual.stderr'), ready=False, commands=commands,
+         environment=dict(RUN_ID=run_id, SCENARIO=config['scenario'], DRY_RUN='0'),
+         instructions='Manual mode executes no commands. Append operator JSONL with original timestamps. S1: start B immediately after launching fail A, without waiting for its health-down loop. Confirm cleanup explicitly.'))
+    print(f'Run {run_id}: {output}; operator events: {manual_path}', flush=True)
+    tasks, accepted, errors, statuses, snapshots = {}, [], [], [], []
+    start_done, failed_tasks, running = set(), set(), set()
+    probe, manifest_written, failure_sent, simulation = None, False, False, local
+    scripts = Scripts(output, run_id, config['scenario'], dry_run, config.get('script_timeout_seconds', 660))
+    collector = EventCollector(run_id, list(expected), output, config['regions'])
+    collector.affected_task_ids = list(expected)
+    paths = [manual_path, *event_files, *([cost_file] if cost_file else [])]
+    deadline = time.monotonic() + config['task_timeout_seconds']
+    launch_started, operation_started, cleanup_ok, observed_b = False, False, not inject or local or dry_run, False
+    transient_errors = []
+    def ingest(final=False):
+        scripts.poll()
+        collector.poll([*paths, *scripts.paths()], final=final, scoped_paths=[manual_path, *scripts.paths()])
+    def wait_until(predicate, label):
+        while time.monotonic() < deadline:
+            ingest()
+            if predicate():
+                return
+            time.sleep(min(config['poll_interval_seconds'], max(0, deadline - time.monotonic())))
+        raise RuntimeError(f'timeout waiting for {label}')
     with contextlib.ExitStack() as cleanup:
         if local:
-            server = LocalAPI(regions=config["regions"])
+            server = LocalAPI(regions=config['regions'])
             cleanup.callback(server.server_close)
-            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+            thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.01})
             thread.start()
             cleanup.callback(thread.join)
             cleanup.callback(server.shutdown)
             base = server.url
         else:
-            base = config["service_url"]
-        saved_config["resolved_service_url"] = base
-        (output / "config.json").write_text(json.dumps(saved_config, indent=2) + "\n")
+            base = config['service_url']
+        saved_config['resolved_service_url'] = base
+        save('config.json', saved_config)
         def api(path, **kwargs):
-            return request_json(base, path, timeout=config["request_timeout_seconds"], **kwargs)
-        manifest_written = False
-        try:
-            health = api("/health")
-            simulation = simulation or health.get("simulation") is True
-            saved_config["simulation"] = simulation
-            (output / "config.json").write_text(json.dumps(saved_config, indent=2) + "\n")
-            if not isinstance(health.get("region"), str) or not health["region"]:
-                raise RuntimeError("/health requires region")
-            for ticket in tickets:
-                payload = {k: ticket[k] for k in ("taskId", "ticketText")}
-                payload["runId"] = run_id
-                if local:
-                    payload["simulation"] = {"outcome": ticket.get("simulatedOutcome", {"message": "simulated completion"}),
-                                              "completion_seconds": ticket.get("completionSeconds", 0.5)}
-                try:
-                    task = api("/tasks", method="POST", data=payload)
-                    if task.get("taskId") != ticket["taskId"] or task.get("status") not in ("NEW", "RUNNING", "DONE", "FAILED"):
-                        raise RuntimeError("invalid task submission response")
-                    accepted.append(task["taskId"])
-                    emit("task_submitted", task=task["taskId"], region=health["region"])
-                except RuntimeError as exc:
-                    errors.append(str(exc))
-                    emit("task_submission_failed", task=ticket["taskId"], error=str(exc))
-            emit("run_started", taskIds=accepted, scenario=config["scenario"], setup=config["setup"],
-                 seed=config["seed"], modelMode=config["model_mode"], dataset=config["dataset"], datasetHash=dataset_hash,
-                 regions=config["regions"], config=saved_config, codeRevision=revision, simulation=simulation)
-            manifest_written = True
-            probe_log = cleanup.enter_context((output / "probe-process.log").open("w"))
-            probe = subprocess.Popen([sys.executable, str(ROOT / "experiments/probe.py"), "--url", base,
-                "--interval", str(config["probe"]["interval_seconds"]), "--timeout", str(config["probe"]["timeout_seconds"]),
-                "--duration", str(config["probe"]["duration_seconds"]), "--run-id", run_id,
-                "--output", str(output / "probe.csv")], stdout=probe_log, stderr=probe_log)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError('observation deadline exceeded')
+            return request_json(base, path, timeout=min(config['request_timeout_seconds'], remaining), **kwargs)
+        def read(path):
+            try:
+                return api(path)
+            except RuntimeError as exc:
+                transient_errors.append(dict(timestamp=utc(), path=path, error=str(exc)))
+                return None
+        def start_probe():
+            nonlocal probe
+            log = cleanup.enter_context((output / 'probe-process.log').open('w'))
+            duration = max(config['probe']['duration_seconds'], config['task_timeout_seconds']) if not local else config['probe']['duration_seconds']
+            probe = subprocess.Popen([sys.executable, str(ROOT / 'experiments/probe.py'), '--url', base,
+                '--interval', str(config['probe']['interval_seconds']), '--timeout', str(config['probe']['timeout_seconds']),
+                '--duration', str(duration), '--run-id', run_id, '--output', str(output / 'probe.csv')], stdout=log, stderr=log)
             cleanup.callback(stop_probe, probe)
-            started = time.monotonic()
-            deadline = started + config["task_timeout_seconds"]
-            trigger_at = config["failure"].get("after_seconds", 0)
-            if config["scenario"] == "S3":
-                trigger_at += config["failure"].get("slow_seconds", 0)
-            while time.monotonic() < deadline:
-                if local and config["failure"]["trigger"] != "none" and not failure_sent and time.monotonic() - started >= trigger_at:
-                    api("/__simulation__/failure", method="POST", data={"scenario": config["scenario"]})
-                    emit("failure_injected", failureId="local-failure", scenario=config["scenario"],
-                         mechanism="local_availability_simulation", affectedRegions=[config["regions"]["A"]],
-                         affectedTaskIds=[t for t in accepted if t not in start_done])
-                    failure_sent = True
-                statuses.append(api("/status"))
-                for task_id in accepted:
-                    task = api("/tasks/" + quote(task_id, safe=""))
-                    if task.get("taskId") != task_id or task.get("status") not in ("NEW", "RUNNING", "DONE", "FAILED"):
-                        raise RuntimeError(f"invalid task response for {task_id}")
-                    tasks[task_id] = task
-                    if task["status"] == "DONE" and task_id not in start_done:
-                        start_done.add(task_id)
-                        emit("task_done", task=task_id, region=task.get("ownerRegion"), actualOutcome=task.get("actualOutcome"))
-                        expected = next(t for t in tickets if t["taskId"] == task_id)
-                        if (local or task.get("outcomeEvidenceComplete") is True) and "expectedOutcome" in expected and "actualOutcome" in task:
-                            emit("outcome_verified", task=task_id, region=task.get("ownerRegion"),
-                                 correct=canonical(expected["expectedOutcome"]) == canonical(task["actualOutcome"]),
-                                 expectedOutcome=expected["expectedOutcome"], actualOutcome=task["actualOutcome"], datasetHash=dataset_hash)
-                    if task["status"] == "FAILED" and task_id not in failed_tasks:
-                        failed_tasks.add(task_id)
-                        emit("task_failed", task=task_id, region=task.get("ownerRegion"), error=task.get("error", "API marked FAILED"))
-                if accepted and len(tasks) == len(accepted) and all(t["status"] in ("DONE", "FAILED") for t in tasks.values()):
-                    break
-                if not accepted:
-                    break
-                time.sleep(min(config["poll_interval_seconds"], max(0, deadline - time.monotonic())))
-            if not accepted or len(tasks) != len(accepted) or any(t["status"] not in ("DONE", "FAILED") for t in tasks.values()):
-                errors.append("no accepted tasks or observation timeout with unfinished tasks")
-            if config["failure"]["trigger"] != "none" and not failure_sent:
-                errors.append("failure trigger not reached before tasks completed")
-        except (RuntimeError, OSError, ValueError, KeyboardInterrupt) as exc:
-            errors.append("interrupted" if isinstance(exc, KeyboardInterrupt) else str(exc))
-        finally:
-            observation_end = log_event_time()
-            if probe is not None:
-                try:
-                    if errors:
-                        stop_probe(probe)
-                    probe.wait(timeout=config["probe"]["duration_seconds"] + config["probe"]["timeout_seconds"] + 2)
-                except (subprocess.TimeoutExpired, KeyboardInterrupt):
-                    stop_probe(probe)
-                    errors.append("probe interrupted or exceeded bounded shutdown deadline")
-                if probe.returncode != 0:
-                    errors.append(f"probe exit {probe.returncode}")
-            if not manifest_written:
-                emit("run_started", taskIds=accepted, scenario=config["scenario"], setup=config["setup"], regions=config["regions"], simulation=simulation)
-            (output / "tasks.json").write_text(json.dumps(tasks, indent=2) + "\n")
-            (output / "status.json").write_text(json.dumps(statuses, indent=2) + "\n")
-            emit("run_finished", valid=not errors, invalidReason="; ".join(errors) or None,
-                 observationEnd=observation_end, collectionComplete=not errors,
-                 auditCoverage={}, simulation=simulation)
-    import shutil
-    collected, collection_issues = [], []
-    for index, source in enumerate([*event_files, *([cost_file] if cost_file else [])]):
-        target = output / f"collected-events-{index}.jsonl"
         try:
-            shutil.copyfile(source, target)
-            collected.append(target)
+            if dry_run:
+                # No API calls, task submissions or SSM writes in dry-run.
+                if config['scenario'] == 'S1':
+                    scripts.start('fail_region', ['A'])
+                    scripts.start('start_standby', ['B', '1'])
+                elif config['scenario'] == 'S0':
+                    scripts.start('s0_arm', [config['regions']['A'], commands['S0']['value']])
+                else:
+                    raise ValueError('dry-run supports S0/S1')
+                for job in list(scripts.jobs):
+                    if not scripts.wait(job):
+                        errors.append(f"dry-run script failed: {job['name']}")
+            else:
+                health = None
+                while time.monotonic() < deadline and health is None:
+                    health = read('/health')
+                    if health is None:
+                        time.sleep(min(config['poll_interval_seconds'], max(0, deadline - time.monotonic())))
+                if not health or not isinstance(health.get('region'), str) or not health['region'].strip():
+                    reason = transient_errors[-1]['error'] if transient_errors else 'invalid response'
+                    raise RuntimeError(f'/health requires region; unavailable or observation timeout: {reason}')
+                simulation = simulation or health.get('simulation') is True
+                saved_config['simulation'] = simulation
+                save('config.json', saved_config)
+                service_health = read('/region-health')
+                save('service-health.json', service_health)
+                if config.get('expected_app_version') and (not service_health or service_health.get('appVersion') != config['expected_app_version']):
+                    raise RuntimeError('deployed appVersion does not match expected_app_version; no tasks submitted')
+                start_probe()  # observe submissions, arming and outage; never start after injection
+                if inject and not local and config['scenario'] == 'S0':
+                    operation_started = True
+                    if failure_mode == 'scripts':
+                        job = scripts.start('s0_arm', [config['regions']['A'], commands['S0']['value']])
+                        if not scripts.wait(job):
+                            raise RuntimeError('S0 arming failed')
+                        time.sleep(config.get('s0_cache_seconds', 6))
+                    else:
+                        wait_until(lambda: any(e['eventType'] == 's0_armed' and e['details'].get('value') == commands['S0']['value'] for e in collector.events), 'operator S0 arming confirmation')
+                for ticket in tickets:
+                    payload = {k: ticket[k] for k in ('taskId', 'ticketText')}
+                    if local:
+                        payload['simulation'] = dict(outcome=ticket.get('simulatedOutcome', {'message': 'simulated completion'}),
+                                                     completion_seconds=ticket.get('completionSeconds', 0.5))
+                    try:
+                        task = api('/tasks', method='POST', data=payload)
+                    except RuntimeError as exc:
+                        # A POST may have committed despite a timeout; reconcile the unique ID, never blindly resubmit.
+                        cause = exc.__cause__
+                        task = None if isinstance(cause, HTTPError) and 400 <= cause.code < 500 and cause.code not in (408, 429) else read('/tasks/' + quote(ticket['taskId'], safe=''))
+                        if task is not None and task.get('ticketText') != ticket['ticketText']:
+                            task = None
+                        if task is None:
+                            errors.append(str(exc))
+                            emit('task_submission_failed', task=ticket['taskId'], error=str(exc))
+                            continue
+                    if task.get('taskId') != ticket['taskId'] or task.get('status') not in ('NEW', 'RUNNING', 'DONE', 'FAILED'):
+                        errors.append(f"invalid task submission response: {ticket['taskId']}")
+                        continue
+                    accepted.append(task['taskId'])
+                    emit('task_submitted', task=task['taskId'], region=health['region'])
+            emit('run_started', taskIds=accepted, scenario=config['scenario'], setup=config['setup'],
+                 seed=config['seed'], modelMode=config['model_mode'], dataset=config['dataset'], datasetHash=dataset_hash,
+                 regions=config['regions'], config=saved_config, codeRevision=revision, simulation=simulation)
+            manifest_written = True
+            started = time.monotonic()
+            while not dry_run and accepted and time.monotonic() < deadline:
+                ingest()
+                current_status = read('/status')
+                if current_status is not None:
+                    statuses.append(dict(timestamp=utc(), response=current_status))
+                for task_id in accepted:
+                    task = read('/tasks/' + quote(task_id, safe=''))
+                    if task is None:
+                        continue
+                    if task.get('taskId') != task_id or task.get('status') not in ('NEW', 'RUNNING', 'DONE', 'FAILED'):
+                        errors.append(f'invalid task response for {task_id}')
+                        continue
+                    previous = tasks.get(task_id, {})
+                    observed_fields = ('status', 'iteration', 'ownerRegion', 'leaseEpoch', 'version')
+                    if any(previous.get(k) != task.get(k) for k in observed_fields):
+                        emit('task_observed', task=task_id, region=task.get('ownerRegion'), status=task['status'],
+                             observedIteration=task.get('iteration'), leaseEpoch=task.get('leaseEpoch'), version=task.get('version'),
+                             source='GET /tasks/{id}; observation, not proof of resume')
+                    tasks[task_id] = task
+                    if task['status'] == 'RUNNING':
+                        running.add(task_id)
+                    if task['status'] == 'DONE' and task_id not in start_done:
+                        start_done.add(task_id)
+                        emit('task_done', task=task_id, region=task.get('ownerRegion'), actualOutcome=task.get('actualOutcome'))
+                        target = expected[task_id]
+                        if (local or task.get('outcomeEvidenceComplete') is True) and 'expectedOutcome' in target and 'actualOutcome' in task:
+                            emit('outcome_verified', task=task_id, region=task.get('ownerRegion'),
+                                 correct=canonical(target['expectedOutcome']) == canonical(task['actualOutcome']),
+                                 expectedOutcome=target['expectedOutcome'], actualOutcome=task['actualOutcome'], datasetHash=dataset_hash)
+                    if task['status'] == 'FAILED' and task_id not in failed_tasks:
+                        failed_tasks.add(task_id)
+                        emit('task_failed', task=task_id, region=task.get('ownerRegion'), error=task.get('error', 'API marked FAILED'))
+                ready = bool(accepted) and running >= set(accepted) and not start_done and not failed_tasks
+                trigger_delay = failure.get('after_seconds', 0) + (failure.get('slow_seconds', 0) if config['scenario'] == 'S3' else 0)
+                if inject and ready and not launch_started and time.monotonic() - started >= trigger_delay:
+                    launch_started = True
+                    collector.affected_task_ids = list(accepted)
+                    plan = read_json((output / 'coordination.json').read_text())
+                    plan.update(ready=True, readyAt=utc(), affectedTaskIds=list(accepted))
+                    save('coordination.json', plan)
+                    emit('failure_ready', taskIds=accepted, scenario=config['scenario'])
+                    snapshot = read('/outbox')
+                    if snapshot and isinstance(snapshot.get('items'), list) and snapshot.get('count') == len(snapshot['items']):
+                        snapshots.append(dict(timestamp=utc(), phase='readiness', **snapshot))
+                    if inject and local:
+                        api('/__simulation__/failure', method='POST', data={'scenario': config['scenario']})
+                        emit('failure_injected', failureId='local-failure', mechanism='synthetic_availability_only',
+                             affectedRegions=[config['regions']['A']], affectedTaskIds=list(accepted))
+                        failure_sent = True
+                    elif inject and config['scenario'] == 'S1' and failure_mode == 'scripts':
+                        operation_started = True
+                        scripts.start('fail_region', ['A'])
+                        scripts.start('start_standby', ['B', '1'])  # fail script waits; do not wait before booting B
+                failure_sent = failure_sent or bool(collector.failures(accepted))
+                terminal = len(tasks) == len(accepted) and all(t['status'] in ('DONE', 'FAILED') for t in tasks.values())
+                if inject and config['scenario'] == 'S1' and failure_sent and terminal:
+                    rows, _ = read_probes(output / 'probe.csv')
+                    failures = collector.failures(accepted)
+                    failure_at = failures[0]['details'].get('probeWindowStart', failures[0]['timestamp']) if failures else next(e['timestamp'] for e in read_events([event_path])[0] if e['eventType'] == 'failure_injected')
+                    failed = [r for r in rows if r['success'] == 'false' and timestamp(r['timestamp']) >= timestamp(failure_at)]
+                    observed_b = bool(failed) and any(r['success'] == 'true' and r['region'] == config['regions']['B']
+                                                     and timestamp(r['completedAt']) >= timestamp(failed[0]['timestamp']) for r in rows)
+                if terminal and (not inject or (failure_sent and (config['scenario'] != 'S1' or observed_b))):
+                    break
+                time.sleep(min(config['poll_interval_seconds'], max(0, deadline - time.monotonic())))
+            if not dry_run and (not accepted or len(tasks) != len(accepted) or any(t['status'] not in ('DONE', 'FAILED') for t in tasks.values())):
+                errors.append('no accepted tasks or observation timeout with unfinished tasks')
+            if inject and not dry_run and not failure_sent:
+                errors.append('failure trigger not reached or no correlated failure confirmation')
+            if inject and not dry_run and config['scenario'] == 'S1' and failure_sent and not observed_b:
+                errors.append('no first failed probe followed by a successful B response within observation deadline')
+        except (RuntimeError, OSError, ValueError, KeyboardInterrupt) as exc:
+            errors.append('interrupted' if isinstance(exc, KeyboardInterrupt) else str(exc))
+        finally:
+            observation_end = utc()
+            ingest()
+            if probe is not None:
+                if local and not errors:
+                    try:
+                        probe.wait(timeout=config['probe']['duration_seconds'] + config['probe']['timeout_seconds'] + 2)
+                    except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                        errors.append('probe interrupted or exceeded bounded shutdown deadline')
+                was_running = probe.poll() is None
+                stop_probe(probe)
+                if probe.returncode not in ((0, 130, -signal.SIGINT) if was_running else (0,)):
+                    errors.append(f'probe exit {probe.returncode}')
+            if not dry_run:
+                # Capture outbox before restoration changes the responding region.
+                try:
+                    snapshot = request_json(base, '/outbox', timeout=config['request_timeout_seconds'])
+                    if isinstance(snapshot.get('items'), list) and snapshot.get('count') == len(snapshot['items']):
+                        snapshots.append(dict(timestamp=utc(), phase='observation_end', **snapshot))
+                except (RuntimeError, KeyboardInterrupt) as exc:
+                    transient_errors.append(dict(timestamp=utc(), path='/outbox', error=str(exc)))
+            if failure_mode == 'scripts' and (operation_started or dry_run):
+                try:
+                    for job in list(scripts.jobs):
+                        if job['returncode'] is None:
+                            if errors:
+                                scripts.stop(job)
+                            elif not scripts.wait(job):
+                                errors.append(f"script failed: {job['name']}")
+                    if config['scenario'] == 'S0':
+                        cleanup_ok = scripts.wait(scripts.start('s0_reset', [config['regions']['A'], 'none']))
+                    else:
+                        cleanup_ok = scripts.wait(scripts.start('restore_region', ['A', '1']))
+                        if cleanup_ok:
+                            cleanup_ok = scripts.wait(scripts.start('restore_region', ['B', '1' if config['setup'] == 'C' else '0']))
+                        else:
+                            errors.append('restore A failed; B intentionally left available for operator recovery')
+                    if not cleanup_ok:
+                        errors.append('cleanup failed; operator action required')
+                except (OSError, RuntimeError, KeyboardInterrupt) as exc:
+                    errors.append(f'cleanup failed: {exc}; operator action required')
+            elif inject and not local and not dry_run and (launch_started or operation_started or failure_sent or collector.starts):
+                emit('cleanup_requested', scenario=config['scenario'], instructions='Operator must restore/reset and append cleanup_confirmed')
+                cleanup_deadline = time.monotonic() + config.get('cleanup_timeout_seconds', 660)
+                try:
+                    while time.monotonic() < cleanup_deadline:
+                        ingest()
+                        cleanup_ok = any(e['eventType'] == 'cleanup_confirmed' for e in collector.events)
+                        if cleanup_ok:
+                            break
+                        time.sleep(min(config['poll_interval_seconds'], max(0, cleanup_deadline - time.monotonic())))
+                except KeyboardInterrupt:
+                    cleanup_ok = False
+                if not cleanup_ok:
+                    errors.append('manual cleanup not confirmed; operator must restore/reset and record cleanup_confirmed')
+            else:
+                cleanup_ok = True  # no failure operation was reached
+            for job in scripts.jobs:
+                if job['returncode'] is None:
+                    scripts.stop(job)
+                    errors.append(f"unfinished command stopped: {job['name']}; operator must verify state")
+            ingest(final=True)
+            if inject and not local and not dry_run and config['scenario'] == 'S0':
+                target = tickets[0]['taskId']
+                matching = [e for e in collector.events if e['eventType'] == 'failure_injected'
+                            and e['taskId'] == target and e['iteration'] == failure.get('iteration', 2)
+                            and e['details'].get('crashPoint') == failure['crash_point']]
+                if not matching:
+                    errors.append('no worker crash evidence matching the targeted S0 task, point and iteration')
+            if inject and not local and config['scenario'] == 'S1':
+                plan = read_json((output / 'coordination.json').read_text())
+                if collector.starts and (not plan['ready'] or any(timestamp(e['timestamp']) < timestamp(plan['readyAt']) for e in collector.starts.values())):
+                    errors.append('S1 failure started before all submitted tasks were observed RUNNING')
+            if not manifest_written:
+                emit('run_started', taskIds=accepted, scenario=config['scenario'], setup=config['setup'], regions=config['regions'], simulation=simulation)
+            script_errors = [j['name'] for j in scripts.jobs if j['returncode'] != 0 or j['timedOut']]
+            errors.extend(f'script failed or interrupted: {name}' for name in script_errors)
+            errors.extend(collector.issues)
+            errors.extend('operator command failed: ' + str(e['details']) for e in collector.events
+                          if e['eventType'] == 'operation_finished' and e['details'].get('exitStatus') != 0)
+            if dry_run:
+                errors.append('dry-run: no experiment performed')
+            save('tasks.json', tasks)
+            save('status.json', statuses)
+            save('outbox.json', snapshots)
+            save('api-errors.json', transient_errors)
+    for index, path in enumerate(paths):
+        try:
+            shutil.copyfile(path, output / f'raw-input-{index}.jsonl')
         except OSError as exc:
-            collection_issues.append(f"event collection failed: {exc}")
-    all_events, issues = read_events([event_path, *collected])
-    probes, probe_issues = read_probes(output / "probe.csv" if probe else None)
-    issues += collection_issues
-    all_events = [event for event in all_events if event["runId"] == run_id]
-    result = calculate(all_events, probes, config, issues + probe_issues)
-    write_results(result, output / "metrics.json")
-    summary = {"runId": run_id, "simulation": simulation, "valid": not errors and not issues and not probe_issues,
-               "errors": errors + issues + probe_issues, "output": str(output), "apiUrl": base,
-               "limitations": ["Synthetic task timing and availability only; no real agent, crash hooks, checkpoints, tools or AWS.",
-                               "Setup A/B/C and S0/S2 crash-point behavior are labels, not durability implementations.",
-                               "No execution, physical-effect or cost audit is synthesized."] if simulation else []}
-    if any("error" in run for run in result["runs"].values()):
-        summary["valid"] = False
-        summary["errors"].append("invalid metric evidence")
-    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+            errors.append(f'event collection failed: {exc}')
+        except KeyboardInterrupt:
+            errors.append('interrupted during raw event collection')
+            break
+    emit('run_finished', valid=not errors, invalidReason='; '.join(errors) or None,
+         observationEnd=observation_end, collectionComplete=not errors, auditCoverage={}, simulation=simulation, dryRun=dry_run)
+    client_events, issues = read_events([event_path])
+    # Preserve confirmed timestamps; only the availability window starts earlier.
+    events = [e for e in collector.events if e['eventType'] not in ('failure_injected', 'run_started', 'run_finished')]
+    events += collector.failures(accepted) + client_events
+    (output / 'events.jsonl').write_text(''.join(json.dumps(e, allow_nan=False) + '\n' for e in events))
+    probes, probe_issues = read_probes(output / 'probe.csv' if probe else None)
+    issues += probe_issues + list(dict.fromkeys(collector.issues)) + [e for e in errors if 'event collection failed' in e]
+    result = calculate(events, probes, config, issues)
+    write_results(result, output / 'metrics.json')
+    save('timeline.json', timeline(probes, events, config['regions']['B']))
+    save('duplicate-evidence.json', duplicate_evidence(snapshots, events, set(accepted)))
+    metric_errors = [f'metrics: {rid}: {run["error"]}' for rid, run in result['runs'].items() if 'error' in run]
+    from urllib.parse import urlsplit
+    environment = 'synthetic' if simulation else 'local_service' if urlsplit(base).hostname in ('127.0.0.1', 'localhost', '::1') else 'external_service'
+    summary = dict(runId=run_id, simulation=simulation, environment=environment, awsVerified=False, dryRun=dry_run, valid=not errors and not issues and not any('error' in r for r in result['runs'].values()),
+                   errors=list(dict.fromkeys(errors + issues + metric_errors)), output=str(output), apiUrl=base, cleanupConfirmed=cleanup_ok,
+                   limitations=['Synthetic availability and task timing only; no AWS durability evidence.'] if simulation else
+                   ['Model/setup/seed are labels until deployment is verified.', 'Missing worker, physical-effect and cost audits remain unknown.'])
+    save('summary.json', summary)
     return summary
-
-
-def log_event_time():
-    from datetime import datetime, timezone
-    return datetime.now(timezone.utc).isoformat()
-
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -246,12 +466,32 @@ def main(argv=None):
     parser.add_argument("--seed", type=int)
     parser.add_argument("--events", nargs="*", default=[])
     parser.add_argument("--cost-events")
+    parser.add_argument('--failure-mode', choices=('manual', 'scripts'), default='manual')
+    parser.add_argument('--manual-events', help='operator JSONL file (one run only); default inside run directory')
+    parser.add_argument('--execute-scripts', action='store_true', help='explicitly enable fixed operator commands')
+    parser.add_argument('--allow-aws-changes', action='store_true', help='operator attestation authorizing mutations; S1 is Kamel only')
+    parser.add_argument('--operator', help='operator name; live S1 script mode requires Kamel')
+    parser.add_argument('--dry-run', action='store_true', help='scripts get DRY_RUN=1; never submit tasks or change SSM')
+    parser.add_argument('--dataset', type=lambda p: str(Path(p).resolve()))
+    parser.add_argument('--expected-app-version', help='require /region-health appVersion before any submission')
+    parser.add_argument('--crash-point', choices=('before_intent', 'after_intent', 'after_tool', 'before_checkpoint'))
+    parser.add_argument('--crash-iteration', type=int, default=2)
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config or Path(__file__).with_name("local.yaml" if args.local else "example.yaml"),
                              scenario=args.scenario, setup=args.setup, runs=args.runs, service_url=args.url,
-                             output_dir=args.output_dir, seed=args.seed)
-        summaries = [run_one(config, local=args.local, event_files=args.events, cost_file=args.cost_events, repetition=i)
+                             output_dir=args.output_dir, seed=args.seed, dataset=args.dataset,
+                             expected_app_version=args.expected_app_version)
+        if args.crash_point:
+            if config['scenario'] != 'S0' or args.crash_iteration < 0:
+                raise ValueError('--crash-point needs S0 and a nonnegative --crash-iteration')
+            config['failure'] = dict(config['failure'], trigger='crash_point', crash_point=args.crash_point, iteration=args.crash_iteration)
+        if args.manual_events and config['runs'] != 1:
+            raise ValueError('--manual-events requires --runs 1 to avoid mixing operator logs')
+        summaries = [run_one(config, local=args.local, event_files=args.events, cost_file=args.cost_events, repetition=i,
+                            failure_mode=args.failure_mode, execute_scripts=args.execute_scripts,
+                            allow_aws_changes=args.allow_aws_changes, operator=args.operator,
+                            dry_run=args.dry_run, manual_events=args.manual_events)
                      for i in range(config["runs"])]
         print(json.dumps(summaries, indent=2))
         return 0 if all(s["valid"] for s in summaries) else 1
