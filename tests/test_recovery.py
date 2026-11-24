@@ -46,10 +46,12 @@ class RecoveryCases:
                                quiet_ms=90_000)
         self.store.create_task({"taskId": "t1", "ticketText": "Refund $5 for ORD-1"})
 
-    def messages(self):
+    def messages(self, full=False):
+        """Messages on the queue as {taskId, iteration}; full=True keeps the optional
+        "recovered" field the recovery job adds (checked by the task_resumed tests)."""
         out = []
         for handle, msg in self.q.receive(max_messages=10):
-            out.append(msg)
+            out.append(msg if full else {"taskId": msg["taskId"], "iteration": msg["iteration"]})
             self.q.delete(handle)
         return out
 

@@ -83,7 +83,7 @@ NOTE: the outbox is in the Global Table, so the key is atomic per region only (s
 ## 9. HTTP API (Mazen)  [TODO: examples]
 POST /tasks, GET /tasks/{id}, GET /health, GET /status, GET /outbox.
 
-## 10. Queue message (Mazen): {taskId, iteration}; DLQ after N receives [TODO N].
+## 10. Queue message (Mazen): {taskId, iteration}, plus optional `recovered` {previousRegion, previousStatus, recoveredBy} on recovery-job messages (the worker emits task_resumed for them; older workers ignore it); DLQ after N receives [TODO N].
 
 ## 11. Packaging and deploy (Mazen + Kamel)  [TODO]
 Zip layout, S3 key, bootstrap steps, systemd unit, env vars.

@@ -90,6 +90,8 @@ class Worker:
                 else:
                     if iteration != task['iteration']:
                         raise ValueError('message is ahead of saved checkpoint')
+                    if message.get('recovered'):
+                        self._resumed(task, iteration, session, cp, message['recovered'])
                     with _KeepHidden(self.queue, handle):
                         result = (self.session_step(task, iteration, session) if self.session_step
                                   else self.step(task, iteration))
@@ -108,6 +110,24 @@ class Worker:
         except Exception:
             log.exception('delivery failed; leaving it for retry: %s', message)
             return
+
+    def _resumed(self, task, iteration, session, cp, recovered):
+        """task_resumed (docs/metrics.md): this worker now runs a task the recovery job took
+        over. Emitted once per recovered message, right before the work restarts. Never
+        blocks the work: an event or SSM failure is only logged."""
+        try:
+            from agent.events import log_event
+            from agent.loop import current_failure_id
+            info = recovered if isinstance(recovered, dict) else {}
+            log_event(os.environ.get('RUN_ID', 'local'), self.worker_state.region, task['taskId'],
+                      iteration, 'task_resumed', failureId=current_failure_id(),
+                      leaseEpoch=getattr(getattr(session, 'lease', None), 'epoch', None),
+                      checkpointVersion=session.version if cp else None,
+                      resumeIteration=iteration, previousRegion=info.get('previousRegion'),
+                      previousStatus=info.get('previousStatus'), recoveredBy=info.get('recoveredBy'),
+                      setup=(os.environ.get('SETUP') or 'B').upper())
+        except Exception:
+            log.exception('task_resumed for %s not written', task.get('taskId'))
 
     def run_forever(self):
         while not self._stop.is_set():
