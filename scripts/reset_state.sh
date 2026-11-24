@@ -6,10 +6,11 @@
 # 2. Region A: normal ALB security group, 2 instances, healthy.
 # 3. Region B: normal ALB security group, 0 instances (setups A and B, cold
 #    standby) or 1 healthy instance (setup C, warm standby).
-# 4. Purges all four queues (tasks + DLQ in both regions). SQS allows one purge
-#    per queue per 60 s, so back-to-back resets wait.
-# 5. With a run prefix, deletes that run's task and outbox rows with Mazen's
+# 4. With a run prefix, deletes that run's task and outbox rows with Mazen's
 #    scripts/clear_tasks.py (it refuses prefixes shorter than 3 characters).
+#    This comes before the purge, so the recovery job cannot re-enqueue them.
+# 5. Purges all four queues (tasks + DLQ in both regions). SQS allows one purge
+#    per queue per 60 s, so back-to-back resets wait.
 # 6. Checks everything and prints one reset_done JSON line with the verdict;
 #    exits 1 if any check failed, so the runner can mark the run invalid.
 #
@@ -36,6 +37,16 @@ done
 "$DIR/restore_region.sh" A 2 >/dev/null
 "$DIR/restore_region.sh" B "$B_N" >/dev/null
 
+# Old run's rows first: while they exist, the recovery job (every 30 s) can
+# find RUNNING tasks and re-enqueue them, refilling the queues after a purge.
+if [ -n "$PREFIX" ]; then
+  if [ "${DRY_RUN:-0}" = "1" ]; then
+    (cd "$DIR/.." && python3 -m scripts.clear_tasks --prefix "$PREFIX") >&2
+  else
+    (cd "$DIR/.." && python3 -m scripts.clear_tasks --prefix "$PREFIX" --yes) >&2
+  fi
+fi
+
 for R in us-east-1:use1 us-west-2:usw2; do
   REG=${R%%:*}; S=${R#*:}
   for Q in "agent-tasks-$S" "agent-tasks-dlq-$S"; do
@@ -44,14 +55,6 @@ for R in us-east-1:use1 us-west-2:usw2; do
       || { echo "purge of $Q refused (one purge per 60 s); waiting" >&2; sleep 61; run aws sqs purge-queue --region "$REG" --queue-url "$URL"; }
   done
 done
-
-if [ -n "$PREFIX" ]; then
-  if [ "${DRY_RUN:-0}" = "1" ]; then
-    (cd "$DIR/.." && python3 -m scripts.clear_tasks --prefix "$PREFIX") >&2
-  else
-    (cd "$DIR/.." && python3 -m scripts.clear_tasks --prefix "$PREFIX" --yes) >&2
-  fi
-fi
 
 [ "${DRY_RUN:-0}" = "1" ] && exit 0
 
