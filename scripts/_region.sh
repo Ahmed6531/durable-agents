@@ -72,4 +72,4 @@ wait_for() {
 
 health_ok() { curl -sf --max-time 3 "http://$(alb_dns)/health" >/dev/null; }
 health_down() { ! curl -sf --max-time 3 "http://$(alb_dns)/health" >/dev/null; }
-has_healthy() { [ "$(healthy_count)" -ge 1 ]; }
+has_healthy() { [ "$(healthy_count)" -ge "${1:-1}" ]; }  # at least n healthy targets

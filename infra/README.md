@@ -53,7 +53,7 @@ In `scripts/`, run from the repo root with `AWS_PROFILE=durable`. Each prints JS
 | Script | Does | Leaves |
 | --- | --- | --- |
 | `fail_region.sh A\|B` | ALB onto `agent-alb-blocked-sg-<sfx>`, ASG to 0, waits until `/health` stops answering, emits `failure_injected` | ALB blocked, ASG 0/0 |
-| `restore_region.sh A\|B [n]` | ALB back on `agent-alb-sg-<sfx>`, ASG to n (A default 2, B default 0), waits for a healthy target | Normal state, `terraform plan` clean |
+| `restore_region.sh A\|B [n]` | ALB back on `agent-alb-sg-<sfx>`, ASG to n (A default 2, B default 0), waits until n targets are healthy | Normal state, `terraform plan` clean |
 | `start_standby.sh B [n]` | Sets B's desired capacity, waits for a healthy target, prints `secondsToHealthy` (boot time for #40) | B running n instances |
 | `slow_region.sh A\|B <ms> <s>` | S3: sets `/agents/slow-down-ms`, waits `<s>` seconds, then `fail_region.sh`. The service sleeps that long at the start of each iteration (5 s cache, max 300000 ms; needs a release after `c9c5a36`). At 30000 ms or more A loses its own 30 s lease (renewed once per iteration, before the sleep), so it stops progressing even without a takeover. | Same as `fail_region.sh` |
 | `reset_state.sh A\|B\|C [prefix]` | Before each run: crash point `none`, slow-down 0, A at 2, B at 0 (or 1 for C), optional run rows cleared, then all queues purged; prints `reset_done` with `ok` | Clean start, exit 1 if a check failed |
@@ -65,12 +65,12 @@ In `scripts/`, run from the repo root with `AWS_PROFILE=durable`. Each prints JS
 
 In `deploy.auto.tfvars`: `experiment_setup` ("A", "B" or "C", passed to the service as `SETUP`) and `b_desired` (0 cold, 1 warm). Setup C is `experiment_setup = "C"` and `b_desired = 1`, which rolls both regions. Running costs per setup: `docs/cost.md`.
 
-While a region is failed, `terraform plan` shows the ALB security group, the ASG min size and the suspended `AlarmNotification` process as changed. Restore before applying.
+While a region is failed, `terraform plan` shows the ALB security group and the ASG min size as changed. Restore before applying. (The suspended `AlarmNotification` process is ignored by Terraform, so it never shows.)
 
 ## Scaling
 
 - **Instances:** region A runs 2 instances (`a_desired`) behind its ALB, spread over two availability zones, so one instance can crash or restart while the other serves.
-- **Scale-out:** each region's ASG has a target-tracking policy `agent-backlog-<sfx>` on the queue backlog per instance (`ApproximateNumberOfMessagesVisible` / `GroupInServiceInstances`). It adds instances when more than 10 messages wait per instance, up to `max_size` = 4. Instances take about 95 s to become healthy, so the policy assumes 180 s of warm-up.
+- **Scale-out:** each region's ASG has a target-tracking policy `agent-backlog-<sfx>` on the queue backlog per instance (`ApproximateNumberOfMessagesVisible` / `GroupInServiceInstances`). It adds instances when more than 10 messages wait per instance, up to `max_instances` = 4 (`deploy.auto.tfvars`; set it to 2 during the Day 7 grid so every run has the same instance count). Instances take about 95 s to become healthy, so the policy assumes 180 s of warm-up.
 - **No automatic scale-in:** otherwise the policy would also stop a standby that `start_standby.sh` started. `restore_region.sh`, `reset_state.sh` and `teardown.sh` bring the count back down.
 - **During failures:** `fail_region.sh` and `teardown.sh night` suspend `AlarmNotification`, so messages stuck in a failed region's queue cannot restart it. `restore_region.sh` (with n > 0) and `start_standby.sh` resume it.
 - **Releases:** the instance refresh starts new instances before stopping old ones (min 100%, max 200% healthy), so a release does not take a region down.

@@ -23,6 +23,12 @@ variable "b_desired" {
   default     = 0
 }
 
+variable "max_instances" {
+  description = "Upper bound for backlog scale-out in each region (ASG max_size). 2 pins A at a_desired."
+  type        = number
+  default     = 4
+}
+
 variable "experiment_setup" {
   description = "Experiment setup A | B | C, passed to the service as SETUP in both regions"
   type        = string
@@ -48,6 +54,7 @@ module "compute_a" {
   table_name            = aws_dynamodb_table.state.name
   app_version           = var.app_version
   desired               = var.a_desired
+  max_size              = var.max_instances
   setup                 = var.experiment_setup
 }
 
@@ -74,6 +81,7 @@ module "compute_b" {
   table_name            = aws_dynamodb_table.state.name
   app_version           = var.app_version
   desired               = var.b_desired
+  max_size              = var.max_instances
   setup                 = var.experiment_setup
 }
 

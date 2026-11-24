@@ -20,5 +20,5 @@ if [ "$DRY_RUN" = "1" ]; then
   exit 0
 fi
 
-SECS=$(wait_for 600 has_healthy)
+SECS=$(wait_for 600 has_healthy "$N")
 emit standby_healthy region="$REGION" instances="$N" secondsToHealthy="$SECS"

@@ -30,5 +30,5 @@ if [ "$DRY_RUN" = "1" ] || [ "$N" = "0" ]; then
   exit 0
 fi
 
-SECS=$(wait_for 600 has_healthy)
+SECS=$(wait_for 600 has_healthy "$N")
 emit region_restored region="$REGION" instances="$N" secondsToHealthy="$SECS"

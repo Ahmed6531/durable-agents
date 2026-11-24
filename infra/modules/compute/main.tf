@@ -259,7 +259,8 @@ resource "aws_autoscaling_group" "app" {
 
   # Failure scripts (fail_region, start_standby) change capacity from the CLI.
   lifecycle {
-    ignore_changes = [desired_capacity]
+    # suspended_processes: the scripts pause AlarmNotification while a region is at 0.
+    ignore_changes = [desired_capacity, suspended_processes]
 
     precondition {
       condition     = var.desired == 0 || (var.app_version != "" && local.bootstrap != "")
