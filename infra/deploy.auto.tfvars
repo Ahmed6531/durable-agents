@@ -1,7 +1,7 @@
 # What is deployed right now. Change these in a PR, then Kamel applies.
 # app_version = git short SHA of releases/app-<sha>.zip (uploaded with scripts/upload.py)
 
-app_version = "c9c5a36"
+app_version = "ae2ac6c"
 a_desired   = 1
 
 # Experiment setup (#42). Cold standby (A, B): b_desired = 0.
