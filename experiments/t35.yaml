@@ -1,0 +1,31 @@
+# Live orchestration template. Manual coordination is the CLI default.
+# A/B topology and model mode must be confirmed with the deployment owner.
+version: 1
+scenario: S1
+setup: B
+runs: 1
+dataset: ../data/tickets-v1.jsonl
+seed: 7
+model_mode: stub
+regions:
+  A: us-east-1
+  B: us-west-2
+service_url: https://durable-agents.click
+probe:
+  interval_seconds: 1
+  timeout_seconds: 2
+  duration_seconds: 600
+output_dir: ../results
+task_timeout_seconds: 600
+request_timeout_seconds: 2
+poll_interval_seconds: 0.5
+script_timeout_seconds: 660
+cleanup_timeout_seconds: 660
+s0_cache_seconds: 6
+expected_app_version: null # supply --expected-app-version after coordination
+failure:
+  trigger: after_seconds
+  after_seconds: 0 # additionally waits until all accepted tasks were observed RUNNING
+  crash_point: null
+  iteration: 2
+  slow_seconds: 0

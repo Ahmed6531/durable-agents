@@ -1,8 +1,8 @@
 """DynamoDB StateStore (single table, see docs/contracts.md section "State").
 
-Conditional writes are atomic only inside the region that receives them; Global Tables
-replicate asynchronously (last writer wins). Cross-region safety relies on the lease
-takeover margin, not on these conditions.
+Conditional writes are atomic only inside the region that receives them; MREC Global
+Tables replicate asynchronously (last writer wins). The lease takeover margin reduces
+risk but is not a cross-region exclusion guarantee.
 """
 from __future__ import annotations
 
@@ -14,10 +14,11 @@ import boto3
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
-from .store import (RUNNING, STATUSES, AlreadyExists, Checkpoint, Lease, LeaseHeld,
+from .store import (NEW, RUNNING, STATUSES, AlreadyExists, Checkpoint, Lease, LeaseHeld,
                     StateStore, Task, TaskNotFound, VersionConflict)
 
 _ser, _de = TypeSerializer(), TypeDeserializer()
+STATUS_INDEX = "status-index"
 
 
 def _enc(d: dict) -> dict:
@@ -29,8 +30,17 @@ def _dec(item: dict) -> dict:
 
 
 def _cond_failed(e: ClientError) -> bool:
-    return e.response["Error"]["Code"] in ("ConditionalCheckFailedException",
-                                           "TransactionCanceledException")
+    return e.response["Error"]["Code"] == "ConditionalCheckFailedException"
+
+
+def _checkpoint_condition_failed(error):
+    if error.response["Error"]["Code"] != "TransactionCanceledException":
+        return False
+    reasons = error.response.get("CancellationReasons", [])
+    # Only the task update has a condition. Never disguise throttling, a validation
+    # error or transaction contention as a caller's stale version.
+    return bool(reasons and reasons[0].get("Code") == "ConditionalCheckFailed"
+                and all(r.get("Code", "None") == "None" for r in reasons[1:]))
 
 
 def task_key(task_id: str) -> dict:
@@ -55,9 +65,10 @@ def outbox_key(key: str) -> dict:
 
 class DynamoStore(StateStore):
     def __init__(self, table_name: Optional[str] = None, region: Optional[str] = None,
-                 endpoint_url: Optional[str] = None, client=None, **kw):
+                 endpoint_url: Optional[str] = None, client=None, status_index=None, **kw):
         super().__init__(**kw)
         self.table = table_name or os.environ.get("STATE_TABLE", "agent_state")
+        self.status_index = status_index or os.environ.get("STATE_STATUS_INDEX", STATUS_INDEX)
         self.db = client or boto3.client(
             "dynamodb",
             region_name=region or os.environ.get("AWS_REGION", "us-east-1"),
@@ -119,37 +130,52 @@ class DynamoStore(StateStore):
         i = self._get(task_key(task_id))
         return self._to_task(i) if i else None
 
-    def _conflict_or_missing(self, task_id: str, expected: int):
-        if self._get(task_key(task_id)) is None:
+    def _conflict_or_missing(self, task_id, expected, lease_owner=None, lease_epoch=None):
+        task = self.get_task(task_id)
+        if task is None:
             return TaskNotFound(task_id)
+        try:
+            self._guard_lease(task, lease_owner, lease_epoch, self.clock())
+        except LeaseHeld as error:
+            return error
         return VersionConflict(f"{task_id}: expected version {expected}")
 
-    def set_status(self, task_id, status, expected_version):
+    def _write_condition(self, values, lease_owner, lease_epoch):
+        self._validate_guard(lease_owner, lease_epoch)
+        condition = "attribute_exists(PK) AND version = :exp"
+        if lease_owner is not None:
+            condition += " AND leaseOwner = :owner AND leaseEpoch = :epoch AND leaseExpiresAt > :now"
+            values.update({":owner": lease_owner, ":epoch": lease_epoch})
+        return condition
+
+    def set_status(self, task_id, status, expected_version, *, lease_owner=None, lease_epoch=None):
         if status not in STATUSES:
             raise ValueError(status)
+        values = {":s": status, ":one": 1, ":now": self.clock(), ":exp": expected_version}
+        condition = self._write_condition(values, lease_owner, lease_epoch)
         try:
             a = self._update(task_key(task_id),
                              "SET #s = :s, version = version + :one, updatedAt = :now",
-                             "attribute_exists(PK) AND version = :exp",
-                             {":s": status, ":one": 1, ":now": self.clock(), ":exp": expected_version},
+                             condition, values,
                              {"#s": "status"})
             return int(a["version"])
         except ClientError as e:
             if _cond_failed(e):
-                raise self._conflict_or_missing(task_id, expected_version) from None
+                raise self._conflict_or_missing(task_id, expected_version, lease_owner, lease_epoch) from None
             raise
 
     # ---------- checkpoints ----------
-    def save_checkpoint(self, checkpoint, expected_version):
+    def save_checkpoint(self, checkpoint, expected_version, *, lease_owner=None, lease_epoch=None):
         tid, new_v, now = checkpoint.task_id, expected_version + 1, self.clock()
+        values = {":new": new_v, ":it": checkpoint.iteration, ":now": now, ":exp": expected_version}
+        condition = self._write_condition(values, lease_owner, lease_epoch)
         try:
             self.db.transact_write_items(TransactItems=[
                 {"Update": {
                     "TableName": self.table, "Key": _enc(task_key(tid)),
                     "UpdateExpression": "SET version = :new, iteration = :it, updatedAt = :now",
-                    "ConditionExpression": "attribute_exists(PK) AND version = :exp",
-                    "ExpressionAttributeValues": _enc({":new": new_v, ":it": checkpoint.iteration,
-                                                       ":now": now, ":exp": expected_version})}},
+                    "ConditionExpression": condition,
+                    "ExpressionAttributeValues": _enc(values)}},
                 {"Put": {
                     "TableName": self.table,
                     "Item": _enc({**checkpoint_key(tid), "type": "checkpoint", "taskId": tid,
@@ -160,8 +186,8 @@ class DynamoStore(StateStore):
             ])
             return new_v
         except ClientError as e:
-            if _cond_failed(e):
-                raise self._conflict_or_missing(tid, expected_version) from None
+            if _checkpoint_condition_failed(e):
+                raise self._conflict_or_missing(tid, expected_version, lease_owner, lease_epoch) from None
             raise
 
     def get_checkpoint(self, task_id):
@@ -196,7 +222,7 @@ class DynamoStore(StateStore):
         if t is None:
             raise TaskNotFound(task_id)
         now = self.clock()
-        if not self._takeover_allowed(t, owner, now):
+        if not self._takeover_allowed(t, owner, now, region):
             raise LeaseHeld(f"{task_id} held by {t.lease_owner} until {t.lease_expires_at}")
         epoch = t.lease_epoch + (1 if t.lease_owner not in (None, owner) else 0)
         values = {":me": owner, ":r": region, ":exp": now + self.lease_ms, ":ep": epoch, ":now": now}
@@ -204,8 +230,9 @@ class DynamoStore(StateStore):
         if t.lease_owner is None:
             cond = "attribute_exists(PK) AND attribute_not_exists(leaseOwner)"
         else:
-            cond = "leaseOwner = :seenOwner AND leaseExpiresAt = :seenExp"
-            values |= {":seenOwner": t.lease_owner, ":seenExp": t.lease_expires_at}
+            cond = "leaseOwner = :seenOwner AND leaseExpiresAt = :seenExp AND leaseEpoch = :seenEpoch"
+            values |= {":seenOwner": t.lease_owner, ":seenExp": t.lease_expires_at,
+                       ":seenEpoch": t.lease_epoch}
         try:
             self._update(task_key(task_id),
                          "SET leaseOwner = :me, ownerRegion = :r, leaseExpiresAt = :exp, "
@@ -220,7 +247,8 @@ class DynamoStore(StateStore):
         now = self.clock()
         try:
             a = self._update(task_key(task_id), "SET leaseExpiresAt = :exp, updatedAt = :now",
-                             "leaseOwner = :me", {":me": owner, ":exp": now + self.lease_ms, ":now": now})
+                             "leaseOwner = :me AND leaseExpiresAt > :now",
+                             {":me": owner, ":exp": now + self.lease_ms, ":now": now})
         except ClientError as e:
             if _cond_failed(e):
                 raise LeaseHeld(f"{task_id}: not owned by {owner}") from None
@@ -230,7 +258,7 @@ class DynamoStore(StateStore):
 
     def release_lease(self, task_id, owner):
         try:
-            self._update(task_key(task_id), "REMOVE leaseOwner, leaseExpiresAt SET updatedAt = :now",
+            self._update(task_key(task_id), "SET updatedAt = :now REMOVE leaseOwner, leaseExpiresAt",
                          "leaseOwner = :me", {":me": owner, ":now": self.clock()})
         except ClientError as e:
             if _cond_failed(e):
@@ -238,13 +266,65 @@ class DynamoStore(StateStore):
             raise
 
     # ---------- recovery ----------
-    def find_recoverable(self):
-        # Scan is fine at experiment scale (tens of tasks); a status GSI can replace it later.
-        items = self._scan(FilterExpression="SK = :meta AND #s = :run",
-                           ExpressionAttributeNames={"#s": "status"},
-                           ExpressionAttributeValues=_enc({":meta": "META", ":run": RUNNING}))
-        now = self.clock()
-        return [t for t in map(self._to_task, items) if self._takeover_allowed(t, "\0recovery", now)]
+    def find_recoverable(self, region=None):
+        # GSIs are eventually consistent. Query only RUNNING keys, then strongly
+        # re-read each base-table item before deciding whether it is a candidate.
+        # claim_lease still performs the conditional write: this is discovery only.
+        result, seen, start = [], set(), None
+        while True:
+            args = dict(TableName=self.table, IndexName=self.status_index,
+                        KeyConditionExpression="#s = :run",
+                        ExpressionAttributeNames={"#s": "status"},
+                        ExpressionAttributeValues=_enc({":run": RUNNING}),
+                        ConsistentRead=False)
+            if start:
+                args["ExclusiveStartKey"] = start
+            page = self.db.query(**args)
+            for raw in page.get("Items", []):
+                key = _dec(raw)
+                if key.get("SK") != "META" or key["PK"] in seen:
+                    continue
+                seen.add(key["PK"])
+                item = self._get({"PK": key["PK"], "SK": key["SK"]})
+                if not item:
+                    continue
+                task = self._to_task(item)
+                if task.status == RUNNING and self._takeover_allowed(
+                        task, "\0recovery", self.clock(), region):
+                    result.append(task)
+            start = page.get("LastEvaluatedKey")
+            if not start:
+                return result
+
+    def find_stale_new(self, older_than_ms):
+        # T36: NEW tasks whose first message was lost. status-index has only `status` as its
+        # key (infra/data.tf), so the age check is a filter, not a key condition; each hit is
+        # strongly re-read and the cutoff checked again, as above.
+        cutoff = self.clock() - older_than_ms
+        result, seen, start = [], set(), None
+        while True:
+            args = dict(TableName=self.table, IndexName=self.status_index,
+                        KeyConditionExpression="#s = :new",
+                        FilterExpression="#u <= :cutoff",
+                        ExpressionAttributeNames={"#s": "status", "#u": "updatedAt"},
+                        ExpressionAttributeValues=_enc({":new": NEW, ":cutoff": cutoff}),
+                        ConsistentRead=False)
+            if start:
+                args["ExclusiveStartKey"] = start
+            page = self.db.query(**args)
+            for raw in page.get("Items", []):
+                key = _dec(raw)
+                if key.get("SK") != "META" or key["PK"] in seen:
+                    continue
+                seen.add(key["PK"])
+                item = self._get({"PK": key["PK"], "SK": key["SK"]})
+                if item:
+                    task = self._to_task(item)
+                    if task.status == NEW and (task.updated_at or 0) <= cutoff:
+                        result.append(task)
+            start = page.get("LastEvaluatedKey")
+            if not start:
+                return result
 
     # ---------- outbox ----------
     def put_outbox(self, idempotency_key, record):
@@ -262,10 +342,17 @@ class DynamoStore(StateStore):
         return [dict(json.loads(i["data"]), idempotencyKey=i["idempotencyKey"]) for i in items]
 
 
-def create_local_table(client, table_name: str = "agent_state") -> None:
-    """Create the table on DynamoDB Local (tests / dev only; real tables come from Terraform)."""
+def create_local_table(client, table_name: str = "agent_state", status_index=STATUS_INDEX) -> None:
+    """Create the table on DynamoDB Local (tests / dev only; real tables come from Terraform).
+    The index must match infra/data.tf exactly (hash key `status` only, projection ALL), or
+    a query the real table rejects can pass here."""
     client.create_table(TableName=table_name, BillingMode="PAY_PER_REQUEST",
                         AttributeDefinitions=[{"AttributeName": "PK", "AttributeType": "S"},
-                                              {"AttributeName": "SK", "AttributeType": "S"}],
+                                              {"AttributeName": "SK", "AttributeType": "S"},
+                                              {"AttributeName": "status", "AttributeType": "S"}],
                         KeySchema=[{"AttributeName": "PK", "KeyType": "HASH"},
-                                   {"AttributeName": "SK", "KeyType": "RANGE"}])
+                                   {"AttributeName": "SK", "KeyType": "RANGE"}],
+                        GlobalSecondaryIndexes=[{
+                            "IndexName": status_index,
+                            "KeySchema": [{"AttributeName": "status", "KeyType": "HASH"}],
+                            "Projection": {"ProjectionType": "ALL"}}])

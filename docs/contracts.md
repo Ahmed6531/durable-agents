@@ -47,7 +47,7 @@ history[], lastResult, iteration, version. Written in one transaction with the t
 ## 5. StateStore (Ram): see state/store.py
 create_task, get_task, set_status, save_checkpoint, get_checkpoint, record_intent, get_intent,
 record_effect, get_effect, claim_lease, renew_lease, release_lease, check_lease, find_recoverable,
-put_outbox, get_outbox, list_outbox.
+find_stale_new, put_outbox, get_outbox, list_outbox.
 Errors (all subclass StateStoreError): VersionConflict, LeaseHeld, AlreadyExists, TaskNotFound.
 Implementations: InMemoryStore (state/memory_store.py), DynamoStore (state/dynamo_store.py). Both pass tests/test_store_conformance.py.
 DynamoStore reads `STATE_TABLE` (default `agent_state`) and `AWS_REGION` (default us-east-1).
@@ -55,9 +55,17 @@ DynamoStore reads `STATE_TABLE` (default `agent_state`) and `AWS_REGION` (defaul
 ## 6. Leases (Ram)
 - Lease length 30 s; renew at least every 10 s and at every iteration.
 - Takeover margin 15 s: a different owner may claim only when now >= leaseExpiresAt + margin.
+- Cross-region takeover (T33): when the claimer's region differs from the task's ownerRegion,
+  the margin is the cross-region margin (STATE_CROSS_REGION_MARGIN_MS, default 30 s; measured
+  lag was at most ~1.3 s, docs/replication.md). It must exceed the worst replication lag plus
+  clock skew. Rules and test outcomes: docs/failover.md.
+- find_recoverable(region=None): pass the caller's region so the list applies the same margin
+  claim_lease(task_id, owner, region) will. claim_lease's signature and Lease are unchanged.
+- find_stale_new(older_than_ms) (T36): NEW tasks not updated for at least older_than_ms, from
+  the status index (sort key updatedAt). Discovery only; the recovery job still claims first.
 - Owner calls check_lease before every tool call; if False it stops without calling the tool.
 - A takeover bumps leaseEpoch. Margin must stay larger than clock skew (chrony on instances).
-- Limit: conditional writes are atomic only in the region that receives them; Global Tables replicate asynchronously, so cross-region safety depends on the margin exceeding replication lag (docs/replication.md, Day 3). Region B may redo one iteration, never skip one.
+- Limit: conditional writes are atomic only in the region that receives them; Global Tables replicate asynchronously, so cross-region safety depends on the margin exceeding replication lag (docs/replication.md, T26). Region B may redo one iteration, never skip one (tests/test_failover_stale_read.py).
 
 ## 7. call_model and the agent step (Ahmed): see agent/model.py, agent/loop.py
 - `call_model(history, task_id, iteration, mode, seed, ticket)` → `Action(tool, args)` | `Final(answer)`.
@@ -108,6 +116,7 @@ All bodies JSON, camelCase.
 
 ## 10. Queue message (Mazen + Kamel) **(owner confirm)**
 - Body `{"taskId": "...", "iteration": 3}`: a pointer only, the table is the source of truth. One message = one iteration.
+- Recovery-job messages add an optional `recovered` `{previousRegion, previousStatus, recoveredBy}`; the worker emits `task_resumed` for them (T41, #108), older workers ignore it.
 - The worker deletes the message only after the iteration is saved; then it sends `iteration + 1` or finishes the task.
 - Queue `agent-tasks-<sfx>`: visibility 60 s (the worker extends it every 30 s while a step runs), long poll 20 s, DLQ `agent-tasks-dlq-<sfx>` after 5 receives, DLQ retention 14 days (`infra/modules/regional`).
 - Queues are regional. After a region failure, work is rebuilt from the table (status-index), never from the queue.
@@ -134,12 +143,13 @@ All bodies JSON, camelCase.
 | Compute | `agent-lt-<sfx>`, `agent-asg-<sfx>`, `agent-alb-<sfx>`, `agent-tg-<sfx>` |
 | Lambdas | `agent-lookup-payment-<sfx>`, `agent-check-refund-policy-<sfx>`, `agent-issue-refund-<sfx>`, `agent-notify-customer-<sfx>` |
 | IAM | `agent-instance-role`, `agent-instance-profile`, `agent-tools-role` |
-| SSM | `/agents/crash-point`, `/agents/slow-down-ms` (each region) |
+| SSM | `/agents/crash-point`, `/agents/slow-down-ms`, `/agents/failure-id` (each region) |
 
 ## 13. SSM parameters (Kamel + Ahmed)
 - `/agents/crash-point`: none | before_intent | after_intent | after_tool | before_checkpoint (default none). Optional suffix `:<taskId>:<iteration>` crashes only that task's iteration. Read on EC2 at each point, cached 5 s; the crash ends the process and fires only before the first takeover (lease epoch 0). `scripts/crash_test.py` sets and resets it (T34, #88).
-- `/agents/slow-down-ms`: extra delay per iteration in milliseconds, default 0 (scenario S3).
-- Both exist in each region; Terraform creates them and ignores later value changes, so experiment scripts set them.
+- `/agents/slow-down-ms`: extra delay per iteration in milliseconds, default 0, capped at 300000 (scenario S3).
+- `/agents/failure-id`: the current failure's ID, default none; `fail_region.sh` sets it so `task_resumed` can name the failure (T41, #108).
+- All three exist in each region; Terraform creates them and ignores later value changes, so experiment scripts set them.
 
 ## 14. Event log (MI): see agent/events.py and docs/metrics.md
 DRAFT additions for team approval: timestamp (ISO 8601 UTC), runId, region,

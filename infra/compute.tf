@@ -1,7 +1,9 @@
-# #14 Compute in region A. Region B (#23) is the same module with desired = 0.
+# #14 Compute in region A and #23 region B (same module).
+# B is a cold standby: ALB and ASG exist, 0 instances until start_standby.sh (#31).
+# Setup C (#42) is a warm standby: b_desired = 1 keeps one instance running in B.
 #
-# Deploying a new version:
-#   terraform apply -var app_version=<git short SHA> -var a_desired=1
+# Everything deployable is set in deploy.auto.tfvars (app_version, a_desired,
+# b_desired, experiment_setup); change it by PR, Kamel applies.
 
 variable "app_version" {
   description = "Git short SHA of releases/app-<version>.zip, uploaded with scripts/upload.py"
@@ -13,6 +15,22 @@ variable "a_desired" {
   description = "Instances in region A. 0 until a zip is uploaded."
   type        = number
   default     = 0
+}
+
+variable "b_desired" {
+  description = "Instances kept in region B: 0 = cold standby (setups A, B), 1 = warm standby (setup C). Sets the ASG minimum, so AWS starts or stops the instance."
+  type        = number
+  default     = 0
+}
+
+variable "experiment_setup" {
+  description = "Experiment setup A | B | C, passed to the service as SETUP in both regions"
+  type        = string
+  default     = "B"
+  validation {
+    condition     = contains(["A", "B", "C"], var.experiment_setup)
+    error_message = "experiment_setup must be A, B or C."
+  }
 }
 
 module "compute_a" {
@@ -30,6 +48,7 @@ module "compute_a" {
   table_name            = aws_dynamodb_table.state.name
   app_version           = var.app_version
   desired               = var.a_desired
+  setup                 = var.experiment_setup
 }
 
 output "a_alb_dns" {
@@ -38,4 +57,30 @@ output "a_alb_dns" {
 
 output "a_asg_name" {
   value = module.compute_a.asg_name
+}
+
+module "compute_b" {
+  source    = "./modules/compute"
+  providers = { aws = aws.b }
+
+  suffix                = "usw2"
+  vpc_id                = module.network_b.vpc_id
+  subnet_ids            = module.network_b.public_subnet_ids
+  alb_sg_id             = module.network_b.alb_sg_id
+  app_sg_id             = module.network_b.app_sg_id
+  instance_profile_name = aws_iam_instance_profile.instance.name
+  artifact_bucket       = module.regional_b.bucket
+  queue_url             = module.regional_b.queue_url
+  table_name            = aws_dynamodb_table.state.name
+  app_version           = var.app_version
+  desired               = var.b_desired
+  setup                 = var.experiment_setup
+}
+
+output "b_alb_dns" {
+  value = module.compute_b.alb_dns
+}
+
+output "b_asg_name" {
+  value = module.compute_b.asg_name
 }

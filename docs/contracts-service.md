@@ -9,10 +9,11 @@ Field names follow Ram's task record (camelCase). All bodies are JSON.
 | Method & path | Request | Success | Errors |
 |---|---|---|---|
 | `GET /health` | – | `200 {"ok": true, "region": "us-east-1"}` | none (no answer = unhealthy) |
-| `POST /tasks` | `{"ticketText": "refund $40 for order 123"}` | `202 {"taskId": "t-1a2b3c4d5e6f", "status": "NEW"}` | `422` missing or empty `ticketText` |
+| `POST /tasks` | `{"ticketText": "refund $40 for order 123"}` | `202 {"taskId": "t-1a2b3c4d5e6f", "status": "NEW"}`. Retry with the same `taskId` and `ticketText` (in either region, T37): `200 {"taskId", "status", "ownerRegion", "alreadyExisted": true}`, nothing re-enqueued | `422` missing or empty `ticketText`; `409` same `taskId` with a different `ticketText` |
 | `GET /tasks/{taskId}` | – | `200` full task record (below) | `404 {"detail": "unknown task"}` |
 | `GET /status` | – | `200 {"region", "instanceId", "counts": {"NEW", "RUNNING", "DONE", "FAILED"}}` | – |
 | `GET /outbox` | – | Day 3, shape agreed with Ahmed and Ram **(agree)** | – |
+| `GET /region-health` | – | `200 {"ok": true, "region", "instanceId", "appVersion", "setup" (A, B or C, T37), "time", "worker": {"running"}, "recovery": {"running", "scans", "lastScanAt", "lastScanOk", "lastError", "lastRecovered", "totalRecovered", "ok"}}`. No database call; for the probe, not for ALB or Route 53 | `503` same body when the worker or recovery job is not running or the last scan failed |
 
 Task record returned by `GET /tasks/{taskId}`:
 

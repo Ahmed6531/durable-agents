@@ -144,6 +144,12 @@ def upload_all(buckets, zip_path, version, client_for):
     return results
 
 
+def publish_release(buckets, version, session):
+    zip_path = build_zip(f"build/app-{version}.zip")
+    print(f"Built {zip_path} (sha256 {sha256_of(zip_path)[:12]}...)")
+    return upload_all(buckets, zip_path, version, lambda r: session.client("s3", region_name=r))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Upload the app zip to every region's artifact bucket.")
     p.add_argument("--buckets", default=os.environ.get("ARTIFACT_BUCKETS"),
@@ -158,13 +164,11 @@ def main(argv=None):
         if not version:
             raise UploadError("no git commit yet: commit first, the version is the commit SHA")
         check_clean()
-        zip_path = build_zip(f"build/app-{version}.zip")
-        print(f"Built {zip_path} (sha256 {sha256_of(zip_path)[:12]}...)")
 
         import boto3
 
         session = boto3.Session(profile_name=args.profile)
-        upload_all(buckets, zip_path, version, lambda r: session.client("s3", region_name=r))
+        publish_release(buckets, version, session)
     except UploadError as err:
         print(f"upload: {err}", file=sys.stderr)
         return 1

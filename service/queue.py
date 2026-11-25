@@ -3,7 +3,9 @@
 The service only calls send / receive / delete / extend, so the local queue
 (laptop) and the SQS queue (EC2) are interchangeable. make_queue() picks one.
 
-Message body (contract): {"taskId": str, "iteration": int}
+Message body (contract): {"taskId": str, "iteration": int}, plus an optional "recovered":
+{"previousRegion", "previousStatus", "recoveredBy"} on messages the recovery job sends (#36/T41);
+the worker emits task_resumed for those and otherwise ignores the field.
 
 Both implementations behave the same way where it matters for crash recovery:
 a received message is hidden, not removed, for the visibility timeout. If the

@@ -14,6 +14,9 @@ import logging
 import os
 import threading
 import time
+import uuid
+from service.state_runtime import WorkerState
+from service.store import StateStoreView
 
 log = logging.getLogger("worker")
 
@@ -52,8 +55,11 @@ class _KeepHidden:
 
 
 class Worker:
-    def __init__(self, store, queue, step=placeholder_step, poll_wait=None):
-        self.store = store
+    def __init__(self, store, queue, step=placeholder_step, poll_wait=None, session_step=None):
+        self.store = store if isinstance(store, StateStoreView) else StateStoreView(store)
+        self.worker_state = WorkerState(self.store.state,
+            os.environ.get('AWS_REGION', os.environ.get('REGION', 'local')), uuid.uuid4().hex)
+        self.session_step = session_step
         self.queue = queue
         self.step = step
         self.poll_wait = poll_wait if poll_wait is not None else getattr(queue, "default_wait", 1.0)
@@ -61,34 +67,86 @@ class Worker:
         self._thread = None
 
     def process(self, handle, message):
-        task_id, iteration = message["taskId"], message["iteration"]
-        task = self.store.get_task(task_id)
-        if task is None or task["status"] in ("DONE", "FAILED"):
-            # unknown or already finished (e.g. a duplicate delivery): just drop it
-            self.queue.delete(handle)
-            return
-        self.store.update_task(task_id, status="RUNNING", iteration=iteration)
         try:
-            with _KeepHidden(self.queue, handle):
-                result = self.step(task, iteration)
+            task_id, iteration = message['taskId'], message['iteration']
+            task = self.store.get_task(task_id)
+            if task is None or task['status'] in ('DONE','FAILED'):
+                self.queue.delete(handle)
+                return
+            with self.worker_state.task(task_id) as session:
+                if session is None:
+                    self.queue.delete(handle)
+                    return
+                cp = session.begin_iteration()
+                task = self.store.get_task(task_id)
+                if cp and cp.last_result == {'workerOutcome':'final'}:
+                    session.finish()
+                elif iteration < task['iteration']:
+                    # Stale duplicate (the task already moved past it): drop it, do not
+                    # re-send. Re-sending started a second message chain per task. If the
+                    # next message really was lost, the recovery job re-enqueues it.
+                    log.info('dropping stale message %s (task at iteration %s)',
+                             message, task['iteration'])
+                else:
+                    if iteration != task['iteration']:
+                        raise ValueError('message is ahead of saved checkpoint')
+                    if message.get('recovered'):
+                        self._resumed(task, iteration, session, cp, message['recovered'])
+                    with _KeepHidden(self.queue, handle):
+                        result = (self.session_step(task, iteration, session) if self.session_step
+                                  else self.step(task, iteration))
+                    if result not in ('continue','final'):
+                        raise ValueError('step must return continue or final')
+                    session.assert_lease()
+                    if not self.session_step:  # the agent step writes its own checkpoint
+                        history = list(cp.history) if cp else []
+                        history.append({'workerIteration':iteration,'outcome':result})
+                        session.checkpoint(iteration+1,history,{'workerOutcome':result})
+                    if result == 'final':
+                        session.finish()
+                    else:
+                        self.queue.send({'taskId':task_id,'iteration':iteration+1})
+                self.queue.delete(handle)
         except Exception:
-            log.exception("iteration failed: %s #%s", task_id, iteration)
-            return  # not deleted: the message comes back after the visibility timeout
-        if result == "final":
-            self.store.update_task(task_id, status="DONE", iteration=iteration + 1)
-        else:
-            self.store.update_task(task_id, iteration=iteration + 1)
-            self.queue.send({"taskId": task_id, "iteration": iteration + 1})
-        self.queue.delete(handle)
+            log.exception('delivery failed; leaving it for retry: %s', message)
+            return
+
+    def _resumed(self, task, iteration, session, cp, recovered):
+        """task_resumed (docs/metrics.md): this worker now runs a task the recovery job took
+        over. Emitted once per recovered message, right before the work restarts. Never
+        blocks the work: an event or SSM failure is only logged."""
+        try:
+            from agent.events import log_event
+            from agent.loop import current_failure_id
+            info = recovered if isinstance(recovered, dict) else {}
+            log_event(os.environ.get('RUN_ID', 'local'), self.worker_state.region, task['taskId'],
+                      iteration, 'task_resumed', failureId=current_failure_id(),
+                      leaseEpoch=getattr(getattr(session, 'lease', None), 'epoch', None),
+                      checkpointVersion=session.version if cp else None,
+                      resumeIteration=iteration, previousRegion=info.get('previousRegion'),
+                      previousStatus=info.get('previousStatus'), recoveredBy=info.get('recoveredBy'),
+                      setup=(os.environ.get('SETUP') or 'B').upper())
+        except Exception:
+            log.exception('task_resumed for %s not written', task.get('taskId'))
 
     def run_forever(self):
         while not self._stop.is_set():
-            for handle, message in self.queue.receive(max_messages=1, wait_seconds=self.poll_wait):
+            try:
+                messages = self.queue.receive(max_messages=1, wait_seconds=self.poll_wait)
+            except Exception:
+                log.exception("queue receive failed; retrying")
+                self._stop.wait(1)
+                continue
+            for handle, message in messages:
                 self.process(handle, message)
 
     def start(self):
         self._thread = threading.Thread(target=self.run_forever, name="worker", daemon=True)
         self._thread.start()
+
+    @property
+    def alive(self):
+        return bool(self._thread and self._thread.is_alive())
 
     def stop(self):
         self._stop.set()

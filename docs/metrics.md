@@ -75,7 +75,7 @@ can fail between its state write and log emission; reconcile against snapshots.
 | outbox_written, side_effect_applied | key and effectId (unique physical application), tool; side_effect_applied is emitted by the simulator/executor after applying the effect, not by the caller on receiving a response. outbox_written adds writerRegion. |
 | failure_injected | failureId, scenario, mechanism, affectedRegions, affectedTaskIds; emit at confirmed injection, including crash point if applicable. Injection request alone is failure_injection_started; failed injection invalidates the run. |
 | task_failed, lease_lost | error, attemptId, leaseEpoch when applicable. task_failed is a confirmed FAILED status. |
-| recovery_started, task_resumed | failureId, leaseEpoch, checkpointVersion (null without checkpoint), resumeIteration, previousRegion; recovery_started marks discovery, task_resumed marks actual resumed execution. |
+| recovery_started, task_resumed | failureId, leaseEpoch, checkpointVersion (null without checkpoint), resumeIteration, previousRegion; recovery_started marks discovery, task_resumed marks actual resumed execution. Producers: recovery_started by the recovery job (failureId null), task_resumed by the worker that runs the recovered message, with failureId from SSM /agents/failure-id (set by fail_region.sh, none after reset_state.sh). |
 | task_done, outcome_verified | task_done after durable DONE, includes actualOutcome; outcome_verified includes correct (boolean), expectedOutcome, actualOutcome and datasetHash. Verification compares final state and side effects, not only answer text. |
 | divergence_checked | failureId, iteration, originalAttemptId, resumedAttemptId, originalAction, resumedAction, diverged (boolean); compare normalized tool + args or final answer against persisted intent/pre-failure trace. |
 | cost_recorded | amountUsd, source (billing or estimate), windowStart, windowEnd, allocationMethod, includedServices, coverageComplete; estimated prices require source/date, token and resource usage. |
@@ -97,6 +97,13 @@ write-once outbox cannot provide a complete physical side-effect audit by itself
    no B success by deadline is right-censored, report the observation bound too.
    S0/local-only failure is not applicable. Resolution depends on interval, request
    latency, client DNS caching and network path; one client is not global availability.
+
+   T35 collection detail: when a script confirms failure only after waiting for
+   health to go down, `details.probeWindowStart` may contain the matching
+   `failure_injection_started` timestamp. It must not follow confirmation. This
+   optional bound selects outage probes; it is not the failover duration's start
+   operand. Confirmation and recovery timestamps remain unchanged. Inputs without
+   this detail retain the original failure-confirmation window behavior.
 
 2. **Task recovery time (seconds).** For each task listed in
    failure_injected.affectedTaskIds and unfinished at injection,
@@ -250,3 +257,7 @@ CLI/output details, explicit per-kind audit coverage, baseline configuration,
 provisional HTTP shapes and simulator limitations. The independently calculated
 reference fixtures are documented in [tests/fixtures/README.md](../tests/fixtures/README.md).
 All additions remain subject to team sign-off; local runs are not AWS measurements.
+
+## Worker resume collection (post-merge integration)
+
+`task_resumed` production belongs to PR #108 (not this integration PR): its worker emits failureId (nullable), leaseEpoch, checkpointVersion, resumeIteration, previousRegion, previousStatus, recoveredBy and setup. resumeId and checkpointIteration are optional; neither is required from #108. A restarts at zero with no intermediate checkpoint; B resumes the saved pointer. Raw events remain unchanged. In the combined stream, a null failureId is inferred only from one matching manifest/task/region/failure window and marked with sourceFailureId and failureCorrelation. Ambiguous or missing resume/checkpoint/execution evidence stays unknown, even if timestamps happen to align. See [integration handoff](mi-integration.md) for dependencies and T41 prerequisites.

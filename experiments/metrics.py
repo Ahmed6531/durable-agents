@@ -128,6 +128,44 @@ def measurement(value=None, status="unknown", reason=None, **evidence):
     return dict(value=value, status=status, reason=reason, **evidence)
 
 
+def correlate_recoveries(events):
+    """Annotate only unambiguous task/region/time joins; never mutate source records."""
+    result = []
+    for raw in events:
+        event = dict(raw, details=dict(raw['details']))
+        d = event['details']
+        if event['eventType'] not in ('recovery_started', 'task_resumed') or d.get('failureCorrelation'):
+            result.append(event)
+            continue
+        if d.get('failureId'):
+            d['failureCorrelation'] = 'explicit'
+            result.append(event)
+            continue
+        failures = [f for f in events if f['runId'] == event['runId'] and f['eventType'] == 'failure_injected']
+        manifests = [e for e in events if e['runId'] == event['runId'] and e['eventType'] == 'run_started']
+        allowed = set(manifests[0]['details'].get('taskIds', [])) if len(manifests) == 1 else set()
+        candidates = []
+        for f in failures:
+            start = timestamp(f['details'].get('probeWindowStart', f['timestamp']))
+            later = [timestamp(x['details'].get('probeWindowStart', x['timestamp'])) for x in failures
+                     if timestamp(x['details'].get('probeWindowStart', x['timestamp'])) > start]
+            ends = [timestamp(e['details'].get('observationEnd', e['timestamp'])) for e in events
+                    if e['runId'] == event['runId'] and e['eventType'] == 'run_finished']
+            regions = f['details'].get('affectedRegions') or [f.get('region')]
+            previous = d.get('previousRegion') or event.get('region')
+            when = timestamp(event['timestamp'])
+            if (event['taskId'] in allowed and event['taskId'] in f['details'].get('affectedTaskIds', [])
+                    and previous is not None and previous in regions and when >= start
+                    and (not later or when < min(later)) and (not ends or when <= min(ends))):
+                candidates.append(f)
+        d['sourceFailureId'] = d.get('failureId')
+        d['failureCorrelation'] = 'inferred_task_region_window' if len(candidates) == 1 else 'ambiguous' if candidates else 'unmatched'
+        if len(candidates) == 1:
+            d['failureId'] = candidates[0]['details']['failureId']
+        result.append(event)
+    return result
+
+
 def calculate(events, probes=(), config=None, issues=()):
     """Group by run, reconcile repeated operation IDs, retain explicit uncertainty."""
     grouped, errors = defaultdict(list), list(issues)
@@ -162,18 +200,30 @@ def calculate(events, probes=(), config=None, issues=()):
     return {"runs": runs, "issues": errors}
 
 
+def resume_boundary(event):
+    details = event['details']
+    iteration = details.get('resumeIteration', event['iteration'])
+    if (type(iteration) is not int or iteration < 0
+            or event['iteration'] != iteration
+            or details.get('checkpointIteration', iteration) != iteration
+            or ('checkpointVersion' in details and iteration > 0 and details['checkpointVersion'] is None)):
+        return None
+    return iteration
+
+
 def calculate_run(events, probes, config):
+    events = correlate_recoveries(events)
     by_type = defaultdict(list)
     operation_ids = {}
     for event in events:
         kind, details = event["eventType"], event["details"]
-        identity = details.get("attemptId") or details.get("effectId")
+        identity = details.get("attemptId") or details.get("effectId") or details.get("resumeId")
         if identity:
             if not isinstance(identity, str) or not identity.strip():
                 raise ValueError("operation IDs must be nonempty strings")
             key = (kind, event["taskId"], event["iteration"], identity)
             if key in operation_ids:
-                if canonical(operation_ids[key]["details"]) != canonical(details):
+                if canonical({k: v for k, v in operation_ids[key]["details"].items() if k not in ('source', 'sourceRunId')}) != canonical({k: v for k, v in details.items() if k not in ('source', 'sourceRunId')}):
                     raise ValueError(f"conflicting {kind} operation {identity}")
                 continue
             operation_ids[key] = event
@@ -247,7 +297,10 @@ def calculate_run(events, probes, config):
         if meta.get("scenario", config.get("scenario")) == "S0":
             failover[failure_id] = measurement(status="not_applicable", reason="local-only S0")
         else:
-            failed = [p for p in probes if start <= timestamp(p["timestamp"]) <= window_end and p["success"] == "false"]
+            probe_start = timestamp(d.get('probeWindowStart', failure['timestamp']))
+            if probe_start > start:
+                raise ValueError('probeWindowStart must not follow failure confirmation')
+            failed = [p for p in probes if probe_start <= timestamp(p["timestamp"]) <= window_end and p["success"] == "false"]
             first = min(failed, key=lambda p: timestamp(p["timestamp"])) if failed else None
             region_b = meta.get("regions", config.get("regions", {})).get("B")
             if not isinstance(region_b, str) or not region_b.strip():
@@ -278,25 +331,49 @@ def calculate_run(events, probes, config):
         "censored" if any(recovery_bounds.values()) else ("complete" if failures else ("not_applicable" if complete else "unknown")),
         lower_bounds=recovery_bounds)
     repeats = []
+    resume_evidence_complete = True
+    for failure in failures:
+        for task_id in failure["details"]["affectedTaskIds"]:
+            if task_id in done and timestamp(done[task_id]["timestamp"]) < timestamp(failure["details"].get("probeWindowStart", failure["timestamp"])):
+                continue
+            resumes = [r for r in by_type["task_resumed"] if r["taskId"] == task_id
+                       and r["details"].get("failureId") == failure["details"]["failureId"]
+                       and resume_boundary(r) is not None
+                       and timestamp(r["timestamp"]) >= timestamp(failure["details"].get("probeWindowStart", failure["timestamp"]))]
+            # Unfinished/censored tasks may have no execution yet; never call that zero redo.
+            executed_after = any(e["taskId"] == task_id and timestamp(e["timestamp"]) >= timestamp(failure["details"].get("probeWindowStart", failure["timestamp"])) for e in by_type["iteration_started"])
+            boundary = min((timestamp(r['timestamp']) for r in resumes), default=timestamp(failure['details'].get('probeWindowStart', failure['timestamp'])))
+            executed_before = any(e['taskId'] == task_id and timestamp(e['timestamp']) < boundary for e in by_type['iteration_started'])
+            if executed_after and (not resumes or not executed_before):
+                resume_evidence_complete = False
     for event in by_type["iteration_started"]:
         if type(event["iteration"]) is not int or not event["details"].get("attemptId"):
             raise ValueError("iteration_started needs iteration and attemptId")
-        matching = [f for f in failures if timestamp(f["timestamp"]) <= timestamp(event["timestamp"])
+        matching = [f for f in failures if timestamp(f["details"].get("probeWindowStart", f["timestamp"])) <= timestamp(event["timestamp"])
                     and event["taskId"] in f["details"]["affectedTaskIds"]]
         if not matching:
             continue
         failure = matching[-1]
         resumes = [r for r in by_type["task_resumed"] if r["taskId"] == event["taskId"]
                    and r["details"].get("failureId") == failure["details"]["failureId"]
-                   and timestamp(failure["timestamp"]) <= timestamp(r["timestamp"]) <= timestamp(event["timestamp"])]
-        prior = [e for e in by_type["iteration_started"] if e["taskId"] == event["taskId"]
-                 and e["iteration"] == event["iteration"] and timestamp(e["timestamp"]) < timestamp(failure["timestamp"])]
+                   and timestamp(failure["details"].get("probeWindowStart", failure["timestamp"])) <= timestamp(r["timestamp"]) <= timestamp(event["timestamp"])
+                   and resume_boundary(r) is not None
+                   and event["iteration"] >= resume_boundary(r)]
+        boundary = max((timestamp(r['timestamp']) for r in resumes), default=timestamp(failure['timestamp']))
+        potential_prior = [e for e in by_type['iteration_started'] if e['taskId'] == event['taskId']
+                           and e['iteration'] == event['iteration'] and timestamp(e['timestamp']) < boundary
+                           and e['details']['attemptId'] != event['details']['attemptId']]
+        prior = [e for e in potential_prior if timestamp(e['timestamp']) < timestamp(failure['details'].get('probeWindowStart', failure['timestamp']))
+                 or (type(e['details'].get('leaseEpoch')) is int and type(event['details'].get('leaseEpoch')) is int
+                     and e['details']['leaseEpoch'] < event['details']['leaseEpoch'])]
+        if resumes and potential_prior and not prior:
+            resume_evidence_complete = False
         if resumes and prior:
             repeats.append(event)
     durations = {(e["taskId"], e["iteration"], e["details"].get("attemptId")): e["details"].get("durationMs")
                  for e in by_type["iteration_completed"]}
     redo_durations = [durations.get((e["taskId"], e["iteration"], e["details"]["attemptId"])) for e in repeats]
-    iteration_covered = complete and end.get("auditCoverage", {}).get("iterations") is True
+    iteration_covered = complete and end.get("auditCoverage", {}).get("iterations") is True and resume_evidence_complete
     work = {"iterations": len(repeats) if iteration_covered else None,
             "seconds": sum(redo_durations) / 1000 if iteration_covered and all(number(d) for d in redo_durations) else None}
     metrics["work_lost"] = measurement(work, "complete" if work["seconds"] is not None else "partial",

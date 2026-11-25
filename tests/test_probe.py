@@ -139,6 +139,18 @@ def test_cli_mock_service_to_csv(server, tmp_path):
     assert rows[-1]["region"] == "us-west-2"
     assert all(r["runId"] == "integration" for r in rows)
     assert paths == ["/health"] * 3
+    # Exercise the real CSV-to-calculator boundary, including the failure window.
+    from experiments.metrics import calculate, normalize_event, read_probes
+    parsed, issues = read_probes(output)
+    assert not issues and parsed == rows
+    def event(kind, when, **details):
+        return normalize_event(dict(timestamp=when, runId='integration', eventType=kind, details=details))
+    events = [event('run_started', rows[0]['timestamp'], taskIds=[], scenario='S1', regions={'B': 'us-west-2'}),
+              event('failure_injected', rows[1]['timestamp'], failureId='f1', affectedTaskIds=[]),
+              event('run_finished', rows[2]['completedAt'], collectionComplete=True, valid=True)]
+    metric = calculate(events, parsed)['runs']['integration']['metrics']['failover_time_seconds']['value']['f1']
+    expected = (datetime.fromisoformat(rows[2]['completedAt']) - datetime.fromisoformat(rows[1]['timestamp'])).total_seconds()
+    assert metric['status'] == 'complete' and metric['value'] == pytest.approx(expected)
 
 
 class Clock:
