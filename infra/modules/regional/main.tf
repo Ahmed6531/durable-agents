@@ -60,6 +60,16 @@ resource "aws_ssm_parameter" "slow_down" {
   }
 }
 
+resource "aws_ssm_parameter" "failure_id" {
+  name        = "/agents/failure-id"
+  type        = "String"
+  value       = "none"
+  description = "failureId of the last fail_region.sh run (none after reset); the service puts it on task_resumed"
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 # --- Artifact bucket: releases/app-<version>.zip ---
 
 resource "aws_s3_bucket" "artifacts" {

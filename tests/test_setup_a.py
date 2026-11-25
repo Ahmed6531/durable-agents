@@ -85,7 +85,8 @@ def test_worker_and_recovery_rerun_a_crashed_setup_a_task_from_the_start():
     clock.ms += 46_000  # lease (30 s) + takeover margin (15 s)
     assert RecoveryJob(state, q, worker.worker_state.region, "i-test").scan_once() == [tid]
     got = q.receive()
-    assert [m for _, m in got] == [{"taskId": tid, "iteration": 0}]  # nothing saved: back to iteration 0
+    # nothing saved: back to iteration 0 (the recovery job also marks the message "recovered")
+    assert [(m["taskId"], m["iteration"], "recovered" in m) for _, m in got] == [(tid, 0, True)]
     worker.process(*got[0])
     assert q.receive() == []  # one delivery ran the whole task, no next-iteration messages
     assert state.get_task(tid).status == DONE and len(refunds(state, tid)) == 1

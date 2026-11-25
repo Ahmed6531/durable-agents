@@ -2,7 +2,7 @@
 # Clean starting state before each experiment run (#49).
 # Usage: scripts/reset_state.sh <setup A|B|C> [run-prefix-to-clear]
 #
-# 1. SSM in both regions: /agents/crash-point = none, /agents/slow-down-ms = 0.
+# 1. SSM in both regions: /agents/crash-point = none, /agents/slow-down-ms = 0, /agents/failure-id = none.
 # 2. Region A: normal ALB security group, 2 instances, healthy.
 # 3. Region B: normal ALB security group, 0 instances (setups A and B, cold
 #    standby) or 1 healthy instance (setup C, warm standby).
@@ -31,6 +31,7 @@ emit reset_started setup="$SETUP" prefix="$PREFIX"
 for R in us-east-1 us-west-2; do
   run aws ssm put-parameter --region $R --name /agents/crash-point --type String --overwrite --value none >/dev/null
   run aws ssm put-parameter --region $R --name /agents/slow-down-ms --type String --overwrite --value 0 >/dev/null
+  run aws ssm put-parameter --region $R --name /agents/failure-id --type String --overwrite --value none >/dev/null
 done
 
 # Regions back to their setup state (restore_region.sh also waits for health).

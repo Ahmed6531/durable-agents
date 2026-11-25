@@ -133,6 +133,16 @@ if os.environ.get('FAKE_RESTORE_FAIL') and 'put-parameter' in args and '/agents/
     aws.chmod(0o755)
     curl = binary / 'curl'; curl.write_text('#!/bin/sh\nexit 1\n'); curl.chmod(0o755)
     monkeypatch.setenv('PATH', str(binary) + os.pathsep + os.environ['PATH'])
+    import experiments.run_experiment as runner
+    original_request = runner.request_json
+    def fake_health(base, path, **kwargs):
+        if path == '/region-health' and calls.exists():
+            records = [json.loads(line) for line in calls.read_text().splitlines()]
+            restored = any('/agents/slow-down-ms' in record and 'put-parameter' in record for record in records)
+            if restored:
+                return {'ok':True,'region':'us-east-1','worker':{'running':True},'recovery':{'ok':True}}
+        return original_request(base, path, **kwargs)
+    monkeypatch.setattr(runner, 'request_json', fake_health)
     monkeypatch.setenv('FAKE_CALLS', str(calls))
     monkeypatch.delenv('DRY_RUN', raising=False)
     return calls
@@ -297,7 +307,8 @@ def test_expected_deployment_version_checked_before_submission(api_server,tmp_pa
     assert any('appVersion' in e for e in result['errors'])
 
 
-def test_actual_fastapi_s0_with_in_memory_crash_recovery_and_existing_t34_check(tmp_path,monkeypatch,fake_aws):
+@pytest.mark.parametrize('setup', ['A', 'B'])
+def test_actual_fastapi_s0_with_in_memory_crash_recovery_and_existing_t34_check(tmp_path,monkeypatch,fake_aws,setup):
     """Actual loop/lease/recovery code, accelerated local lease; no process/EC2 death."""
     from test_dashboard import fastapi_server
     from agent.loop import LocalToolClient, SimulatedCrash, run_iteration
@@ -306,6 +317,7 @@ def test_actual_fastapi_s0_with_in_memory_crash_recovery_and_existing_t34_check(
     from service.queue import LocalQueue
     from state import InMemoryStore
     monkeypatch.setenv('MODEL_MODE','stub')
+    monkeypatch.setenv('SETUP',setup)
     monkeypatch.setenv('TOOL_CLIENT','local')
     monkeypatch.setenv('RUN_ID','worker-process-id')
     worker_log=tmp_path/'worker.jsonl';worker_log.touch()
@@ -316,8 +328,8 @@ def test_actual_fastapi_s0_with_in_memory_crash_recovery_and_existing_t34_check(
     tools=LocalToolClient(state);crashed=[]
     def step(task,i,session):
         time.sleep(0.02)
-        point='after_tool' if i==2 and not crashed else None
-        try:return run_iteration(task,i,session,tools,crash_point=point)
+        point=(f"after_tool:{task['taskId']}:2" if setup=='A' else 'after_tool') if not crashed and (setup=='A' or i==2) else None
+        try:return run_iteration(task,i,session,tools,crash_point=point,setup=setup)
         except SimulatedCrash:
             crashed.append(task['taskId'])
             session.closed=True  # simulate abrupt loss: leave the lease for RecoveryJob
@@ -325,22 +337,46 @@ def test_actual_fastapi_s0_with_in_memory_crash_recovery_and_existing_t34_check(
     app=create_app(store=state,queue=LocalQueue(visibility_timeout=5),session_step=step)
     ticket=json.loads((ROOT/'data/tickets-v0.jsonl').read_text().splitlines()[0])
     dataset=tmp_path/'ticket.jsonl';dataset.write_text(json.dumps(ticket)+'\n')
-    conf=config(tmp_path,scenario='S0',dataset=str(dataset))
+    conf=config(tmp_path,scenario='S0',dataset=str(dataset),setup=setup)
     conf['failure'].update(trigger='crash_point',crash_point='after_tool',iteration=2)
     with fastapi_server(app) as base:
         conf['service_url']=base
         result=run_one(conf,failure_mode='scripts',execute_scripts=True,allow_aws_changes=True,
                        operator='Local-test-fixture',event_files=[worker_log])
     assert result['valid'],result['errors']
-    assert len(crashed)==1 and all(check(state,crashed[0],ticket['expectedOutcome']).values())
+    assert len(crashed)==1
+    if setup=='B':
+        assert all(check(state,crashed[0],ticket['expectedOutcome']).values())
+    else:
+        from agent.outcome import actual_outcome
+        assert actual_outcome(state,crashed[0])==ticket['expectedOutcome']
+        assert state.get_intent(crashed[0],0) is None
     assert result['environment']=='local_service' and not result['awsVerified']
     metrics=read(result['output'],'metrics.json')['runs'][result['runId']]['metrics']
     assert metrics['completion_percent']['value']['correct_percent']==100
     evidence=read(result['output'],'duplicate-evidence.json')
     assert evidence['observedDuplicateOutboxRows']==0
-    assert evidence['loggedDuplicateAttempts']==1
+    assert evidence['loggedDuplicateAttempts']==(3 if setup=='A' else 1)
     assert evidence['confirmedDuplicatePhysicalEffects'] is None
     assert metrics['duplicate_executions']['value']['side_effects'] is None
+    combined=[json.loads(line) for line in (Path(result['output'])/'events.jsonl').read_text().splitlines()]
+    resumed=[e for e in combined if e['eventType']=='task_resumed']
+    if hasattr(app.state.worker, '_resumed'):
+        # PR #108 is tested in an isolated checkout; main has no resume producer yet.
+        assert len(resumed)==1 and resumed[0]['details']['failureCorrelation']=='inferred_task_region_window'
+        assert resumed[0]['details']['failureId'] and resumed[0]['iteration']==(0 if setup=='A' else 2)
+        raw=[json.loads(line) for line in (Path(result['output'])/'normalized-events.jsonl').read_text().splitlines()]
+        assert next(e for e in raw if e['eventType']=='task_resumed')['details']['failureId'] is None
+        import copy
+        from experiments.metrics import calculate
+        audited=copy.deepcopy(combined)
+        # This fixture captures every iteration locally; production coverage stays unset.
+        next(e for e in audited if e['eventType']=='run_finished')['details']['auditCoverage']['iterations']=True
+        work=calculate(audited)['runs'][result['runId']]['metrics']['work_lost']['value']
+        assert work['iterations']==(3 if setup=='A' else 1)
+        assert work['seconds'] is not None
+    else:
+        assert not resumed
 
 
 def test_interruption_after_script_launch_runs_cleanup(api_server,tmp_path,monkeypatch,fake_aws):
@@ -359,7 +395,7 @@ def test_interruption_after_script_launch_runs_cleanup(api_server,tmp_path,monke
                           execute_scripts=True,allow_aws_changes=True,operator='Kamel')
     assert not result['valid'] and 'interrupted' in result['errors']
     jobs=read(result['output'],'scripts.json')
-    assert [j['command'][-1] for j in jobs if j['name']=='restore_region']==['A','0'] and jobs[-1]['command'][-2]=='B'
+    assert [j['command'][2:] for j in jobs if j['name']=='restore_region']==[['A'],['B','0']]
     assert all(j['returncode'] is not None for j in jobs)
 
 
@@ -537,3 +573,47 @@ def test_manual_failure_after_all_tasks_finish_is_not_valid_recovery_evidence(ap
     thread.join(5)
     assert not failures and not result['valid']
     assert any('after all accepted tasks' in e for e in result['errors'])
+
+
+@pytest.mark.parametrize('healthy', [True,False])
+def test_cleanup_waits_for_domain_a_before_stopping_b(api_server,tmp_path,monkeypatch,fake_aws,healthy):
+    import experiments.run_experiment as runner
+    original=runner.request_json;observations=[]
+    monkeypatch.setenv('FAKE_API',api_server.url)
+    def request(base,path,**kwargs):
+        calls=[json.loads(line) for line in fake_aws.read_text().splitlines()] if fake_aws.exists() else []
+        if path=='/region-health' and any('/agents/slow-down-ms' in call for call in calls):
+            jobs=read(next((tmp_path/'runs').glob('*/scripts.json')).parent,'scripts.json')
+            assert len([j for j in jobs if j['name']=='restore_region'])==1
+            observations.append(True)
+            if healthy and len(observations)==2:
+                return {'region':'us-east-1','ok':True,'worker':None,'recovery':{'ok':True}}
+            return {'region':'us-east-1' if healthy and len(observations)>=3 else 'us-west-2',
+                    'ok':True,'worker':{'running':True},'recovery':{'ok':True}}
+        return original(base,path,**kwargs)
+    monkeypatch.setattr(runner,'request_json',request)
+    result=run_one(config(tmp_path,service_url=api_server.url,cleanup_timeout_seconds=0.12),
+                   failure_mode='scripts',execute_scripts=True,allow_aws_changes=True,operator='Kamel')
+    jobs=read(result['output'],'scripts.json')
+    assert bool(result['cleanupConfirmed']) is healthy
+    assert len([j for j in jobs if j['name']=='restore_region'])==(2 if healthy else 1)
+    assert observations
+    assert jobs[2]['command'][2:]==['A']
+
+
+def test_restoration_uses_script_default_instance_count(api_server,tmp_path,monkeypatch,fake_aws):
+    import experiments.orchestration as orchestration
+    import shutil
+    root=tmp_path/'repository';(root/'scripts').mkdir(parents=True)
+    for name in ('_region','fail_region','start_standby','restore_region'):
+        text=(ROOT/'scripts'/f'{name}.sh').read_text()
+        if name=='restore_region':text=text.replace('DEFAULT=1;', 'DEFAULT=2;')
+        (root/'scripts'/f'{name}.sh').write_text(text)
+    monkeypatch.setattr(orchestration,'ROOT',root)
+    monkeypatch.setenv('FAKE_API',api_server.url)
+    result=run_one(config(tmp_path,service_url=api_server.url),failure_mode='scripts',execute_scripts=True,
+                   allow_aws_changes=True,operator='Kamel')
+    assert result['valid'],result['errors']
+    calls=[json.loads(line) for line in fake_aws.read_text().splitlines()]
+    restore=[c for c in calls if 'update-auto-scaling-group' in c and 'agent-asg-use1' in c and '--desired-capacity' in c]
+    assert restore[-1][restore[-1].index('--desired-capacity')+1]=='2'

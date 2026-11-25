@@ -21,7 +21,7 @@ if __package__ in (None, ""):
 from agent.events import log_event
 from experiments.config import load_config
 from experiments.local_api import LocalAPI
-from experiments.metrics import calculate, canonical, read_events, read_json, read_probes, timestamp, write_results
+from experiments.metrics import calculate, correlate_recoveries, canonical, read_events, read_json, read_probes, timestamp, write_results
 from experiments.probe import health_url
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,7 +137,9 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     (output / 'manual.stderr').touch()
     commands = {
         'S1': ['bash scripts/fail_region.sh A', 'bash scripts/start_standby.sh B 1'],
-        'cleanup': ['bash scripts/restore_region.sh A', f"bash scripts/restore_region.sh B {1 if config['setup'] == 'C' else 0}"],
+        'cleanup': ['bash scripts/restore_region.sh A', 'Wait for healthy /region-health on the failover domain in us-east-1', f"bash scripts/restore_region.sh B {1 if config['setup'] == 'C' else 0}"],
+        'slowDown': dict(region=config['regions']['A'], parameter='/agents/slow-down-ms', requiredMilliseconds=3000,
+                         instructions='Kamel verifies/sets this before S1; runner never changes it'),
         'S0': dict(parameter='/agents/crash-point', value=f"{failure.get('crash_point')}:{tickets[0]['taskId']}:{failure.get('iteration', 2)}",
                    reset='none', cacheSeconds=config.get('s0_cache_seconds', 6)),
     }
@@ -371,10 +373,26 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                         cleanup_ok = scripts.wait(scripts.start('s0_reset', [config['regions']['A'], 'none']))
                     else:
                         cleanup_ok = scripts.wait(scripts.start('restore_region', ['A']))
+                        confirmed_a = dry_run
+                        cleanup_deadline = time.monotonic() + config.get('cleanup_timeout_seconds', 660)
+                        while cleanup_ok and not confirmed_a and time.monotonic() < cleanup_deadline:
+                            try:
+                                response = request_json(base, '/region-health', timeout=min(config['request_timeout_seconds'], max(0.001, cleanup_deadline-time.monotonic())))
+                                save('cleanup-health.json', dict(timestamp=utc(), response=response))
+                                confirmed_a = (response.get('region') == config['regions']['A'] and response.get('ok') is True
+                                               and isinstance(response.get('worker'), dict)
+                                               and isinstance(response.get('recovery'), dict)
+                                               and response.get('worker', {}).get('running') is True
+                                               and response.get('recovery', {}).get('ok') is True)
+                            except RuntimeError as exc:
+                                transient_errors.append(dict(timestamp=utc(), path='/region-health', phase='cleanup', error=str(exc)))
+                            if not confirmed_a:
+                                time.sleep(min(config['poll_interval_seconds'], max(0, cleanup_deadline-time.monotonic())))
+                        cleanup_ok = cleanup_ok and confirmed_a
                         if cleanup_ok:
                             cleanup_ok = scripts.wait(scripts.start('restore_region', ['B', '1' if config['setup'] == 'C' else '0']))
                         else:
-                            errors.append('restore A failed; B intentionally left available for operator recovery')
+                            errors.append('restore A failed or failover-domain A health unconfirmed; B intentionally left available for operator recovery')
                     if not cleanup_ok:
                         errors.append('cleanup failed; operator action required')
                 except (OSError, RuntimeError, KeyboardInterrupt) as exc:
@@ -446,6 +464,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     # Preserve confirmed timestamps; only the availability window starts earlier.
     events = [e for e in collector.events if e['eventType'] not in ('failure_injected', 'run_started', 'run_finished')]
     events += collector.failures(accepted) + client_events
+    events = correlate_recoveries(events)
     (output / 'events.jsonl').write_text(''.join(json.dumps(e, allow_nan=False) + '\n' for e in events))
     probes, probe_issues = read_probes(output / 'probe.csv' if probe else None)
     issues += probe_issues + list(dict.fromkeys(collector.issues)) + [e for e in errors if 'event collection failed' in e]
