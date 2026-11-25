@@ -121,6 +121,9 @@ assert rh.get("setup") == "B", f"region A runs setup {rh.get('setup')}: S2/S3 ne
 assert st["counts"].get("NEW", 0) == 0 and st["counts"].get("RUNNING", 0) == 0, "other tasks are in flight"
 assert desired("us-west-2") == 0, "region B is not at its standby size (0)"
 assert all(task("us-east-1", t) is None for t in ids), "task IDs already used: pick a new run name"
+# slow_region.sh runs fail_region.sh directly (s3-r1 lost its failure step to a missing +x).
+assert all(os.access(os.path.join(HERE, f), os.X_OK) for f in ("fail_region.sh", "slow_region.sh")), \
+    "scripts/*.sh are not executable: chmod +x scripts/*.sh"
 
 touched = False
 sampling = threading.Thread(target=sampler, daemon=True)
