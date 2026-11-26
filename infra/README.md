@@ -65,6 +65,8 @@ In `scripts/`, run from the repo root with `AWS_PROFILE=durable`. Each prints JS
 
 In `deploy.auto.tfvars`: `experiment_setup` ("A", "B" or "C", passed to the service as `SETUP`) and `b_desired` (0 cold, 1 warm). Setup C is `experiment_setup = "C"` and `b_desired = 1`, which rolls both regions. Running costs per setup: `docs/cost.md`.
 
+`model_mode` (`"stub"` or `"bedrock"`, passed as `MODEL_MODE`) picks the agent's model in both regions. `bedrock` calls `amazon.nova-lite-v1:0` in each instance's own region (docs/bedrock.md). Like a setup change, it rolls both regions.
+
 While a region is failed, `terraform plan` shows the ALB security group and the ASG min size as changed. Restore before applying. (The suspended `AlarmNotification` process is ignored by Terraform, so it never shows.)
 
 ## Scaling
