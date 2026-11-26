@@ -97,7 +97,17 @@
     {taskId: "demo-payment-03", status: "NEW", iteration: 0},
     {taskId: "demo-policy-04", status: "FAILED", iteration: 1, ownerRegion: "us-east-1"}
   ]}};
-  const api = {normalize, mock, taskIds, manifest, load};
+  function batchSummary(text) {
+    if (typeof text !== 'string' || text.length > 1048576) throw new Error('Summary exceeds 1 MiB');
+    const value = JSON.parse(text);
+    const states = ['valid','invalid','incomplete','missing','unsupported','running'];
+    if (!object(value) || typeof value.simulation !== 'boolean' || !Array.isArray(value.rows) || value.rows.length > 1000) throw new Error('Expected batch-summary.json');
+    for (const row of value.rows) {
+      if (!object(row) || !['A','B','C'].includes(row.setup) || !['S0','S1','S2','S3'].includes(row.scenario) || !states.includes(row.status) || !object(row.metrics)) throw new Error('Invalid batch row');
+    }
+    return value;
+  }
+  const api = {normalize, mock, taskIds, manifest, load, batchSummary};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DashboardData = api;
 })(globalThis);

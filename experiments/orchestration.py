@@ -41,7 +41,7 @@ class EventCollector:
             return
         if original_run in (None, '') and task is None and not scoped:
             return  # unlabelled global records in a shared worker log cannot be joined
-        if original_run != self.run_id and task is None and not str(kind).startswith(('failure_', 'standby_', 'region_restore', 's0_armed', 'cleanup_confirmed')):
+        if original_run != self.run_id and task is None and not str(kind).startswith(('failure_', 'standby_', 'region_restore', 'slow_', 's0_armed', 'clean_start_confirmed', 'cleanup_confirmed')):
             return
         if 'event' in record and 'eventType' in record and record['event'] != kind:
             raise ValueError('conflicting event aliases')
@@ -167,12 +167,12 @@ class Scripts:
         self.save()
 
     def start(self, name, args):
-        if name not in ('fail_region', 'start_standby', 'restore_region', 's0_arm', 's0_reset'):
+        if name not in ('fail_region', 'start_standby', 'restore_region', 'slow_region', 's2_freeze', 's0_arm', 's0_reset'):
             raise ValueError('unapproved operation')
-        if name.startswith('s0_'):
-            from agent.loop import SSM_CRASH_PARAM
+        if name.startswith('s0_') or name == 's2_freeze':
+            from agent.loop import SSM_CRASH_PARAM, SSM_SLOW_PARAM
             region, value = args
-            command = ['aws', '--region', region, 'ssm', 'put-parameter', '--name', SSM_CRASH_PARAM,
+            command = ['aws', '--region', region, 'ssm', 'put-parameter', '--name', SSM_SLOW_PARAM if name == 's2_freeze' else SSM_CRASH_PARAM,
                        '--type', 'String', '--overwrite', '--value', value]
         else:
             command = ['bash', str(ROOT / 'scripts' / (name + '.sh')), *args]
@@ -183,7 +183,7 @@ class Scripts:
         self.jobs.append(job)
         env = dict(os.environ, RUN_ID=self.run_id, SCENARIO=self.scenario, DRY_RUN='1' if self.dry_run else '0')
         with open(job['stdout'], 'wb') as stdout, open(job['stderr'], 'wb') as stderr:
-            if self.dry_run and name.startswith('s0_'):
+            if self.dry_run and (name.startswith('s0_') or name == 's2_freeze'):
                 job.update(returncode=0, finishedAt=utc(), dryRun=True)
             else:
                 try:
@@ -237,7 +237,7 @@ class Scripts:
 
     def paths(self):
         # SSM put-parameter returns a JSON summary, not an event stream.
-        return [job['stdout'] for job in self.jobs if not job['name'].startswith('s0_')]
+        return [job['stdout'] for job in self.jobs if not job['name'].startswith('s0_') and job['name'] != 's2_freeze']
 
 
 def timeline(probes, events, region_b=None):

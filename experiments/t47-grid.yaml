@@ -1,0 +1,13 @@
+version: 1
+setups: [C, B, A]
+# Planning proposal only: Ahmed must reconfirm counts before live batches.
+counts: {S1: 5, S2: 3, S3: 3}
+offline_dataset: t47-offline.jsonl
+slow_seconds: 90
+slow_ms: 40000
+# Explicit comparison configuration, NOT an observation of AWS. Kamel confirms
+# actual targets/max before each batch and each run. Edit before creating a grid.
+topology:
+  C: {A: 2, B: 1, maxInstances: 4}
+  B: {A: 2, B: 0, maxInstances: 4}
+  A: {A: 2, B: 0, maxInstances: 4}

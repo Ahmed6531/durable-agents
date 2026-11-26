@@ -348,3 +348,9 @@ def test_probe_window_cannot_begin_after_failure_confirmation():
     failure['details']['probeWindowStart']=(timestamp(failure['timestamp'])+timedelta(seconds=1)).isoformat()
     result=calculate(events,probes)['runs']['recovery']
     assert 'probeWindowStart' in result['error']
+
+
+def test_completed_tasks_without_execution_logs_do_not_prove_zero_work_lost():
+    events, probes = fixture()
+    events = [e for e in events if e['eventType'] not in ('iteration_started', 'iteration_completed', 'task_resumed')]
+    assert metrics(events, probes)['work_lost']['value'] == {'iterations': None, 'seconds': None}

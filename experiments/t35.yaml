@@ -10,7 +10,7 @@ model_mode: stub
 regions:
   A: us-east-1
   B: us-west-2
-service_url: https://durable-agents.click
+service_url: http://durable-agents.click
 probe:
   interval_seconds: 1
   timeout_seconds: 2

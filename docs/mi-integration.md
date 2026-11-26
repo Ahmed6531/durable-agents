@@ -107,13 +107,13 @@ not his experiment's authoritative trace. Use its own run ID and directory:
 
 ```sh
 PROBE_ID="readonly-$(date -u +%Y%m%dT%H%M%SZ)"
-python experiments/probe.py --url https://durable-agents.click --interval 1 --duration 600 --timeout 2 --run-id "$PROBE_ID" --output "results/$PROBE_ID/probe.csv"
+python experiments/probe.py --url http://durable-agents.click --interval 1 --duration 600 --timeout 2 --run-id "$PROBE_ID" --output "results/$PROBE_ID/probe.csv"
 ```
 
 **Dashboard, after coordination.** Starts in mock mode; select HTTP API for reads:
 
 ```sh
-python dashboard/serve.py --api https://durable-agents.click --port 8080
+python dashboard/serve.py --api http://durable-agents.click --port 8080
 ```
 
 Open `http://127.0.0.1:8080`. Default is one second **after the preceding cycle
@@ -179,7 +179,7 @@ from experiments.run_experiment import request_json
 end = time.monotonic() + 660
 while time.monotonic() < end:
     try:
-        h = request_json('https://durable-agents.click', '/region-health', timeout=2)
+        h = request_json('http://durable-agents.click', '/region-health', timeout=2)
         if (h.get('ok') is True and h.get('region') == 'us-east-1'
                 and isinstance(h.get('worker'), dict) and h['worker'].get('running') is True
                 and isinstance(h.get('recovery'), dict) and h['recovery'].get('ok') is True):

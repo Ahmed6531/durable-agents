@@ -1,4 +1,4 @@
-"""S0/S1 HTTP experiments. Live failures default to manual operator coordination."""
+"""S0–S3 HTTP experiments. Live failures default to manual operator coordination."""
 import argparse
 import contextlib
 import hashlib
@@ -72,7 +72,8 @@ def load_dataset(path):
 
 def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0,
             failure_mode='manual', execute_scripts=False, allow_aws_changes=False,
-            operator=None, dry_run=False, manual_events=None):
+            operator=None, dry_run=False, manual_events=None, check_outcomes=False,
+            cost_rates=None, run_id=None):
     from experiments.orchestration import EventCollector, Scripts, duplicate_evidence, timeline, utc
     import os
     import re
@@ -81,20 +82,28 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     tickets, dataset_hash = load_dataset(config['dataset'])
     failure = config['failure']
     inject = failure['trigger'] != 'none'
+    if cost_rates is not None:
+        from experiments.evidence import validate_cost_rates
+        validate_cost_rates(cost_rates, config)
+    if cost_rates is not None and cost_file:
+        raise ValueError('use allocated cost rates OR imported cost events, never both')
     dry_run = dry_run or os.environ.get('DRY_RUN') == '1'
     if failure_mode not in ('manual', 'scripts'):
         raise ValueError('failure_mode must be manual or scripts')
-    if not local and inject and config['scenario'] not in ('S0', 'S1'):
-        raise ValueError('live failure orchestration supports S0/S1 only')
+    if inject and not local and config['scenario'] == 'S3' and failure.get('slow_seconds', 0) <= 0:
+        raise ValueError('live S3 requires a positive slow_seconds observation window')
+    if inject and config['scenario'] == 'S2' and config['setup'] == 'A':
+        raise ValueError('S2/setup A is unsupported: no intermediate checkpoint exists')
     if not local and inject and ((config['scenario'] == 'S0' and failure['trigger'] != 'crash_point')
-                                or (config['scenario'] == 'S1' and failure['trigger'] != 'after_seconds')):
-        raise ValueError('live S0 requires crash_point; live S1 requires after_seconds')
+                                or (config['scenario'] in ('S1', 'S3') and failure['trigger'] != 'after_seconds')
+                                or (config['scenario'] == 'S2' and failure['trigger'] != 'after_checkpoint')):
+        raise ValueError('S0 requires crash_point, S1/S3 after_seconds, S2 after_checkpoint')
     if failure_mode == 'scripts' and (not execute_scripts or (not dry_run and not allow_aws_changes)):
         raise ValueError('script mode requires --execute-scripts and, unless dry-run, --allow-aws-changes')
-    if failure_mode == 'scripts' and not dry_run and config['scenario'] == 'S1' and operator != 'Kamel':
-        raise ValueError('only Kamel is authorized for live S1 scripts (--operator Kamel)')
-    if not local and inject and config['scenario'] == 'S1' and config['regions'] != {'A': 'us-east-1', 'B': 'us-west-2'}:
-        raise ValueError('repository S1 scripts fix A=us-east-1 and B=us-west-2; configuration must agree')
+    if failure_mode == 'scripts' and not dry_run and config['scenario'] != 'S0' and operator != 'Kamel':
+        raise ValueError('only Kamel is authorized for live regional scripts (--operator Kamel)')
+    if not local and inject and config['scenario'] != 'S0' and config['regions'] != {'A': 'us-east-1', 'B': 'us-west-2'}:
+        raise ValueError('repository regional scripts fix A=us-east-1 and B=us-west-2; configuration must agree')
     if local and failure_mode != 'manual':
         raise ValueError('--local uses synthetic failures, never scripts')
     if dry_run and failure_mode != 'scripts':
@@ -107,7 +116,9 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
         raise ValueError('dataset taskIds must match the real service task ID syntax')
     if manual_events and Path(manual_events).exists() and Path(manual_events).stat().st_size:
         raise ValueError('manual event file must be empty and unique to this run')
-    run_id = f"{config['scenario'].lower()}-{config['setup'].lower()}-{uuid.uuid4().hex[:12]}"
+    run_id = run_id or f"{config['scenario'].lower()}-{config['setup'].lower()}-{uuid.uuid4().hex[:12]}"
+    if not isinstance(run_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', run_id):
+        raise ValueError('run_id must contain only letters, digits, underscores or hyphens')
     tickets = [dict(t, sourceTaskId=t['taskId'], taskId=f"{run_id}-{t['taskId']}") for t in tickets]
     expected = {t['taskId']: t for t in tickets}
     output = Path(config['output_dir']) / run_id
@@ -136,12 +147,16 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     manual_path.touch(exist_ok=True)
     (output / 'manual.stderr').touch()
     commands = {
-        'S1': ['bash scripts/fail_region.sh A', 'bash scripts/start_standby.sh B 1'],
+        'S1': ['bash scripts/fail_region.sh A'] + (['bash scripts/start_standby.sh B 1'] if config['setup'] != 'C' else []),
         'cleanup': ['bash scripts/restore_region.sh A', 'Wait for healthy /region-health on the failover domain in us-east-1', f"bash scripts/restore_region.sh B {1 if config['setup'] == 'C' else 0}"],
         'slowDown': dict(region=config['regions']['A'], parameter='/agents/slow-down-ms', requiredMilliseconds=3000,
                          instructions='Kamel verifies/sets this before S1; runner never changes it'),
         'S0': dict(parameter='/agents/crash-point', value=f"{failure.get('crash_point')}:{tickets[0]['taskId']}:{failure.get('iteration', 2)}",
                    reset='none', cacheSeconds=config.get('s0_cache_seconds', 6)),
+        'S2': dict(minimumIteration=failure.get('iteration', 2), freezeMilliseconds=300000,
+                   instructions='After readiness, observe a new checkpoint; Kamel paces/freezes A and fails it. HTTP polling is approximate, not an exact crash hook.'),
+        'S3': dict(slowMilliseconds=failure.get('slow_ms', 40000), slowSeconds=failure.get('slow_seconds', 0),
+                   instructions='Kamel confirms pacing applied, then slow_region.sh; start cold B at failure_injection_started, not at slow-phase start.'),
     }
     save('coordination.json', dict(runId=run_id, scenario=config['scenario'], operator=operator,
          eventsFile=str(manual_path), stderrFile=str(output / 'manual.stderr'), ready=False, commands=commands,
@@ -158,6 +173,8 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     deadline = time.monotonic() + config['task_timeout_seconds']
     launch_started, operation_started, cleanup_ok, observed_b = False, False, not inject or local or dry_run, False
     transient_errors = []
+    checkpoint_baseline, slow_started = {}, None
+    sampled_at = 0
     def ingest(final=False):
         scripts.poll()
         collector.poll([*paths, *scripts.paths()], final=final, scoped_paths=[manual_path, *scripts.paths()])
@@ -171,6 +188,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     with contextlib.ExitStack() as cleanup:
         if local:
             server = LocalAPI(regions=config['regions'])
+            server.progress_checkpoints = config['scenario'] == 'S2'
             cleanup.callback(server.server_close)
             thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': 0.01})
             thread.start()
@@ -203,11 +221,16 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
         try:
             if dry_run:
                 # No API calls, task submissions or SSM writes in dry-run.
-                if config['scenario'] == 'S1':
+                if config['scenario'] in ('S1', 'S2'):
+                    if config['scenario'] == 'S2':
+                        scripts.start('s2_freeze', [config['regions']['A'], '300000'])
                     scripts.start('fail_region', ['A'])
-                    scripts.start('start_standby', ['B', '1'])
+                    if config['setup'] != 'C':
+                        scripts.start('start_standby', ['B', '1'])
                 elif config['scenario'] == 'S0':
                     scripts.start('s0_arm', [config['regions']['A'], commands['S0']['value']])
+                elif config['scenario'] == 'S3':
+                    scripts.start('slow_region', ['A', str(failure.get('slow_ms', 40000)), str(failure['slow_seconds'])])
                 else:
                     raise ValueError('dry-run supports S0/S1')
                 for job in list(scripts.jobs):
@@ -229,6 +252,38 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                 save('service-health.json', service_health)
                 if config.get('expected_app_version') and (not service_health or service_health.get('appVersion') != config['expected_app_version']):
                     raise RuntimeError('deployed appVersion does not match expected_app_version; no tasks submitted')
+                from urllib.parse import urlsplit
+                real_target = not local and not simulation and urlsplit(base).hostname not in ('127.0.0.1', 'localhost', '::1')
+                if real_target:
+                    from experiments.batch import confirmation, topology_for
+                    topology = config.get('expected_topology')
+                    topology_for({'topology': {config['setup']: topology}}, config['setup'])
+                    if not config.get('expected_app_version'):
+                        raise RuntimeError('real runs require an expected deployment version before submission')
+                    requested = config.get('preflight_requested_at') or utc()
+                    save('preflight.json', dict(requestedAt=requested, setup=config['setup'], expectedTopology=topology,
+                                               expectedAppVersion=config['expected_app_version'], ready=False))
+                    approved = config.get('operator_preflight')
+                    if approved is None:
+                        wait_until(lambda: any(e['eventType'] == 'clean_start_confirmed' for e in collector.events), 'fresh clean-start confirmation')
+                        approved = next(e for e in reversed(collector.events) if e['eventType'] == 'clean_start_confirmed')
+                        approved = dict(approved, operator=approved['details'].get('operator'), setup=approved['details'].get('setup'))
+                    confirmation([approved], 'clean_start_confirmed', requested, setup=config['setup'],
+                                 expected_version=config['expected_app_version'], topology=topology)
+                    service_health = read('/region-health')
+                    if (not service_health or service_health.get('region') != config['regions']['A']
+                            or service_health.get('appVersion') != config['expected_app_version']
+                            or service_health.get('setup') != config['setup'] or service_health.get('ok') is not True
+                            or not isinstance(service_health.get('worker'), dict)
+                            or not isinstance(service_health.get('recovery'), dict)
+                            or service_health['worker'].get('running') is not True
+                            or service_health['recovery'].get('ok') is not True):
+                        raise RuntimeError('deployment/setup/A health preflight failed; no tasks submitted')
+                    status_before = read('/status')
+                    if not status_before or any(status_before.get('counts', {}).get(s) != 0 for s in ('NEW', 'RUNNING')):
+                        raise RuntimeError('unconfirmed idle service before submission')
+                    save('preflight.json', dict(requestedAt=requested, confirmation=approved, health=service_health,
+                                               topology=topology, ready=True, topologySource='Kamel attestation; not independently queried'))
                 start_probe()  # observe submissions, arming and outage; never start after injection
                 if inject and not local and config['scenario'] == 'S0':
                     operation_started = True
@@ -268,6 +323,28 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
             started = time.monotonic()
             while not dry_run and accepted and time.monotonic() < deadline:
                 ingest()
+                if config.get('regional_urls') and time.monotonic() - sampled_at >= config.get('sample_interval_seconds', 1):
+                    sampled_at = time.monotonic()
+                    for letter, regional_base in config['regional_urls'].items():
+                        replica = config['regions'][letter]
+                        try:
+                            remaining = deadline - time.monotonic()
+                            if remaining <= 0:
+                                break
+                            rh = request_json(regional_base, '/region-health', timeout=min(config['request_timeout_seconds'], remaining))
+                            if rh.get('region') != replica or rh.get('setup') != config['setup'] or (config.get('expected_app_version') and rh.get('appVersion') != config['expected_app_version']):
+                                errors.append('regional sample deployment/setup mismatch; comparison invalid')
+                                raise RuntimeError('regional sample deployment/setup mismatch')
+                            for task_id in accepted:
+                                remaining = deadline - time.monotonic()
+                                if remaining <= 0:
+                                    break
+                                observed = request_json(regional_base, '/tasks/' + quote(task_id, safe=''), timeout=min(config['request_timeout_seconds'], remaining))
+                                with (output / 'samples.jsonl').open('a') as samples:
+                                    samples.write(json.dumps(dict(ts=time.time(), replica=replica, source='regional API',
+                                        **{k:observed.get(k) for k in ('taskId','status','iteration','version','ownerRegion','leaseEpoch')})) + '\n')
+                        except RuntimeError as exc:
+                            transient_errors.append(dict(timestamp=utc(), phase='sampling', replica=replica, error=str(exc)))
                 current_status = read('/status')
                 if current_status is not None:
                     statuses.append(dict(timestamp=utc(), response=current_status))
@@ -286,6 +363,11 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                              observedIteration=task.get('iteration'), leaseEpoch=task.get('leaseEpoch'), version=task.get('version'),
                              source='GET /tasks/{id}; observation, not proof of resume')
                     tasks[task_id] = task
+                    if config['scenario'] in ('S2', 'S3'):
+                        with (output / 'samples.jsonl').open('a') as samples:
+                            samples.write(json.dumps(dict(ts=time.time(), taskId=task_id,
+                                replica=None, respondingRegion=(current_status or {}).get('region'),
+                                source='HTTP domain observation; replica attribution unavailable', **{k: task.get(k) for k in observed_fields})) + '\n')
                     if task['status'] == 'RUNNING':
                         running.add(task_id)
                     if task['status'] == 'DONE' and task_id not in start_done:
@@ -299,9 +381,22 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                     if task['status'] == 'FAILED' and task_id not in failed_tasks:
                         failed_tasks.add(task_id)
                         emit('task_failed', task=task_id, region=task.get('ownerRegion'), error=task.get('error', 'API marked FAILED'))
-                ready = bool(accepted) and running >= set(accepted) and not start_done and not failed_tasks
-                trigger_delay = failure.get('after_seconds', 0) + (failure.get('slow_seconds', 0) if config['scenario'] == 'S3' else 0)
-                if inject and ready and not launch_started and time.monotonic() - started >= trigger_delay:
+                minimum = config.get('minimum_running', 1 if config['setup'] == 'A' else len(accepted))
+                ready = bool(accepted) and len(running) >= minimum and not start_done and not failed_tasks
+                checkpoint_ready = config['scenario'] != 'S2'
+                if config['scenario'] == 'S2' and ready:
+                    if not checkpoint_baseline:
+                        checkpoint_baseline = {tid: t.get('iteration') for tid, t in tasks.items()}
+                    checkpoint_ready = any(type(t.get('iteration')) is int and type(checkpoint_baseline.get(tid)) is int
+                        and t['iteration'] >= failure.get('iteration', 2) and t['iteration'] > checkpoint_baseline[tid]
+                        for tid, t in tasks.items())
+                if config['scenario'] == 'S3' and ready and slow_started is None:
+                    slow_started = time.monotonic()
+                    emit('slow_phase_ready', slowMilliseconds=failure.get('slow_ms', 40000), slowSeconds=failure.get('slow_seconds', 0))
+                trigger_delay = failure.get('after_seconds', 0)
+                if config['scenario'] == 'S3' and local:
+                    checkpoint_ready = slow_started is not None and time.monotonic() - slow_started >= failure.get('slow_seconds', 0)
+                if inject and ready and checkpoint_ready and not launch_started and time.monotonic() - started >= trigger_delay:
                     launch_started = True
                     collector.affected_task_ids = list(accepted)
                     plan = read_json((output / 'coordination.json').read_text())
@@ -316,27 +411,44 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                         emit('failure_injected', failureId='local-failure', mechanism='synthetic_availability_only',
                              affectedRegions=[config['regions']['A']], affectedTaskIds=list(accepted))
                         failure_sent = True
-                    elif inject and config['scenario'] == 'S1' and failure_mode == 'scripts':
+                    elif inject and config['scenario'] in ('S1', 'S2') and failure_mode == 'scripts':
                         operation_started = True
+                        if config['scenario'] == 'S2':
+                            emit('checkpoint_trigger_observed', iterations={tid:t.get('iteration') for tid,t in tasks.items()},
+                                 basis='HTTP checkpoint pointer increase; Kamel must confirm the actual failure window')
+                            if not scripts.wait(scripts.start('s2_freeze', [config['regions']['A'], '300000'])):
+                                raise RuntimeError('S2 pacing freeze failed; operator cleanup required')
+                            fresh = {tid: read('/tasks/' + quote(tid, safe='')) for tid in accepted}
+                            save('injection-task-snapshot.json', dict(timestamp=utc(), tasks=fresh))
+                            if not all(t and t.get('status') == 'RUNNING' for t in fresh.values()):
+                                raise RuntimeError('S2 tasks no longer confirmed RUNNING before failure; operator cleanup required')
                         scripts.start('fail_region', ['A'])
-                        scripts.start('start_standby', ['B', '1'])  # fail script waits; do not wait before booting B
+                        if config['setup'] != 'C':
+                            scripts.start('start_standby', ['B', '1'])  # cold standby starts immediately
+                    elif inject and config['scenario'] == 'S3' and failure_mode == 'scripts':
+                        operation_started = True
+                        scripts.start('slow_region', ['A', str(failure.get('slow_ms', 40000)), str(failure['slow_seconds'])])
+                if config['scenario'] == 'S3' and failure_mode == 'scripts' and config['setup'] != 'C' and collector.starts:
+                    if not any(j['name'] == 'start_standby' for j in scripts.jobs):
+                        scripts.start('start_standby', ['B', '1'])
                 failure_sent = failure_sent or bool(collector.failures(accepted))
                 terminal = len(tasks) == len(accepted) and all(t['status'] in ('DONE', 'FAILED') for t in tasks.values())
-                if inject and config['scenario'] == 'S1' and failure_sent and terminal:
+                if inject and config['scenario'] != 'S0' and failure_sent and terminal:
                     rows, _ = read_probes(output / 'probe.csv')
                     failures = collector.failures(accepted)
                     failure_at = failures[0]['details'].get('probeWindowStart', failures[0]['timestamp']) if failures else next(e['timestamp'] for e in read_events([event_path])[0] if e['eventType'] == 'failure_injected')
                     failed = [r for r in rows if r['success'] == 'false' and timestamp(r['timestamp']) >= timestamp(failure_at)]
-                    observed_b = bool(failed) and any(r['success'] == 'true' and r['region'] == config['regions']['B']
-                                                     and timestamp(r['completedAt']) >= timestamp(failed[0]['timestamp']) for r in rows)
-                if terminal and (not inject or (failure_sent and (config['scenario'] != 'S1' or observed_b))):
+                    availability_boundary = failure_at if config['setup'] == 'C' else failed[0]['timestamp'] if failed else None
+                    observed_b = availability_boundary is not None and any(r['success'] == 'true' and r['region'] == config['regions']['B']
+                                                     and timestamp(r['completedAt']) >= timestamp(availability_boundary) for r in rows)
+                if terminal and (not inject or (failure_sent and (config['scenario'] == 'S0' or observed_b))):
                     break
                 time.sleep(min(config['poll_interval_seconds'], max(0, deadline - time.monotonic())))
             if not dry_run and (not accepted or len(tasks) != len(accepted) or any(t['status'] not in ('DONE', 'FAILED') for t in tasks.values())):
                 errors.append('no accepted tasks or observation timeout with unfinished tasks')
             if inject and not dry_run and not failure_sent:
                 errors.append('failure trigger not reached or no correlated failure confirmation')
-            if inject and not dry_run and config['scenario'] == 'S1' and failure_sent and not observed_b:
+            if inject and not dry_run and config['scenario'] != 'S0' and failure_sent and not observed_b:
                 errors.append('no first failed probe followed by a successful B response within observation deadline')
         except (RuntimeError, OSError, ValueError, KeyboardInterrupt) as exc:
             errors.append('interrupted' if isinstance(exc, KeyboardInterrupt) else str(exc))
@@ -419,6 +531,9 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                     scripts.stop(job)
                     errors.append(f"unfinished command stopped: {job['name']}; operator must verify state")
             ingest(final=True)
+            if config.get('expected_topology') and any(e['eventType'] == 'topology_observed'
+                    and e['details'].get('topology') != config['expected_topology'] for e in collector.events):
+                errors.append('topology changed during run; comparison invalid')
             if inject and not local and not dry_run and config['scenario'] == 'S0':
                 target = tickets[0]['taskId']
                 matching = [e for e in collector.events if e['eventType'] == 'failure_injected'
@@ -426,17 +541,25 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                             and e['details'].get('crashPoint') == failure['crash_point']]
                 if not matching:
                     errors.append('no worker crash evidence matching the targeted S0 task, point and iteration')
-            if inject and not local and not dry_run and config['scenario'] == 'S1':
+            if inject and not local and not dry_run and config['scenario'] != 'S0':
                 plan = read_json((output / 'coordination.json').read_text())
                 if collector.starts and (not plan['ready'] or any(timestamp(e['timestamp']) < timestamp(plan['readyAt']) for e in collector.starts.values())):
-                    errors.append('S1 failure started before all submitted tasks were observed RUNNING')
+                    errors.append(f"{config['scenario']} failure started before all submitted tasks were observed RUNNING")
                 client_observations, _ = read_events([event_path])
                 for start in collector.starts.values():
                     terminal_before = {e['taskId'] for e in client_observations
                                        if e['eventType'] in ('task_done', 'task_failed')
                                        and timestamp(e['timestamp']) <= timestamp(start['timestamp'])}
                     if accepted and set(accepted) <= terminal_before:
-                        errors.append('S1 failure began after all accepted tasks were already observed terminal')
+                        errors.append(f"{config['scenario']} failure began after all accepted tasks were already observed terminal")
+                if config['scenario'] == 'S3' and collector.starts:
+                    slow = [e for e in collector.events if e['eventType'] == 'slow_started']
+                    for start in collector.starts.values():
+                        eligible = [e for e in slow if timestamp(e['timestamp']) >= timestamp(plan['readyAt'])
+                                    and (timestamp(start['timestamp']) - timestamp(e['timestamp'])).total_seconds() >= failure.get('slow_seconds', 0)
+                                    and str(e['details'].get('slowMs')) == str(failure.get('slow_ms', 40000))]
+                        if not eligible:
+                            errors.append('S3 failure lacks matching slow_started and completed slow interval evidence')
             if not manifest_written:
                 emit('run_started', taskIds=accepted, scenario=config['scenario'], setup=config['setup'], regions=config['regions'], simulation=simulation)
             script_errors = [j['name'] for j in scripts.jobs if j['returncode'] != 0 or j['timedOut']]
@@ -458,17 +581,43 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
         except KeyboardInterrupt:
             errors.append('interrupted during raw event collection')
             break
+    from experiments.evidence import outcome_check, allocated_cost
+    checker = outcome_check(output, output / 'dataset.jsonl', run_id + '-', execute=check_outcomes and not local and not dry_run and bool(accepted),
+                            region=config['regions']['A'])
+    if check_outcomes and not local and checker['status'] != 'valid':
+        errors.append('outcome checker ' + checker['status'] + ': ' + str(checker.get('reason')))
+    if check_outcomes and not local and set(checker.get('taskIds', [])) != set(accepted):
+        errors.append('outcome checker task set differs from the accepted manifest')
+    if config.get('require_correct_outcomes') or config['scenario'] in ('S2', 'S3'):
+        if not accepted or any(tid not in tasks or tasks[tid].get('status') != 'DONE'
+                or 'expectedOutcome' not in expected[tid] or 'actualOutcome' not in tasks[tid]
+                or (not local and tasks[tid].get('outcomeEvidenceComplete') is not True)
+                or canonical(expected[tid]['expectedOutcome']) != canonical(tasks[tid]['actualOutcome']) for tid in accepted):
+            errors.append('incomplete, unverified or incorrect task outcomes')
     emit('run_finished', valid=not errors, invalidReason='; '.join(errors) or None,
          observationEnd=observation_end, collectionComplete=not errors, auditCoverage={}, simulation=simulation, dryRun=dry_run)
     client_events, issues = read_events([event_path])
     # Preserve confirmed timestamps; only the availability window starts earlier.
     events = [e for e in collector.events if e['eventType'] not in ('failure_injected', 'run_started', 'run_finished')]
     events += collector.failures(accepted) + client_events
+    if cost_rates:
+        try:
+            start = next(e['timestamp'] for e in client_events if e['eventType'] == 'run_started')
+            allocation = allocated_cost(cost_rates, config, run_id, start, observation_end)
+            allocation['details']['allocatedUsdPerAcceptedTask'] = allocation['details']['amountUsd'] / len(accepted) if accepted else None
+            correct = sum(t.get('status') == 'DONE' and (local or t.get('outcomeEvidenceComplete') is True)
+                          and 'expectedOutcome' in expected[tid] and 'actualOutcome' in t
+                          and canonical(expected[tid]['expectedOutcome']) == canonical(t['actualOutcome']) for tid,t in tasks.items())
+            allocation['details']['allocatedUsdPerVerifiedCorrectTask'] = allocation['details']['amountUsd'] / correct if correct else None
+            events.append(allocation)
+            save('cost-allocation.json', allocation)
+        except (ValueError, KeyError, StopIteration) as exc:
+            errors.append('invalid cost allocation: ' + str(exc))
     events = correlate_recoveries(events)
     (output / 'events.jsonl').write_text(''.join(json.dumps(e, allow_nan=False) + '\n' for e in events))
     probes, probe_issues = read_probes(output / 'probe.csv' if probe else None)
     issues += probe_issues + list(dict.fromkeys(collector.issues)) + [e for e in errors if 'event collection failed' in e]
-    result = calculate(events, probes, config, issues)
+    result = calculate(events, probes, config, issues + [e for e in errors if e.startswith('invalid cost allocation')])
     write_results(result, output / 'metrics.json')
     save('timeline.json', timeline(probes, events, config['regions']['B']))
     save('duplicate-evidence.json', duplicate_evidence(snapshots, events, set(accepted)))
@@ -504,12 +653,60 @@ def main(argv=None):
     parser.add_argument('--expected-app-version', help='require /region-health appVersion before any submission')
     parser.add_argument('--crash-point', choices=('before_intent', 'after_intent', 'after_tool', 'before_checkpoint'))
     parser.add_argument('--crash-iteration', type=int, default=2)
+    parser.add_argument('--grid', help='version 1 grid YAML; uses this same runner for every cell')
+    parser.add_argument('--plan', action='store_true', help='write grid ledger and summary without network calls')
+    parser.add_argument('--offline-grid', action='store_true', help='fully offline synthetic one-run-per-applicable-cell grid')
+    parser.add_argument('--resume', action='store_true', help='continue an existing grid without overwriting artifacts')
+    parser.add_argument('--batch', choices=('C', 'B', 'A'), help='execute only this setup batch, respecting C→B→A')
+    parser.add_argument('--setups', nargs='+', choices=('A', 'B', 'C'), help='select grid setup scope at creation')
+    parser.add_argument('--scenarios', nargs='+', choices=('S0', 'S1', 'S2', 'S3'), help='select grid scenario scope at creation')
+    parser.add_argument('--confirmations', help='operator JSONL batch and per-run clean-start confirmations')
+    parser.add_argument('--retry-incomplete', action='store_true', help='explicitly retry invalid/incomplete slots with new run IDs')
+    parser.add_argument('--verify-outcomes', action='store_true', help='explicitly run the read-only AWS outcome checker after each real run')
+    parser.add_argument('--cost-rates', help='explicit JSON hourly allocations with source, topology and coverage')
+    parser.add_argument('--import-run', help='offline evidence manifest; never contacts a service or AWS')
     args = parser.parse_args(argv)
     try:
-        config = load_config(args.config or Path(__file__).with_name("local.yaml" if args.local else "example.yaml"),
+        from experiments.evidence import import_run
+        if args.import_run:
+            if not args.output_dir:
+                raise ValueError('--import-run requires a separate --output-dir')
+            result = import_run(args.import_run, args.output_dir)
+            print(json.dumps(result, indent=2))
+            return 0 if result['valid'] else 1
+        offline = args.local or args.offline_grid
+        config = load_config(args.config or Path(__file__).with_name("local.yaml" if offline else "example.yaml"),
                              scenario=args.scenario, setup=args.setup, runs=args.runs, service_url=args.url,
                              output_dir=args.output_dir, seed=args.seed, dataset=args.dataset,
                              expected_app_version=args.expected_app_version)
+        rates = read_json(Path(args.cost_rates).read_text()) if args.cost_rates else None
+        if args.grid:
+            from experiments.batch import load_grid, run_grid
+            if not args.output_dir:
+                raise ValueError('grid requires a dedicated --output-dir')
+            if args.failure_mode != 'manual' or args.execute_scripts or args.dry_run:
+                raise ValueError('grid uses manual coordination only; --offline-grid is the offline test mode')
+            if args.manual_events or args.crash_point or args.scenario or args.setup:
+                raise ValueError('grid uses --scenarios/--setups and per-run manual-events.jsonl, not single-run options')
+            grid = load_grid(args.grid)
+            if args.setups:
+                grid['setups'] = [s for s in ('C', 'B', 'A') if s in args.setups]
+            if args.scenarios:
+                grid['counts'] = {s: grid['counts'].get(s, 1) for s in args.scenarios}
+            if args.runs:
+                grid['counts'] = {s: args.runs for s in grid['counts']}
+            if args.offline_grid:
+                grid['counts'] = {s: 1 for s in grid['counts']}
+                if not args.dataset:
+                    config['dataset'] = grid['offline_dataset']
+            result = run_grid(grid, config, args.output_dir, offline=offline, plan=args.plan,
+                              resume=args.resume, setup_batch=args.batch, confirmations=args.confirmations,
+                              retry=args.retry_incomplete, outcome_checker=args.verify_outcomes, cost_rates=rates,
+                              event_files=args.events, cost_file=args.cost_events)
+            print(json.dumps(result['counts'], indent=2))
+            return 0 if args.plan or not (result['counts']['invalid'] or result['counts']['incomplete'] or result['counts']['missing']) else 1
+        if args.plan or args.offline_grid or args.resume or args.batch or args.confirmations or args.retry_incomplete or args.setups or args.scenarios:
+            raise ValueError('grid options require --grid')
         if args.crash_point:
             if config['scenario'] != 'S0' or args.crash_iteration < 0:
                 raise ValueError('--crash-point needs S0 and a nonnegative --crash-iteration')
@@ -519,7 +716,8 @@ def main(argv=None):
         summaries = [run_one(config, local=args.local, event_files=args.events, cost_file=args.cost_events, repetition=i,
                             failure_mode=args.failure_mode, execute_scripts=args.execute_scripts,
                             allow_aws_changes=args.allow_aws_changes, operator=args.operator,
-                            dry_run=args.dry_run, manual_events=args.manual_events)
+                             dry_run=args.dry_run, manual_events=args.manual_events,
+                             check_outcomes=args.verify_outcomes, cost_rates=rates)
                      for i in range(config["runs"])]
         print(json.dumps(summaries, indent=2))
         return 0 if all(s["valid"] for s in summaries) else 1

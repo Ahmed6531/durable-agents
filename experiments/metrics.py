@@ -344,7 +344,7 @@ def calculate_run(events, probes, config):
             executed_after = any(e["taskId"] == task_id and timestamp(e["timestamp"]) >= timestamp(failure["details"].get("probeWindowStart", failure["timestamp"])) for e in by_type["iteration_started"])
             boundary = min((timestamp(r['timestamp']) for r in resumes), default=timestamp(failure['details'].get('probeWindowStart', failure['timestamp'])))
             executed_before = any(e['taskId'] == task_id and timestamp(e['timestamp']) < boundary for e in by_type['iteration_started'])
-            if executed_after and (not resumes or not executed_before):
+            if (executed_after or task_id in done) and (not executed_after or not resumes or not executed_before):
                 resume_evidence_complete = False
     for event in by_type["iteration_started"]:
         if type(event["iteration"]) is not int or not event["details"].get("attemptId"):

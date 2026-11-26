@@ -533,7 +533,8 @@ def test_domain_unavailable_past_deadline_is_censored_and_still_cleans_up(api_se
     api_server.RequestHandlerClass=UnavailableAfterFailure
     monkeypatch.setenv('FAKE_API',api_server.url)
     started=time.monotonic()
-    result=run_one(config(tmp_path,service_url=api_server.url,task_timeout_seconds=1),
+    # Leave room for the fake CLI's two failure-ID writes before testing the outage deadline.
+    result=run_one(config(tmp_path,service_url=api_server.url,task_timeout_seconds=3,script_timeout_seconds=5),
                    failure_mode='scripts',execute_scripts=True,allow_aws_changes=True,operator='Kamel')
     assert time.monotonic()-started < 10
     assert not result['valid'] and result['cleanupConfirmed']

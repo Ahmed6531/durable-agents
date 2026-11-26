@@ -36,8 +36,8 @@ Each JSONL line is one object:
 | details | Object of event-specific keyword fields; JSON serializable, finite numbers only. |
 | ts, event | Compatibility aliases: epoch seconds (float), and exactly eventType. Do not confuse ts with the store's epoch milliseconds. |
 
-The existing six positional arguments `(run_id, region, task_id, iteration, event,
-**details)` remain valid. Omitted optional fields are present as JSON null.
+The existing five positional arguments `(run_id, region, task_id, iteration, event)`
+and keyword `**details` remain valid. Omitted optional fields are present as JSON null.
 `jsonl_path` is a new reserved keyword, not a detail field. It appends to that file;
 otherwise `EVENT_LOG_PATH` selects the local file. Stdout is always emitted too.
 Parent directories are created. Each line is serialized before writing, then
@@ -197,8 +197,8 @@ An interrupted in-flight request is recorded as failed with error `interrupted`.
 
 Target is a base URL or URL ending /health. Proposed health response for Mazen:
 `{"region":"us-east-1"}` with status 200 (other fields are ignored). Region is
-required to attribute failover; do not guess it from the URL. This response shape
-awaits Mazen's approval; service/ currently has no implementation.
+required to attribute failover; do not guess it from the URL. The service now returns `{"ok": true, "region": "..."}`; the probe also accepts
+the legacy region-only shape.
 
 Requests run sequentially, scheduled start-to-start every interval (default 1 s).
 Slow calls delay the next start; no overlap or catch-up bursts. Timeout defaults
@@ -222,8 +222,9 @@ cell repeated `runs` times, not a runner implementation. Required top-level keys
 `service_url`, `probe`, `output_dir`, `task_timeout_seconds`, `failure`.
 Paths resolve relative to the YAML file; datasetHash is SHA-256 of original bytes.
 Dataset ownership stays with Ahmed: proposed JSONL records have unique taskId,
-ticketText, expectedTools and expectedOutcome. The real dataset and its final
-schema are pending; the example path deliberately refers to that future file.
+ticketText, expectedTools and expectedOutcome. The datasets now exist; see data/README.md. load_dataset enforces unique nonempty
+taskId and ticketText. expectedOutcome is needed for correctness verification;
+expectedTools documents the expected path and is not enforced by the runner.
 
 - S0: local process crash at one of before_intent, after_intent, after_tool,
   before_checkpoint. No cross-region failover metric.
@@ -242,7 +243,8 @@ invalidates the run. `probe` holds interval_seconds, timeout_seconds and
 duration_seconds (positive finite numbers). Seed is reused across setups for
 paired comparisons; the runner will record the base seed and repetition index,
 generate a unique runId/output subdirectory for each repetition, save resolved
-config/dataset hash/code revision, and reset state between runs. task_timeout_seconds
+config/dataset hash/code revision, and require Kamel to confirm clean state between live runs. The runner never
+automatically resets AWS state. task_timeout_seconds
 is the observation deadline, not a claim that every task completes.
 
 No schema validator or runner is added on Day 1. Agree the response shape, producer
