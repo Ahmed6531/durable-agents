@@ -1,8 +1,16 @@
 # Demo script v1 (#46)
 
-Three minutes, live on AWS. Ahmed narrates and types; Kamel presses the region failure (only Kamel changes region A). Run it twice start to finish without a manual fix before calling it done (Day 6, Checkpoint 3).
+About three and a half minutes, live on AWS. Ahmed narrates and types; Kamel presses the region failure (only Kamel changes region A). Run it twice start to finish without a manual fix before calling it done (Day 6, Checkpoint 3).
 
-**Run it on setup C (warm standby).** With setup B, B cold-starts after the failure: boot alone is about 95 s (median, docs/queue-recovery.md), and the Day 4 failover took 181 s end to end (#30), more than half the demo. With setup C, B is already running, so the wait is the Route 53 switch plus the cross-region lease margin (30 s). Measure the real time in both rehearsals and put it in the narration.
+**Run it on setup C (warm standby).** With setup B, B cold-starts after the failure: boot alone is about 95 s (median, docs/queue-recovery.md), and the Day 4 failover took 181 s end to end (#30), more than half the demo. With setup C, B is already running, so B's takeover depends only on the recovery job (Mazen, review of #112):
+
+- A task that was mid-iteration when A died: lease expiry + the 30 s cross-region margin + the next 30 s scan, about **30–90 s**.
+- A task between iterations has no lease and its message is stuck in A's queue: the 90 s quiet period + the scan, about **90–120 s**.
+
+So the failover slot below is 1:30, not 0:45, and the demo runs about 3:45. Measure it in the first rehearsal. If it is too long, there are two options, decided by the team after rehearsal 1:
+
+1. Set `RECOVERY_QUIET_MS=30000` in region B for setup C (environment only, read in `service/recovery.py`; a Terraform change, so Kamel applies it). That brings the between-iterations case down to about 30–60 s.
+2. Keep the defaults and cut the narration elsewhere.
 
 ## What the audience sees
 
@@ -11,8 +19,8 @@ Three minutes, live on AWS. Ahmed narrates and types; Kamel presses the region f
 | 0:00–0:30 | Architecture (dashboard, or the proposal figure) | Nothing runs yet | Two regions behind one domain. Every iteration is checkpointed in a DynamoDB Global Table, every payment goes through a Lambda with an idempotency key (`taskId#iteration#tool`). Region B is the standby. |
 | 0:30–1:00 | Dashboard task cards | Submit 5 long refund tickets (6 to 8 iterations each) | These are customer-support agents: each one reads a ticket, looks up the payment, checks the policy, refunds and notifies. |
 | 1:00–1:45 | Terminal, then task card | Crash test: the process dies right after a refund, then recovers | The worker died after the money moved but before it saved. Another worker took the lease, resumed from the checkpoint and replayed the refund call: the Lambda returned the first result. One outbox row, not two. |
-| 1:45–2:30 | Dashboard: region and task cards | Kamel fails region A while the 5 tasks are mid-way | Region A is gone: no answers, no instances. The domain moves to B. B finds A's unfinished tasks in the table, not in A's queue, and continues each from its last checkpoint. |
-| 2:30–3:00 | Results table | All 5 DONE in B | No task ran an iteration twice, no refund was paid twice. Then the comparison: setup A (no checkpoint) restarts from zero, B (cold standby) is slower to switch, C (warm standby) costs about $0.64 more a day (docs/cost.md). |
+| 1:45–3:15 | Dashboard: region and task cards | Kamel fails region A while the 5 tasks are mid-way, only after the crash test has printed its line | Region A is gone: no answers, no instances. The domain moves to B. B finds A's unfinished tasks in the table, not in A's queue, waits until their leases are safely expired, and continues each from its last checkpoint. |
+| 3:15–3:45 | Results table | All 5 DONE in B | No task ran an iteration twice, no refund was paid twice. Then the comparison: setup A (no checkpoint) restarts from zero, B (cold standby) is slower to switch, C (warm standby) costs about $0.64 more a day (docs/cost.md). |
 
 ## Before the demo (15 minutes ahead)
 
@@ -50,7 +58,7 @@ It prints one JSON line. Show `recovered`, `noDuplicateOutbox` and `outcomeCorre
 curl -s "http://durable-agents.click/outbox?taskId=<taskId from the line>"
 ```
 
-**Step 4: Kamel fails region A** (announced in the chat 10 minutes before; with setup C, B is already up):
+**Step 4: Kamel fails region A** (announced in the chat 10 minutes before; with setup C, B is already up). Wait for step 3's JSON line first, so the crash test is not still recovering in A when A goes down:
 
 ```bash
 bash scripts/fail_region.sh A
@@ -80,5 +88,5 @@ bash scripts/reset_state.sh C demo-       # Kamel: clears the demo rows
 ## Done when
 
 - [ ] Two full runs on setup C, start to finish, with no manual fix (Day 6).
-- [ ] The failover time from both runs is written here.
+- [ ] The failover time from both runs is written here, and the team has decided on `RECOVERY_QUIET_MS` for B.
 - [ ] The offline fallback (#55) plays the same story.
