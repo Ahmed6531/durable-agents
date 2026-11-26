@@ -11,7 +11,7 @@ If region A dies mid-task, region B resumes from the last saved step without rep
 - `infra/` Terraform (module applied once per region)
 - `experiments/` runner, scenarios, metrics, failure scripts
 - `dashboard/` status page
-- `docs/` contracts, metrics, plan, demo script (`docs/demo.md`)
+- `docs/` contracts, metrics, plan, demo script (`docs/demo.md`), setup C run log (`docs/setup-c-runs.md`)
 
 ## Quick start
     python -m venv .venv && . .venv/bin/activate
