@@ -123,7 +123,7 @@ elif 'describe-load-balancers' in args:
 elif 'describe-target-groups' in args:
  print('fake-tg')
 elif 'describe-target-health' in args:
- print('1')
+ print('2')  # restore_region.sh waits for all n targets; A's default is 2
 elif 'set-security-groups' in args and 'sg-block' in args and os.environ.get('FAKE_API'):
  req=urllib.request.Request(os.environ['FAKE_API']+'/__simulation__/failure',data=b'{"scenario":"S1"}',headers={'Content-Type':'application/json'})
  urllib.request.urlopen(req,timeout=1).close()
@@ -156,7 +156,7 @@ def test_s1_authorized_scripts_use_real_repository_order_with_fake_aws(api_serve
     assert result['simulation'] and result['cleanupConfirmed']
     jobs = read(result['output'], 'scripts.json')
     assert [j['name'] for j in jobs] == ['fail_region','start_standby','restore_region','restore_region']
-    assert jobs[2]['command'][-1:] == ['A'] and jobs[3]['command'][-2:] == ['B','0']
+    assert jobs[2]['command'][-1:] == ['A'] and jobs[3]['command'][-2:] == ['B','0']  # A: default count
     assert all(j['returncode'] == 0 for j in jobs)
     artifact = read(result['output'], 'metrics.json')['runs'][result['runId']]['metrics']
     assert artifact['failover_time_seconds']['value']

@@ -3,7 +3,7 @@
 # Usage: scripts/reset_state.sh <setup A|B|C> [run-prefix-to-clear]
 #
 # 1. SSM in both regions: /agents/crash-point = none, /agents/slow-down-ms = 0, /agents/failure-id = none.
-# 2. Region A: normal ALB security group, 1 instance, healthy.
+# 2. Region A: normal ALB security group, 2 instances, healthy.
 # 3. Region B: normal ALB security group, 0 instances (setups A and B, cold
 #    standby) or 1 healthy instance (setup C, warm standby).
 # 4. With a run prefix, deletes that run's task and outbox rows with Mazen's
@@ -35,7 +35,7 @@ for R in us-east-1 us-west-2; do
 done
 
 # Regions back to their setup state (restore_region.sh also waits for health).
-"$DIR/restore_region.sh" A 1 >/dev/null
+"$DIR/restore_region.sh" A 2 >/dev/null
 "$DIR/restore_region.sh" B "$B_N" >/dev/null
 
 # Old run's rows first: while they exist, the recovery job (every 30 s) can

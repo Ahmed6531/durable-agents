@@ -2,7 +2,15 @@
 # app_version = git short SHA of releases/app-<sha>.zip (uploaded with scripts/upload.py)
 
 app_version = "9b96fca"
-a_desired   = 1
+# Region A runs 2 instances behind its ALB (the proposal's "2+"): one instance
+# crashing or restarting leaves the other serving. The ASG ignores later changes
+# to desired capacity, so after applying a change here run restore_region.sh A.
+a_desired = 2
+
+# Upper bound for backlog scale-out in each region. Set to 2 during the Day 7
+# grid so every run has the same instance count (no releases then: a release
+# needs headroom above 2 to start new instances before stopping old ones).
+max_instances = 4
 
 # Experiment setup (#42). Cold standby (A, B): b_desired = 0.
 # Warm standby (C): experiment_setup = "C" and b_desired = 1.
