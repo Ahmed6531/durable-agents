@@ -12,6 +12,10 @@ from this workstation. No AWS operation was performed here.
 
 30 applicable slots; 13 credits; 17 remaining. C → B → A, S1 first.
 
+Ram's C/S3 requirement is a 180-second slow phase at 40000 ms per iteration.
+The shared grid S3 settings now use those values for new S3 runs (C and A);
+historical B credits retain their original timing/provenance and are not rerun.
+
 | Setup | Credited | Remaining |
 | --- | --- | --- |
 | C | C/S1 c-s1-r4 and c-s1-r5 | S1 ×3, S2 ×3, S3 ×3 = 9 |

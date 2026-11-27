@@ -10,7 +10,7 @@ counts:
   S2: 3
   S3: 3
 offline_dataset: t47-offline.jsonl
-slow_seconds: 90
+slow_seconds: 180
 slow_ms: 40000
 prior_runs:
 - slotId: C-S1-1

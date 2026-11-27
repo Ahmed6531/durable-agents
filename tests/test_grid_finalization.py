@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_frozen_credits_workloads_and_counts(tmp_path):
     grid=load_grid(ROOT/'experiments/t47-grid.yaml')
+    assert grid['slow_seconds']==180 and grid['slow_ms']==40000
     conf=load_config(ROOT/'experiments/t35.yaml')
     result=run_grid(grid,conf,tmp_path/'plan',plan=True)
     assert result['counts']['planned']==30 and result['counts']['credited']==13 and result['counts']['missing']==17
