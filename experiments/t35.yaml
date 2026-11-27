@@ -28,4 +28,5 @@ failure:
   after_seconds: 0 # additionally waits until all accepted tasks were observed RUNNING
   crash_point: null
   iteration: 2
+  s1_slow_ms: 20000 # Kamel applies/confirms before S1; the runner never changes SSM
   slow_seconds: 0

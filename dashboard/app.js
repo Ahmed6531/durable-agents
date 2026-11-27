@@ -116,7 +116,7 @@ $('batch-file').addEventListener('change', async () => {
       }
       $('batch-rows').append(tr);
     }
-    $('batch-notice').textContent = `${data.simulation ? 'Synthetic simulation' : 'Collected experiment results'} · ${data.rows.length} planned slots · ${JSON.stringify(data.counts)}. Missing metrics are not zero.`;
+    $('batch-notice').textContent = `${data.simulation ? 'Synthetic simulation' : 'Experiment grid plan and results'} · ${data.rows.length} planned slots · ${JSON.stringify(data.counts)}. Missing metrics are not zero. Credited runs are planning credits, not verified metrics.${data.notApplicable?.length ? ' Not applicable: A/S2 (no intermediate checkpoints).' : ''}`;
   } catch (error) {
     if (generation === batchGeneration) {
       $('batch-rows').replaceChildren();

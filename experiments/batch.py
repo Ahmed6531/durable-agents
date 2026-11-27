@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from experiments.config import S1_SLOW_MS
 from experiments.evidence import validate_cost_rates, write_json
 from experiments.metrics import canonical, read_json, timestamp
 from experiments.orchestration import utc
@@ -30,12 +31,29 @@ def load_grid(path):
     if (type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds <= 0
             or type(milliseconds) is not int or not 1 <= milliseconds <= 300000):
         raise ValueError('grid S3 needs positive finite slow_seconds and slow_ms from 1 to 300000')
+    prior = grid.get('prior_runs', [])
+    if not isinstance(prior, list):
+        raise ValueError('prior_runs must be a list')
+    slots, ids = set(), set()
+    for record in prior:
+        if (not isinstance(record, dict) or any(not isinstance(record.get(k), str) or not record[k].strip()
+                for k in ('slotId', 'runId', 'reference', 'reason'))
+                or record.get('decision') not in ('credited', 'proposed')
+                or record['slotId'] in slots or record['runId'] in ids
+                or record['decision'] == 'credited' and record.get('approvedBy') != 'Ahmed'):
+            raise ValueError('prior_runs require unique slots/run IDs, reference/reason and an Ahmed credit or explicit proposal')
+        parts = record['slotId'].split('-')
+        if (len(parts) != 3 or parts[0] not in ORDER or parts[1] not in grid['counts']
+                or not parts[2].isdigit() or not 1 <= int(parts[2]) <= grid['counts'][parts[1]]
+                or (parts[0] == 'A' and parts[1] == 'S2')):
+            raise ValueError('prior run must name an applicable configured grid slot')
+        slots.add(record['slotId']); ids.add(record['runId'])
     if 'offline_dataset' in grid:
         grid['offline_dataset'] = str((Path(path).resolve().parent / grid['offline_dataset']).resolve())
     return grid
 
 
-def confirmation(records, kind, requested_at, *, setup, slot=None, expected_version=None, topology=None):
+def confirmation(records, kind, requested_at, *, setup, slot=None, expected_version=None, topology=None, slow_ms=None):
     if any(not isinstance(r, dict) for r in records):
         raise ValueError('operator confirmations must be JSON objects')
     candidates = [r for r in records if r.get('eventType') == kind and r.get('setup') == setup
@@ -53,7 +71,8 @@ def confirmation(records, kind, requested_at, *, setup, slot=None, expected_vers
             continue
         if (record.get('operator') == 'Kamel' and all(details.get(k) is True for k in required)
                 and (kind != 'batch_confirmed' or isinstance(details.get('setupPr'), str) and bool(details['setupPr'].strip()))
-                and details.get('appVersion') == expected_version and details.get('topology') == topology):
+                and details.get('appVersion') == expected_version and details.get('topology') == topology
+                and (slow_ms is None or type(details.get('slowDownMs')) is int and details['slowDownMs'] == slow_ms)):
             return record
     raise ValueError(f'fresh Kamel {kind} required for {slot or setup}; version/topology and all checks must match')
 
@@ -68,13 +87,14 @@ def topology_for(grid, setup):
 
 
 def summaries(ledger, root):
-    rows, totals = [], dict(planned=len(ledger['slots']), attempted=0, valid=0, invalid=0, incomplete=0, missing=0, unsupported=0)
+    rows, totals = [], dict(planned=len(ledger['slots']), attempted=0, valid=0, invalid=0, incomplete=0, missing=0, unsupported=0, credited=0)
     attempt_counts, cells = {}, {}
     for slot in ledger['slots']:
         status = slot.get('status', 'missing')
         totals['attempted'] += len(slot['attempts'])
         totals[status] = totals.get(status, 0) + 1
         attempt = slot['attempts'][-1] if slot['attempts'] else {}
+        prior = slot.get('priorRun') or {}
         for old in slot['attempts']:
             attempt_counts[old['status']] = attempt_counts.get(old['status'], 0) + 1
         cell = cells.setdefault(slot['setup'] + '/' + slot['scenario'], dict(planned=0, attempted=0))
@@ -95,18 +115,22 @@ def summaries(ledger, root):
             if path.exists():
                 allocation = read_json(path.read_text())['details']
         rows.append(dict(slotId=slot['id'], setup=slot['setup'], scenario=slot['scenario'], status=status,
-                         attempts=len(slot['attempts']), reason=slot.get('reason'), runId=attempt.get('runId'),
+                         attempts=len(slot['attempts']), reason=slot.get('reason'), runId=attempt.get('runId') or prior.get('runId'),
+                         priorRun=prior or None, awsVerified=False,
                          output=attempt.get('output'), metrics=metrics, coverage=coverage,
                          allocationEstimate=allocation))
     result = dict(version=1, simulation=ledger['offline'], counts=totals,
-                  attemptCounts=attempt_counts, cells=cells, rows=rows)
+                  attemptCounts=attempt_counts, cells=cells, rows=rows,
+                  notApplicable=ledger.get('notApplicable', []))
     write_json(root / 'batch-summary.json', result)
     lines = ['# Experiment batch progress', '', 'Simulation: ' + str(ledger['offline']), '',
              '| Slot | Status | Attempts | Run | Reason |', '| --- | --- | ---: | --- | --- |']
     for row in rows:
         cells = [row['slotId'], row['status'], str(row['attempts']), row['runId'] or '—', row['reason'] or '—']
         lines.append('| ' + ' | '.join(str(v).replace('|', '/').replace('\n', ' ') for v in cells) + ' |')
-    lines += ['', 'All seven per-run metric objects and missing-coverage reasons are in batch-summary.json.',
+    lines += ['', 'Not applicable: ' + ', '.join(r['setup'] + '/' + r['scenario'] + ' (' + r['reason'] + ')' for r in result['notApplicable']),
+              'Credited prior runs are planning decisions, not independently verified AWS metrics. Proposed runs still need execution or freeze approval.',
+              '', 'All seven per-run metric objects and missing-coverage reasons are in batch-summary.json.',
               'Invalid/incomplete attempts remain in the ledger; history is never silently replaced.']
     for row in rows:
         if row['metrics']:
@@ -156,14 +180,23 @@ def run_grid(grid, config, root, *, offline=False, plan=False, resume=False, set
                 raise ValueError('grid/config/dataset/topology changed; use a new grid directory')
         else:
             ledger = dict(version=1, signature=signature, engineHash=engine_hash, offline=offline, grid=grid, config=config,
-                          createdAt=utc(), batches={}, slots=[])
+                          createdAt=utc(), batches={}, slots=[], notApplicable=[])
             for setup in grid['setups']:
-                for scenario, count in grid['counts'].items():
+                for scenario in ('S1', 'S2', 'S3', 'S0'):
+                    count = grid['counts'].get(scenario, 0)
+                    if not count:
+                        continue
+                    if scenario == 'S2' and setup == 'A':
+                        ledger['notApplicable'].append(dict(setup=setup, scenario=scenario,
+                            reason='setup A has no intermediate checkpoint'))
+                        continue
                     for repetition in range(count):
-                        unsupported = scenario == 'S2' and setup == 'A'
-                        ledger['slots'].append(dict(id=f'{setup}-{scenario}-{repetition+1}', setup=setup,
-                            scenario=scenario, repetition=repetition, status='unsupported' if unsupported else 'missing',
-                            reason='setup A has no intermediate checkpoint' if unsupported else None, attempts=[]))
+                        slot_id = f'{setup}-{scenario}-{repetition+1}'
+                        prior = next((r for r in grid.get('prior_runs', []) if r['slotId'] == slot_id), None) if not offline else None
+                        credited = prior is not None and prior['decision'] == 'credited'
+                        ledger['slots'].append(dict(id=slot_id, setup=setup, scenario=scenario,
+                            repetition=repetition, status='credited' if credited else 'missing',
+                            reason=prior['reason'] if prior else None, priorRun=prior, attempts=[]))
         for slot in ledger['slots']:
             if slot['status'] == 'running':
                 slot.update(status='incomplete', reason='controller interrupted; inspect prior tasks before an explicit retry')
@@ -214,7 +247,8 @@ def run_grid(grid, config, root, *, offline=False, plan=False, resume=False, set
                 clean = None
                 if not offline:
                     clean = confirmation(records, 'clean_start_confirmed', slot['requestedAt'], setup=setup,
-                                         slot=slot['id'], expected_version=version, topology=topology)
+                                         slot=slot['id'], expected_version=version, topology=topology,
+                                         slow_ms=S1_SLOW_MS if slot['scenario'] == 'S1' else None)
                 conf = copy.deepcopy(config)
                 conf.update(setup=setup, scenario=slot['scenario'], output_dir=str(root / 'runs'),
                             expected_topology=topology, operator_preflight=clean,

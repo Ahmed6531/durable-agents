@@ -5,6 +5,16 @@ from pathlib import Path
 import yaml
 
 
+S1_SLOW_MS = 20000
+
+
+def s1_pacing(failure):
+    value = failure.get('s1_slow_ms', S1_SLOW_MS)
+    if type(value) is not int or value != S1_SLOW_MS:
+        raise ValueError('failure.s1_slow_ms must be 20000; Kamel applies/confirms it, never the runner')
+    return value
+
+
 def positive(value, name):
     if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be finite and positive")
@@ -44,6 +54,7 @@ def load_config(path, **overrides):
     if config.get('expected_app_version') is not None and (not isinstance(config['expected_app_version'], str) or not config['expected_app_version'].strip()):
         raise ValueError('expected_app_version must be a nonempty string or null')
     failure = config["failure"]
+    failure["s1_slow_ms"] = s1_pacing(failure)
     if 'minimum_running' in config and (type(config['minimum_running']) is not int or config['minimum_running'] < 1):
         raise ValueError('minimum_running must be a positive integer')
     if type(failure.get('slow_ms', 40000)) is not int or not 1 <= failure.get('slow_ms', 40000) <= 300000:

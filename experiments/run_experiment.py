@@ -19,7 +19,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.events import log_event
-from experiments.config import load_config
+from experiments.config import load_config, s1_pacing
 from experiments.local_api import LocalAPI
 from experiments.metrics import calculate, correlate_recoveries, canonical, read_events, read_json, read_probes, timestamp, write_results
 from experiments.probe import health_url
@@ -81,6 +81,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
 
     tickets, dataset_hash = load_dataset(config['dataset'])
     failure = config['failure']
+    pacing = s1_pacing(failure)
     inject = failure['trigger'] != 'none'
     if cost_rates is not None:
         from experiments.evidence import validate_cost_rates
@@ -93,7 +94,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     if inject and not local and config['scenario'] == 'S3' and failure.get('slow_seconds', 0) <= 0:
         raise ValueError('live S3 requires a positive slow_seconds observation window')
     if inject and config['scenario'] == 'S2' and config['setup'] == 'A':
-        raise ValueError('S2/setup A is unsupported: no intermediate checkpoint exists')
+        raise ValueError('S2/setup A is not applicable: no intermediate checkpoint exists')
     if not local and inject and ((config['scenario'] == 'S0' and failure['trigger'] != 'crash_point')
                                 or (config['scenario'] in ('S1', 'S3') and failure['trigger'] != 'after_seconds')
                                 or (config['scenario'] == 'S2' and failure['trigger'] != 'after_checkpoint')):
@@ -149,7 +150,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
     commands = {
         'S1': ['bash scripts/fail_region.sh A'] + (['bash scripts/start_standby.sh B 1'] if config['setup'] != 'C' else []),
         'cleanup': ['bash scripts/restore_region.sh A', 'Wait for healthy /region-health on the failover domain in us-east-1', f"bash scripts/restore_region.sh B {1 if config['setup'] == 'C' else 0}"],
-        'slowDown': dict(region=config['regions']['A'], parameter='/agents/slow-down-ms', requiredMilliseconds=3000,
+        'slowDown': dict(region=config['regions']['A'], parameter='/agents/slow-down-ms', requiredMilliseconds=pacing,
                          instructions='Kamel verifies/sets this before S1; runner never changes it'),
         'S0': dict(parameter='/agents/crash-point', value=f"{failure.get('crash_point')}:{tickets[0]['taskId']}:{failure.get('iteration', 2)}",
                    reset='none', cacheSeconds=config.get('s0_cache_seconds', 6)),
@@ -269,7 +270,8 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                         approved = next(e for e in reversed(collector.events) if e['eventType'] == 'clean_start_confirmed')
                         approved = dict(approved, operator=approved['details'].get('operator'), setup=approved['details'].get('setup'))
                     confirmation([approved], 'clean_start_confirmed', requested, setup=config['setup'],
-                                 expected_version=config['expected_app_version'], topology=topology)
+                                 expected_version=config['expected_app_version'], topology=topology,
+                                 slow_ms=pacing if config['scenario'] == 'S1' else None)
                     service_health = read('/region-health')
                     if (not service_health or service_health.get('region') != config['regions']['A']
                             or service_health.get('appVersion') != config['expected_app_version']
@@ -704,7 +706,7 @@ def main(argv=None):
                               retry=args.retry_incomplete, outcome_checker=args.verify_outcomes, cost_rates=rates,
                               event_files=args.events, cost_file=args.cost_events)
             print(json.dumps(result['counts'], indent=2))
-            return 0 if args.plan or not (result['counts']['invalid'] or result['counts']['incomplete'] or result['counts']['missing']) else 1
+            return 0 if args.plan or not (not result['counts']['planned'] or result['counts']['invalid'] or result['counts']['incomplete'] or result['counts']['missing']) else 1
         if args.plan or args.offline_grid or args.resume or args.batch or args.confirmations or args.retry_incomplete or args.setups or args.scenarios:
             raise ValueError('grid options require --grid')
         if args.crash_point:

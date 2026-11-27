@@ -180,3 +180,18 @@ test('batch summary loads as literal text without replacing live task state',asy
   assert(app.get('batch-notice').textContent.includes('Missing metrics are not zero'));
   assert.equal(app.get('tasks').children.length,1);
 });
+
+test('planning credits and not-applicable cells do not imply verified metrics',async()=>{
+  const app=browser(async url=>({status:200,json:async()=>routes[url.slice(4)].body}));await settle();
+  const summary={simulation:false,counts:{planned:30,credited:1,valid:0,missing:29},
+    notApplicable:[{setup:'A',scenario:'S2',reason:'no intermediate checkpoints'}],
+    rows:[{setup:'C',scenario:'S1',status:'credited',runId:'c-s1-r4',metrics:{},reason:'Ahmed planning credit; raw verification pending'},
+      {setup:'B',scenario:'S2',status:'missing',metrics:{},reason:'Historical reuse proposed, not accepted'}]};
+  const text=JSON.stringify(summary);app.get('batch-file').files=[{size:text.length,text:async()=>text}];
+  await app.get('batch-file').listeners.change();
+  assert.equal(app.get('batch-rows').children[0].children[1].textContent,'credited');
+  assert(app.get('batch-rows').children[0].children[3].textContent.includes('raw verification pending'));
+  assert(app.get('batch-notice').textContent.includes('not verified metrics'));
+  assert(app.get('batch-notice').textContent.includes('Not applicable: A/S2'));
+  assert.throws(()=>data.batchSummary(JSON.stringify({...summary,notApplicable:[{setup:'C',scenario:'S1'}]})));
+});

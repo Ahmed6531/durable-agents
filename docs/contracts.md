@@ -119,7 +119,7 @@ required for verified-correct completion. expectedTools is dataset metadata,
 not a runner-enforced action check. The service returns HTTP 200 with
 {"ok":true,"region":"..."}; the probe also accepts legacy region-only responses.
 Config support is not live acceptance: T47 adds S2/S3 orchestration, but S2/A
-is unsupported because A has no intermediate checkpoint. Live runs require
+is not applicable because A has no intermediate checkpoint. Live runs require
 operator/deployment confirmation; Kamel switches setups and resets state.
 These draft additions still require team approval; no approval is implied.
 

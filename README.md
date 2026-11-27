@@ -150,7 +150,7 @@ Post-merge T29/T35 operations and worker resume instrumentation: [integration ha
 ## Day 6: coordinated experiment grid (T47)
 
 The existing runner now plans/resumes C → B → A batches and supports regional
-S2/S3 orchestration. S2/A is explicitly unsupported because setup A has no
+S2/S3 orchestration. S2/A is explicitly not applicable because setup A has no
 intermediate checkpoint. Live batches require fresh Kamel setup/clean-start
 attestations; no automatic AWS reset or setup switch is performed.
 

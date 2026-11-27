@@ -60,9 +60,10 @@ def test_offline_grid_resume_and_evidence_isolation(tmp_path):
     conf = config(tmp_path)
     root = tmp_path / 'grid'
     first = run_grid(grid(), conf, root, offline=True)
-    assert first['counts']['planned'] == 9
-    assert first['counts']['valid'] == 8 and first['counts']['unsupported'] == 1
-    assert [r['setup'] for r in first['rows']] == ['C'] * 3 + ['B'] * 3 + ['A'] * 3
+    assert first['counts']['planned'] == 8
+    assert first['counts']['valid'] == 8 and first['counts']['unsupported'] == 0
+    assert first['notApplicable'] == [dict(setup='A', scenario='S2', reason='setup A has no intermediate checkpoint')]
+    assert [r['setup'] for r in first['rows']] == ['C'] * 3 + ['B'] * 3 + ['A'] * 2
     ledger_before = (root / 'grid-ledger.json').read_bytes()
     assert len({r['runId'] for r in first['rows'] if r['runId']}) == 8
     for row in first['rows']:
@@ -107,7 +108,7 @@ def test_configurable_counts_interruption_and_explicit_retry(tmp_path):
 
 def test_operator_gates_no_network_and_grid_order(tmp_path):
     conf = config(tmp_path); conf['expected_app_version'] = 'release'
-    value = grid(); value['counts'] = {'S1': 1}
+    value = grid(); value['counts'] = {'S1': 1}; value['prior_runs'] = []
     calls = []
     with pytest.raises(ValueError, match='batch_confirmed'):
         run_grid(value, conf, tmp_path / 'grid', run=lambda *a, **k: calls.append(a))
@@ -206,7 +207,7 @@ def test_http_template_and_default():
 
 
 def test_batch_confirmation_then_fresh_slot_gate_and_next_setup_gate(tmp_path):
-    value=grid(); value['counts']={'S1':1}; value['setups']=['C','B']
+    value=grid(); value['counts']={'S1':1}; value['setups']=['C','B']; value['prior_runs']=[]
     conf=config(tmp_path); conf['expected_app_version']='release'
     root=tmp_path/'grid'; records=[]; source=tmp_path/'operator.jsonl'; calls=[]
     def fake(conf, **kwargs):
@@ -216,13 +217,13 @@ def test_batch_confirmation_then_fresh_slot_gate_and_next_setup_gate(tmp_path):
         run_grid(value,conf,root,run=fake,outcome_checker=True)
     records.append(dict(eventType='batch_confirmed',timestamp=datetime.now(timezone.utc).isoformat(),operator='Kamel',
                         setup='C',notified=True,setupPr='PR113',setupApplied=True,refreshComplete=True,
-                        appVersion='release',topology=value['topology']['C']))
+                        appVersion='release',topology=value['topology']['C'],slowDownMs=20000))
     source.write_text('\n'.join(json.dumps(r) for r in records))
     with pytest.raises(ValueError,match='clean_start_confirmed'):
         run_grid(value,conf,root,resume=True,run=fake,confirmations=source,outcome_checker=True)
     records.append(dict(eventType='clean_start_confirmed',timestamp=datetime.now(timezone.utc).isoformat(),operator='Kamel',
                         setup='C',slotId='C-S1-1',aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,
-                        appVersion='release',topology=value['topology']['C']))
+                        appVersion='release',topology=value['topology']['C'],slowDownMs=20000))
     source.write_text('\n'.join(json.dumps(r) for r in records))
     with pytest.raises(ValueError,match='batch_confirmed'):
         run_grid(value,conf,root,resume=True,run=fake,confirmations=source,outcome_checker=True)
@@ -431,7 +432,7 @@ def test_grid_cli_passes_shared_sources_and_rejects_single_run_options(tmp_path,
     received=[]
     def fake(*a, **kw):
         received.append(kw)
-        return dict(counts=dict(invalid=0,incomplete=0,missing=0))
+        return dict(counts=dict(planned=8,invalid=0,incomplete=0,missing=0))
     monkeypatch.setattr(batch,'run_grid',fake)
     args=['--grid',str(ROOT/'experiments/t47-grid.yaml'),'--offline-grid','--output-dir',str(tmp_path/'grid'),
           '--events','workers-a.jsonl','workers-b.jsonl','--cost-events','costs.jsonl']
@@ -448,3 +449,130 @@ def test_live_s3_rejects_zero_slow_window_before_contact(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='positive slow_seconds'):
         run_one(conf)
     assert not (tmp_path/'runs').exists()
+
+
+def test_confirmed_grid_plan_and_unverified_prior_credits(tmp_path):
+    value=load_grid(ROOT/'experiments/t47-grid.yaml')
+    result=run_grid(value,config(tmp_path),tmp_path/'grid',plan=True)
+    assert result['counts']['planned']==30 and result['counts']['credited']==1
+    assert result['counts']['missing']==29 and result['counts']['valid']==0 and result['counts']['attempted']==0
+    assert [r['setup'] for r in result['rows']]==['C']*11+['B']*11+['A']*8
+    for setup in ('C','B','A'):
+        rows=[r for r in result['rows'] if r['setup']==setup]
+        assert [r['scenario'] for r in rows[:5]]==['S1']*5
+    credit=result['rows'][0]
+    assert credit['runId']=='c-s1-r4' and credit['status']=='credited'
+    assert credit['metrics']=={} and credit['awsVerified'] is False and credit['attempts']==0
+    proposals=[r for r in result['rows'] if r['priorRun'] and r['priorRun']['decision']=='proposed']
+    assert len(proposals)==6 and all(r['status']=='missing' and r['attempts']==0 for r in proposals)
+    assert {r['priorRun']['runId'] for r in proposals}=={'s2-r1','s2-r2','s2-r3','s3-r2','s3-r3','s3-r4'}
+    assert result['notApplicable'][0]['setup']=='A'
+
+
+@pytest.mark.parametrize('value',[3000,0,19999,20000.0,True,'20000'])
+def test_s1_pacing_rejects_stale_or_invalid_config_before_any_request(tmp_path,monkeypatch,value):
+    import experiments.run_experiment as runner
+    monkeypatch.setattr(runner,'request_json',lambda *a,**kw:pytest.fail('no HTTP for invalid pacing'))
+    conf=config(tmp_path);conf['failure']['s1_slow_ms']=value
+    with pytest.raises(ValueError,match='must be 20000'):run_one(conf)
+    with pytest.raises(ValueError,match='must be 20000'):
+        load_config(ROOT/'experiments/local.yaml',failure=conf['failure'])
+    assert not (tmp_path/'runs').exists()
+
+
+def test_s1_coordination_requires_twenty_seconds_without_setting_ssm(tmp_path):
+    conf=config(tmp_path)
+    result=run_one(conf,local=True)
+    plan=read(Path(result['output'])/'coordination.json')
+    assert plan['commands']['slowDown']['requiredMilliseconds']==20000
+    assert read(Path(result['output'])/'config.json')['failure']['s1_slow_ms']==20000
+    assert read(Path(result['output'])/'scripts.json')==[]
+
+
+def test_s1_clean_start_requires_correct_pacing(tmp_path):
+    now=datetime.now(timezone.utc);requested=(now-timedelta(seconds=1)).isoformat()
+    record=dict(eventType='clean_start_confirmed',timestamp=now.isoformat(),operator='Kamel',setup='C',slotId='C-S1-2',
+                aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,
+                appVersion='release',topology=grid()['topology']['C'])
+    kwargs=dict(setup='C',slot='C-S1-2',expected_version='release',topology=grid()['topology']['C'],slow_ms=20000)
+    for value in (None,3000,20000.0,True):
+        with pytest.raises(ValueError):confirmation([dict(record,slowDownMs=value)],'clean_start_confirmed',requested,**kwargs)
+    approved=dict(record,slowDownMs=20000)
+    assert confirmation([approved],'clean_start_confirmed',requested,**kwargs)==approved
+
+
+@pytest.mark.parametrize('change',[dict(decision='valid'),dict(decision='credited',approvedBy='Kamel'),dict(slotId='A-S2-1')])
+def test_prior_run_policy_rejects_implicit_or_inapplicable_credits(tmp_path,change):
+    import yaml
+    value=load_grid(ROOT/'experiments/t47-grid.yaml')
+    value['prior_runs']=[dict(value['prior_runs'][0],**change)]
+    path=tmp_path/'grid.yaml';path.write_text(yaml.safe_dump(value))
+    with pytest.raises(ValueError):load_grid(path)
+
+
+def test_existing_credit_is_not_executed_and_next_slot_still_needs_fresh_gates(tmp_path):
+    value=load_grid(ROOT/'experiments/t47-grid.yaml');value['setups']=['C'];value['counts']={'S1':2}
+    conf=config(tmp_path);conf['expected_app_version']='release'
+    root=tmp_path/'grid';source=tmp_path/'confirmations.jsonl';records=[];calls=[]
+    def fake(conf,**kw):
+        calls.append(conf)
+        return dict(valid=True,errors=[],runId=kw['run_id'],output=str(Path(conf['output_dir'])/kw['run_id']))
+    with pytest.raises(ValueError,match='batch_confirmed'):
+        run_grid(value,conf,root,run=fake,outcome_checker=True)
+    records.append(dict(eventType='batch_confirmed',timestamp=datetime.now(timezone.utc).isoformat(),operator='Kamel',
+        setup='C',notified=True,setupPr='actual-setup-pr',setupApplied=True,refreshComplete=True,
+        appVersion='release',topology=value['topology']['C']))
+    source.write_text('\n'.join(map(json.dumps,records)))
+    with pytest.raises(ValueError,match='clean_start_confirmed'):
+        run_grid(value,conf,root,resume=True,run=fake,outcome_checker=True,confirmations=source)
+    ledger=read(root/'grid-ledger.json')
+    assert ledger['slots'][0]['status']=='credited' and not ledger['slots'][0]['attempts']
+    assert ledger['slots'][1]['requestedAt'] and not calls
+    records.append(dict(eventType='clean_start_confirmed',timestamp=datetime.now(timezone.utc).isoformat(),operator='Kamel',
+        setup='C',slotId='C-S1-2',aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,slowDownMs=20000,
+        appVersion='release',topology=value['topology']['C']))
+    source.write_text('\n'.join(map(json.dumps,records)))
+    result=run_grid(value,conf,root,resume=True,run=fake,outcome_checker=True,confirmations=source)
+    assert len(calls)==1 and result['counts']['credited']==1 and result['counts']['valid']==1
+    assert result['rows'][0]['runId']=='c-s1-r4' and result['rows'][0]['metrics']=={}
+
+
+def test_s1_order_is_explicit_and_s2_a_cannot_succeed_as_an_experiment(tmp_path):
+    value=grid();value['setups']=['A'];value['counts']={'S3':1,'S2':1,'S1':1}
+    result=run_grid(value,config(tmp_path),tmp_path/'plan',plan=True)
+    assert [r['scenario'] for r in result['rows']]==['S1','S3']
+    from experiments.run_experiment import main
+    args=['--grid',str(ROOT/'experiments/t47-grid.yaml'),'--offline-grid','--setups','A','--scenarios','S2','--output-dir',str(tmp_path/'empty')]
+    assert main(args)==1
+    summary=read(tmp_path/'empty/batch-summary.json')
+    assert summary['counts']['planned']==0 and len(summary['notApplicable'])==1
+
+
+@pytest.mark.parametrize('duplicate',['slot','run'])
+def test_prior_runs_cannot_double_count_a_slot_or_run(tmp_path,duplicate):
+    import yaml
+    value=load_grid(ROOT/'experiments/t47-grid.yaml');prior=dict(value['prior_runs'][0])
+    prior.update(slotId='C-S1-1' if duplicate=='slot' else 'C-S1-2',runId='another-run' if duplicate=='slot' else 'c-s1-r4')
+    value['prior_runs'].append(prior)
+    source=tmp_path/'grid.yaml';source.write_text(yaml.safe_dump(value))
+    with pytest.raises(ValueError,match='unique slots/run IDs'):load_grid(source)
+
+
+def test_public_s1_pacing_attestation_blocks_submissions(tmp_path,monkeypatch):
+    import experiments.run_experiment as runner
+    conf=config(tmp_path);now=datetime.now(timezone.utc)
+    conf.update(setup='C',service_url='http://example.invalid',expected_app_version='release',
+        expected_topology=grid()['topology']['C'],preflight_requested_at=(now-timedelta(seconds=1)).isoformat(),
+        operator_preflight=dict(eventType='clean_start_confirmed',timestamp=now.isoformat(),operator='Kamel',setup='C',
+            aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,slowDownMs=3000,
+            appVersion='release',topology=grid()['topology']['C']))
+    calls=[]
+    def request(base,path,**kw):
+        calls.append((path,kw.get('method','GET')))
+        assert kw.get('method')!='POST','bad pacing must not submit tasks'
+        if path=='/outbox':return dict(count=0,items=[])
+        return dict(ok=True,region='us-east-1',setup='C',appVersion='release',worker=dict(running=True),recovery=dict(ok=True))
+    monkeypatch.setattr(runner,'request_json',request)
+    result=run_one(conf)
+    assert not result['valid'] and any('clean_start_confirmed' in e for e in result['errors'])
+    assert not (Path(result['output'])/'probe.csv').exists()
