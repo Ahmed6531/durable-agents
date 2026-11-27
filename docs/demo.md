@@ -7,7 +7,7 @@ About three and three-quarter minutes, live on AWS. Ahmed narrates and types; Ka
 **Measured on setup C** (runs `c-s1-r4-` and `c-s1-r5-`, Nov 26, docs/setup-c-runs.md):
 
 - The domain answers from B about 63 s after the failure starts.
-- B resumes the in-flight tasks **101–161 s** after the failure, on the recovery job's 30 s scans: each task's lease has to expire, then the 30 s cross-region margin, then the next scan. All 5 tasks were mid-run, so the 90 s quiet period (`RECOVERY_QUIET_MS`, for tasks between iterations) played no part, and lowering it would not shorten this.
+- B resumes the in-flight tasks **88–148 s** after A is confirmed down (101–161 s after the failure starts), on the recovery job's 30 s scans: each task's lease has to expire, then the 30 s cross-region margin, then the next scan. All 5 tasks were mid-run, so the 90 s quiet period (`RECOVERY_QUIET_MS`, for tasks between iterations) played no part, and lowering it would not shorten this.
 - The tasks only reach the middle of their run if A is slowed down: with `/agents/slow-down-ms` at 0 they finish in about 15 s, before A is failed (runs `c-s1-r1-`, `r1b`, `r3b`). With 20000 they are at iteration 1–2 two minutes after submission.
 
 So the 5 tickets are submitted **2 minutes before the demo starts**, the failure comes at 0:30, and the 2:45 wait is filled with the crash-test result, which runs before the demo. Shortening the wait would mean changing the lease, the margin or the scan interval, which is a freeze-review decision.
