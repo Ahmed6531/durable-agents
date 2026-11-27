@@ -271,7 +271,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                         approved = dict(approved, operator=approved['details'].get('operator'), setup=approved['details'].get('setup'))
                     confirmation([approved], 'clean_start_confirmed', requested, setup=config['setup'],
                                  expected_version=config['expected_app_version'], topology=topology,
-                                 slow_ms=pacing if config['scenario'] == 'S1' else None)
+                                 slow_ms=pacing if config['scenario'] == 'S1' else None, expected_run_id=run_id)
                     service_health = read('/region-health')
                     if (not service_health or service_health.get('region') != config['regions']['A']
                             or service_health.get('appVersion') != config['expected_app_version']
@@ -370,7 +370,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                             samples.write(json.dumps(dict(ts=time.time(), taskId=task_id,
                                 replica=None, respondingRegion=(current_status or {}).get('region'),
                                 source='HTTP domain observation; replica attribution unavailable', **{k: task.get(k) for k in observed_fields})) + '\n')
-                    if task['status'] == 'RUNNING':
+                    if task['status'] == 'RUNNING' and (config['scenario'] != 'S1' or task.get('ownerRegion') == config['regions']['A']):
                         running.add(task_id)
                     if task['status'] == 'DONE' and task_id not in start_done:
                         start_done.add(task_id)
@@ -383,7 +383,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                     if task['status'] == 'FAILED' and task_id not in failed_tasks:
                         failed_tasks.add(task_id)
                         emit('task_failed', task=task_id, region=task.get('ownerRegion'), error=task.get('error', 'API marked FAILED'))
-                minimum = config.get('minimum_running', 1 if config['setup'] == 'A' else len(accepted))
+                minimum = len(accepted) if config['scenario'] == 'S1' else config.get('minimum_running', 1 if config['setup'] == 'A' else len(accepted))
                 ready = bool(accepted) and len(running) >= minimum and not start_done and not failed_tasks
                 checkpoint_ready = config['scenario'] != 'S2'
                 if config['scenario'] == 'S2' and ready:
@@ -512,7 +512,7 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                 except (OSError, RuntimeError, KeyboardInterrupt) as exc:
                     errors.append(f'cleanup failed: {exc}; operator action required')
             elif inject and not local and not dry_run and (launch_started or operation_started or failure_sent or collector.starts):
-                cleanup_requested = emit('cleanup_requested', scenario=config['scenario'], instructions='Operator must restore/reset and append cleanup_confirmed')['timestamp']
+                cleanup_requested = emit('cleanup_requested', scenario=config['scenario'], instructions='Operator must restore service, retain run data for metrics/audit, and append cleanup_confirmed')['timestamp']
                 cleanup_deadline = time.monotonic() + config.get('cleanup_timeout_seconds', 660)
                 try:
                     while time.monotonic() < cleanup_deadline:
@@ -525,13 +525,26 @@ def run_one(config, *, local=False, event_files=(), cost_file=None, repetition=0
                 except KeyboardInterrupt:
                     cleanup_ok = False
                 if not cleanup_ok:
-                    errors.append('manual cleanup not confirmed; operator must restore/reset and record cleanup_confirmed')
+                    errors.append('manual cleanup not confirmed; operator must restore service without clearing run data and record cleanup_confirmed')
             else:
                 cleanup_ok = True  # no failure operation was reached
             for job in scripts.jobs:
                 if job['returncode'] is None:
                     scripts.stop(job)
                     errors.append(f"unfinished command stopped: {job['name']}; operator must verify state")
+            if manifest_written and not local and not dry_run and config.get('evidence_timeout_seconds', 0) and not any('interrupted' in e for e in errors):
+                requested = emit('evidence_requested', instructions='Export both worker streams, then append evidence_ready with this runId')['timestamp']
+                evidence_end = time.monotonic() + config['evidence_timeout_seconds']
+                try:
+                    while time.monotonic() < evidence_end:
+                        ingest()
+                        if any(e['eventType'] == 'evidence_ready' and timestamp(e['timestamp']) >= timestamp(requested) for e in collector.events):
+                            break
+                        time.sleep(min(config['poll_interval_seconds'], max(0, evidence_end-time.monotonic())))
+                    else:
+                        errors.append('timeout waiting for evidence_ready; worker coverage remains incomplete')
+                except KeyboardInterrupt:
+                    errors.append('interrupted during evidence handoff; collection incomplete')
             ingest(final=True)
             if config.get('expected_topology') and any(e['eventType'] == 'topology_observed'
                     and e['details'].get('topology') != config['expected_topology'] for e in collector.events):

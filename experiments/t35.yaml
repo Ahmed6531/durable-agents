@@ -4,7 +4,7 @@ version: 1
 scenario: S1
 setup: B
 runs: 1
-dataset: ../data/tickets-v1.jsonl
+dataset: ../data/s1-long5.jsonl # frozen base workload; A/S1 overrides with s1-a4.jsonl
 seed: 7
 model_mode: stub
 regions:
@@ -21,6 +21,7 @@ request_timeout_seconds: 2
 poll_interval_seconds: 0.5
 script_timeout_seconds: 660
 cleanup_timeout_seconds: 660
+evidence_timeout_seconds: 600 # manual evidence handoff before final ingestion/metrics
 s0_cache_seconds: 6
 expected_app_version: null # supply --expected-app-version after coordination
 failure:

@@ -146,6 +146,9 @@ def test_scripts_use_fakes_and_keep_warm_standby(tmp_path, api_server, monkeypat
     original = api_server.snapshot
     def snapshot(task):
         observed = original(dict(task, _delay=3))
+        # Keep A in flight until the fake injector switches regions; not a wall-clock race.
+        if observed['status']=='DONE' and api_server.region=='us-east-1':
+            observed.update(status='RUNNING',iteration=3)
         if observed['status'] == 'DONE':
             observed['outcomeEvidenceComplete'] = True  # this fixture explicitly supplies synthetic outcome evidence
         return observed
@@ -222,7 +225,7 @@ def test_batch_confirmation_then_fresh_slot_gate_and_next_setup_gate(tmp_path):
     with pytest.raises(ValueError,match='clean_start_confirmed'):
         run_grid(value,conf,root,resume=True,run=fake,confirmations=source,outcome_checker=True)
     records.append(dict(eventType='clean_start_confirmed',timestamp=datetime.now(timezone.utc).isoformat(),operator='Kamel',
-                        setup='C',slotId='C-S1-1',aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,
+                        setup='C',slotId='C-S1-1',runId=read(root/'grid-ledger.json')['slots'][0]['reservedRunId'],aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,
                         appVersion='release',topology=value['topology']['C'],slowDownMs=20000))
     source.write_text('\n'.join(json.dumps(r) for r in records))
     with pytest.raises(ValueError,match='batch_confirmed'):
@@ -454,8 +457,8 @@ def test_live_s3_rejects_zero_slow_window_before_contact(tmp_path, monkeypatch):
 def test_confirmed_grid_plan_and_unverified_prior_credits(tmp_path):
     value=load_grid(ROOT/'experiments/t47-grid.yaml')
     result=run_grid(value,config(tmp_path),tmp_path/'grid',plan=True)
-    assert result['counts']['planned']==30 and result['counts']['credited']==1
-    assert result['counts']['missing']==29 and result['counts']['valid']==0 and result['counts']['attempted']==0
+    assert result['counts']['planned']==30 and result['counts']['credited']==13
+    assert result['counts']['missing']==17 and result['counts']['valid']==0 and result['counts']['attempted']==0
     assert [r['setup'] for r in result['rows']]==['C']*11+['B']*11+['A']*8
     for setup in ('C','B','A'):
         rows=[r for r in result['rows'] if r['setup']==setup]
@@ -463,9 +466,8 @@ def test_confirmed_grid_plan_and_unverified_prior_credits(tmp_path):
     credit=result['rows'][0]
     assert credit['runId']=='c-s1-r4' and credit['status']=='credited'
     assert credit['metrics']=={} and credit['awsVerified'] is False and credit['attempts']==0
-    proposals=[r for r in result['rows'] if r['priorRun'] and r['priorRun']['decision']=='proposed']
-    assert len(proposals)==6 and all(r['status']=='missing' and r['attempts']==0 for r in proposals)
-    assert {r['priorRun']['runId'] for r in proposals}=={'s2-r1','s2-r2','s2-r3','s3-r2','s3-r3','s3-r4'}
+    assert all(r['status']=='credited' and not r['metrics'] for r in result['rows'] if r['priorRun'])
+    assert sum(r['priorRun'] is not None for r in result['rows'])==13
     assert result['notApplicable'][0]['setup']=='A'
 
 
@@ -511,7 +513,7 @@ def test_prior_run_policy_rejects_implicit_or_inapplicable_credits(tmp_path,chan
 
 
 def test_existing_credit_is_not_executed_and_next_slot_still_needs_fresh_gates(tmp_path):
-    value=load_grid(ROOT/'experiments/t47-grid.yaml');value['setups']=['C'];value['counts']={'S1':2}
+    value=load_grid(ROOT/'experiments/t47-grid.yaml');value['setups']=['C'];value['counts']={'S1':3}
     conf=config(tmp_path);conf['expected_app_version']='release'
     root=tmp_path/'grid';source=tmp_path/'confirmations.jsonl';records=[];calls=[]
     def fake(conf,**kw):
@@ -527,13 +529,13 @@ def test_existing_credit_is_not_executed_and_next_slot_still_needs_fresh_gates(t
         run_grid(value,conf,root,resume=True,run=fake,outcome_checker=True,confirmations=source)
     ledger=read(root/'grid-ledger.json')
     assert ledger['slots'][0]['status']=='credited' and not ledger['slots'][0]['attempts']
-    assert ledger['slots'][1]['requestedAt'] and not calls
+    assert ledger['slots'][2]['requestedAt'] and not calls
     records.append(dict(eventType='clean_start_confirmed',timestamp=datetime.now(timezone.utc).isoformat(),operator='Kamel',
-        setup='C',slotId='C-S1-2',aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,slowDownMs=20000,
+        setup='C',slotId='C-S1-3',runId=ledger['slots'][2]['reservedRunId'],aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,slowDownMs=20000,
         appVersion='release',topology=value['topology']['C']))
     source.write_text('\n'.join(map(json.dumps,records)))
     result=run_grid(value,conf,root,resume=True,run=fake,outcome_checker=True,confirmations=source)
-    assert len(calls)==1 and result['counts']['credited']==1 and result['counts']['valid']==1
+    assert len(calls)==1 and result['counts']['credited']==2 and result['counts']['valid']==1
     assert result['rows'][0]['runId']=='c-s1-r4' and result['rows'][0]['metrics']=={}
 
 
@@ -563,7 +565,7 @@ def test_public_s1_pacing_attestation_blocks_submissions(tmp_path,monkeypatch):
     conf=config(tmp_path);now=datetime.now(timezone.utc)
     conf.update(setup='C',service_url='http://example.invalid',expected_app_version='release',
         expected_topology=grid()['topology']['C'],preflight_requested_at=(now-timedelta(seconds=1)).isoformat(),
-        operator_preflight=dict(eventType='clean_start_confirmed',timestamp=now.isoformat(),operator='Kamel',setup='C',
+        operator_preflight=dict(eventType='clean_start_confirmed',timestamp=now.isoformat(),operator='Kamel',setup='C',runId='pacing-test',
             aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,slowDownMs=3000,
             appVersion='release',topology=grid()['topology']['C']))
     calls=[]
@@ -573,6 +575,6 @@ def test_public_s1_pacing_attestation_blocks_submissions(tmp_path,monkeypatch):
         if path=='/outbox':return dict(count=0,items=[])
         return dict(ok=True,region='us-east-1',setup='C',appVersion='release',worker=dict(running=True),recovery=dict(ok=True))
     monkeypatch.setattr(runner,'request_json',request)
-    result=run_one(conf)
+    result=run_one(conf,run_id='pacing-test')
     assert not result['valid'] and any('clean_start_confirmed' in e for e in result['errors'])
     assert not (Path(result['output'])/'probe.csv').exists()

@@ -50,6 +50,8 @@ def load_config(path, **overrides):
     for key in ('script_timeout_seconds', 'cleanup_timeout_seconds'):
         config[key] = positive(config.get(key, 660), key)
     config['s0_cache_seconds'] = positive(config.get('s0_cache_seconds', 6), 's0_cache_seconds')
+    if 'evidence_timeout_seconds' in config:
+        positive(config['evidence_timeout_seconds'], 'evidence_timeout_seconds')
     config['sample_interval_seconds'] = positive(config.get('sample_interval_seconds', 1), 'sample_interval_seconds')
     if config.get('expected_app_version') is not None and (not isinstance(config['expected_app_version'], str) or not config['expected_app_version'].strip()):
         raise ValueError('expected_app_version must be a nonempty string or null')
