@@ -1,28 +1,213 @@
+# Freeze approved by Ahmed, relayed in Session 3 Prompt 2 (2026-11-27).
+# Credits do not certify complete metrics or a shared deployment/topology.
 version: 1
-setups: [C, B, A]
-# Ahmed confirmed: C=11, B=11, A=8; A/S2 is not applicable. S1 first.
-counts: {S1: 5, S2: 3, S3: 3}
+setups:
+- C
+- B
+- A
+counts:
+  S1: 5
+  S2: 3
+  S3: 3
 offline_dataset: t47-offline.jsonl
-slow_seconds: 90
+slow_seconds: 180
 slow_ms: 40000
-# Planning credits are not raw-evidence/T41 verification. Proposals never skip runs.
 prior_runs:
-  - slotId: C-S1-1
-    runId: c-s1-r4
-    decision: credited
-    approvedBy: Ahmed
-    reference: https://github.com/Ahmed6531/durable-agents/pull/115#pullrequestreview-6080435750
-    failureId: fail-use1-1795725900
-    reason: Ahmed counts Run 4 as C/S1 run 1; independent raw-evidence and T41 verification remain pending.
-  - {slotId: B-S2-1, runId: s2-r1, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
-  - {slotId: B-S2-2, runId: s2-r2, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
-  - {slotId: B-S2-3, runId: s2-r3, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
-  - {slotId: B-S3-1, runId: s3-r2, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
-  - {slotId: B-S3-2, runId: s3-r3, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
-  - {slotId: B-S3-3, runId: s3-r4, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
-# Expectations, NOT AWS observations. Kamel confirms actual setup/topology before
-# every batch and clean start; edit before creating a ledger if targets differ.
+- slotId: C-S1-1
+  runId: c-s1-r4
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: '2880363'
+  evidence: docs/t41-results/
+  metricCoverage:
+    correctness: verified 5/5
+    recovery: operator-observation upper bounds only
+    failover: unknown; no historical probe
+    workLost: unknown
+    physicalDuplicates: unknown
+  failureId: fail-use1-1795725900
+- slotId: C-S1-2
+  runId: c-s1-r5
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: '2880363'
+  evidence: docs/t41-results/
+  metricCoverage:
+    correctness: verified 5/5
+    recovery: operator-observation upper bounds only
+    failover: unknown; no historical probe
+    workLost: unknown
+    physicalDuplicates: unknown
+  failureId: fail-use1-1795728900
+- slotId: B-S1-1
+  runId: s1-r2
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: null
+  evidence: 'docs/duplicates.md; PR #107'
+  metricCoverage:
+    correctness: freeze-approved historical outcome/audit credit
+    recovery: inferred, not directly measured
+    failover: unknown
+    workLost: unknown
+    physicalDuplicates: audit blind spot; not complete executor coverage
+- slotId: B-S1-2
+  runId: s1-r3
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: null
+  evidence: 'docs/duplicates.md; PR #107'
+  metricCoverage:
+    correctness: freeze-approved historical outcome/audit credit
+    recovery: inferred, not directly measured
+    failover: unknown
+    workLost: unknown
+    physicalDuplicates: audit blind spot; not complete executor coverage
+- slotId: B-S1-3
+  runId: s1-r4
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: null
+  evidence: 'docs/duplicates.md; PR #107'
+  metricCoverage:
+    correctness: freeze-approved historical outcome/audit credit
+    recovery: inferred, not directly measured
+    failover: unknown
+    workLost: unknown
+    physicalDuplicates: audit blind spot; not complete executor coverage
+- slotId: B-S1-4
+  runId: s1-r5
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: null
+  evidence: 'docs/duplicates.md; PR #107'
+  metricCoverage:
+    correctness: freeze-approved historical outcome/audit credit
+    recovery: inferred, not directly measured
+    failover: unknown
+    workLost: unknown
+    physicalDuplicates: audit blind spot; not complete executor coverage
+- slotId: B-S1-5
+  runId: s1-r6
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: null
+  evidence: 'docs/duplicates.md; PR #107'
+  metricCoverage:
+    correctness: freeze-approved historical outcome/audit credit
+    recovery: inferred, not directly measured
+    failover: unknown
+    workLost: unknown
+    physicalDuplicates: audit blind spot; not complete executor coverage
+- slotId: B-S2-1
+  runId: s2-r1
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: 9b96fca
+  evidence: 'docs/s2-s3.md; PR #110'
+  metricCoverage:
+    correctness: freeze-approved historical audit credit
+    recovery: historical inference; no task_resumed producer
+    failover: unknown
+    physicalDuplicates: audit limitations retained
+- slotId: B-S2-2
+  runId: s2-r2
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: 9b96fca
+  evidence: 'docs/s2-s3.md; PR #110'
+  metricCoverage:
+    correctness: freeze-approved historical audit credit
+    recovery: historical inference; no task_resumed producer
+    failover: unknown
+    physicalDuplicates: audit limitations retained
+- slotId: B-S2-3
+  runId: s2-r3
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: 9b96fca
+  evidence: 'docs/s2-s3.md; PR #110'
+  metricCoverage:
+    correctness: freeze-approved historical audit credit
+    recovery: historical inference; no task_resumed producer
+    failover: unknown
+    physicalDuplicates: audit limitations retained
+- slotId: B-S3-1
+  runId: s3-r2
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: 9b96fca
+  evidence: 'docs/s2-s3.md; PR #110'
+  metricCoverage:
+    correctness: freeze-approved historical audit credit
+    recovery: historical inference; no task_resumed producer
+    failover: unknown
+    physicalDuplicates: audit limitations retained
+- slotId: B-S3-2
+  runId: s3-r3
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: 9b96fca
+  evidence: 'docs/s2-s3.md; PR #110'
+  metricCoverage:
+    correctness: freeze-approved historical audit credit
+    recovery: historical inference; no task_resumed producer
+    failover: unknown
+    physicalDuplicates: audit limitations retained
+- slotId: B-S3-3
+  runId: s3-r4
+  decision: credited
+  approvedBy: Ahmed
+  reference: docs/t48-finalization.md#confirmed-freeze-policy
+  reason: Freeze-approved historical credit; correctness is not complete metric coverage.
+  appVersion: 9b96fca
+  evidence: 'docs/s2-s3.md; PR #110'
+  metricCoverage:
+    correctness: freeze-approved historical audit credit
+    recovery: historical inference; no task_resumed producer
+    failover: unknown
+    physicalDuplicates: audit limitations retained
 topology:
-  C: {A: 2, B: 1, maxInstances: 4}
-  B: {A: 2, B: 0, maxInstances: 4}
-  A: {A: 2, B: 0, maxInstances: 4}
+  C:
+    A: 2
+    B: 1
+    maxInstances: 4
+  B:
+    A: 2
+    B: 0
+    maxInstances: 4
+  A:
+    A: 4
+    B: 0
+    maxInstances: 4
+datasets:
+  A:
+    S1: ../data/s1-a4.jsonl
+  B:
+    S1: ../data/s1-long5.jsonl
+  C:
+    S1: ../data/s1-long5.jsonl

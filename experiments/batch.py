@@ -50,10 +50,17 @@ def load_grid(path):
         slots.add(record['slotId']); ids.add(record['runId'])
     if 'offline_dataset' in grid:
         grid['offline_dataset'] = str((Path(path).resolve().parent / grid['offline_dataset']).resolve())
+    datasets = grid.get('datasets', {})
+    if not isinstance(datasets, dict) or any(s not in ORDER or not isinstance(cells, dict)
+            or any(c not in ('S0', 'S1', 'S2', 'S3') or not isinstance(p, str) or not p.strip()
+                   for c, p in cells.items()) for s, cells in datasets.items()):
+        raise ValueError('datasets must map setup/scenario to dataset paths')
+    grid['datasets'] = {s: {c: str((Path(path).resolve().parent / p).resolve()) for c, p in cells.items()}
+                        for s, cells in datasets.items()}
     return grid
 
 
-def confirmation(records, kind, requested_at, *, setup, slot=None, expected_version=None, topology=None, slow_ms=None):
+def confirmation(records, kind, requested_at, *, setup, slot=None, expected_version=None, topology=None, slow_ms=None, expected_run_id=None):
     if any(not isinstance(r, dict) for r in records):
         raise ValueError('operator confirmations must be JSON objects')
     candidates = [r for r in records if r.get('eventType') == kind and r.get('setup') == setup
@@ -72,6 +79,7 @@ def confirmation(records, kind, requested_at, *, setup, slot=None, expected_vers
         if (record.get('operator') == 'Kamel' and all(details.get(k) is True for k in required)
                 and (kind != 'batch_confirmed' or isinstance(details.get('setupPr'), str) and bool(details['setupPr'].strip()))
                 and details.get('appVersion') == expected_version and details.get('topology') == topology
+                and (expected_run_id is None or record.get('runId', details.get('runId')) == expected_run_id)
                 and (slow_ms is None or type(details.get('slowDownMs')) is int and details['slowDownMs'] == slow_ms)):
             return record
     raise ValueError(f'fresh Kamel {kind} required for {slot or setup}; version/topology and all checks must match')
@@ -171,6 +179,8 @@ def run_grid(grid, config, root, *, offline=False, plan=False, resume=False, set
             eventFiles=[str(Path(p).resolve()) for p in event_files],
             costFile=str(Path(cost_file).resolve()) if cost_file else None,
             datasetHash=hashlib.sha256(Path(config['dataset']).read_bytes()).hexdigest(), offline=offline)).encode()).hexdigest()
+        signature = hashlib.sha256((signature + canonical({p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+            for cells in grid.get('datasets', {}).values() for p in cells.values()})).encode()).hexdigest()
         path = root / 'grid-ledger.json'
         if path.exists():
             if not resume:
@@ -243,16 +253,20 @@ def run_grid(grid, config, root, *, offline=False, plan=False, resume=False, set
                 ledger['activeSetup'] = setup
             for slot in pending:
                 slot.setdefault('requestedAt', utc())
+                slot.setdefault('reservedRunId', f"{slot['scenario'].lower()}-{setup.lower()}-{uuid.uuid4().hex[:12]}")
                 save()
                 clean = None
                 if not offline:
                     clean = confirmation(records, 'clean_start_confirmed', slot['requestedAt'], setup=setup,
                                          slot=slot['id'], expected_version=version, topology=topology,
-                                         slow_ms=S1_SLOW_MS if slot['scenario'] == 'S1' else None)
+                                         slow_ms=S1_SLOW_MS if slot['scenario'] == 'S1' else None,
+                                         expected_run_id=slot['reservedRunId'])
                 conf = copy.deepcopy(config)
                 conf.update(setup=setup, scenario=slot['scenario'], output_dir=str(root / 'runs'),
                             expected_topology=topology, operator_preflight=clean,
                             preflight_requested_at=slot['requestedAt'], require_correct_outcomes=True)
+                if not offline:
+                    conf['dataset'] = grid.get('datasets', {}).get(setup, {}).get(slot['scenario'], config['dataset'])
                 conf['failure']['trigger'] = 'crash_point' if slot['scenario'] == 'S0' else 'after_checkpoint' if slot['scenario'] == 'S2' else 'after_seconds'
                 if slot['scenario'] == 'S0':
                     conf['failure']['crash_point'] = conf['failure'].get('crash_point') or 'after_tool'
@@ -263,7 +277,7 @@ def run_grid(grid, config, root, *, offline=False, plan=False, resume=False, set
                     conf['probe']['duration_seconds'] = 1
                     conf['task_timeout_seconds'] = max(2, conf['task_timeout_seconds'])
                 slot['status'] = 'running'
-                run_id = f"{slot['scenario'].lower()}-{setup.lower()}-{uuid.uuid4().hex[:12]}"
+                run_id = slot.pop('reservedRunId')
                 attempt = dict(startedAt=utc(), status='running', runId=run_id,
                                output=str(root / 'runs' / run_id))
                 slot['attempts'].append(attempt)
@@ -271,7 +285,7 @@ def run_grid(grid, config, root, *, offline=False, plan=False, resume=False, set
                 try:
                     result = run(conf, local=offline, operator=None if offline else 'Kamel',
                                  check_outcomes=outcome_checker, cost_rates=cost_rates, run_id=run_id,
-                                 event_files=event_files, cost_file=cost_file)
+                                 event_files=[str(p).replace('{run_id}', run_id) for p in event_files], cost_file=cost_file)
                     if result.get('runId') != run_id or result.get('output') != attempt['output']:
                         raise ValueError('runner result does not match the reserved run ID/artifact directory')
                     attempt.update(result, status='valid' if result['valid'] else 'incomplete' if any(

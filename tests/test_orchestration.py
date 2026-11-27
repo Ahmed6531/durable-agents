@@ -190,6 +190,8 @@ def test_script_start_error_and_timeout_are_retained(tmp_path):
     scripts = Scripts(tmp_path, 'run', 'S1', timeout=0.01)
     # A fixed script with invalid arguments must fail and retain stderr/exit status.
     job = scripts.start('fail_region', ['INVALID'])
+    # Argument diagnostics and deadline expiry are separate cases, not a 10 ms startup race.
+    job['process'].wait(timeout=2)
     assert not scripts.wait(job) and job['returncode'] != 0
     assert Path(job['stderr']).read_text()
     with pytest.raises(ValueError):
@@ -492,7 +494,7 @@ def test_running_readiness_requires_current_successful_observations(tmp_path,mon
         tid=path.split('/')[-1];n=counts.get(tid,0)+1;counts[tid]=n
         if tid.endswith('local-01') and n==2:raise RuntimeError('temporary outage')
         status=('RUNNING' if tid.endswith('local-01') else 'NEW') if n==1 else 'RUNNING' if n==2 else 'DONE'
-        return {'taskId':tid,'status':status}
+        return {'taskId':tid,'status':status,'ownerRegion':'us-east-1'}
     monkeypatch.setattr(runner,'request_json',request)
     conf=config(tmp_path,task_timeout_seconds=0.25,cleanup_timeout_seconds=0.01)
     conf['failure']['after_seconds']=0
@@ -619,3 +621,24 @@ def test_restoration_uses_script_default_instance_count(api_server,tmp_path,monk
     calls=[json.loads(line) for line in fake_aws.read_text().splitlines()]
     restore=[c for c in calls if 'update-auto-scaling-group' in c and 'agent-asg-use1' in c and '--desired-capacity' in c]
     assert restore[-1][restore[-1].index('--desired-capacity')+1]=='2'
+
+
+@pytest.mark.parametrize('setup,owner,partial', [('A','us-east-1',True),('B','us-west-2',False),('C',None,False)])
+def test_s1_requires_all_tasks_running_in_a_even_with_lower_minimum(tmp_path,monkeypatch,setup,owner,partial):
+    import experiments.run_experiment as runner
+    def request(base,path,**kwargs):
+        if path=='/health':return {'region':'us-east-1','simulation':True}
+        if path=='/region-health':return {'appVersion':'test'}
+        if path=='/status':return {'region':'us-east-1','counts':{}}
+        if path=='/outbox':return {'count':0,'items':[]}
+        if path=='/tasks':return {'taskId':kwargs['data']['taskId'],'status':'NEW'}
+        tid=path.split('/')[-1]
+        return {'taskId':tid,'status':'NEW' if partial and tid.endswith('local-02') else 'RUNNING','ownerRegion':owner}
+    monkeypatch.setattr(runner,'request_json',request)
+    conf=config(tmp_path,setup=setup,minimum_running=1,task_timeout_seconds=0.15,cleanup_timeout_seconds=0.01)
+    conf['failure']['after_seconds']=0
+    result=runner.run_one(conf)
+    events=[json.loads(line) for line in (Path(result['output'])/'client-events.jsonl').read_text().splitlines()]
+    assert not result['valid']
+    assert not any(e['eventType']=='failure_ready' for e in events)
+    assert read(result['output'],'coordination.json')['ready'] is False
