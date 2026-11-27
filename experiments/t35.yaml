@@ -10,7 +10,7 @@ model_mode: stub
 regions:
   A: us-east-1
   B: us-west-2
-service_url: https://durable-agents.click
+service_url: http://durable-agents.click
 probe:
   interval_seconds: 1
   timeout_seconds: 2
@@ -28,4 +28,5 @@ failure:
   after_seconds: 0 # additionally waits until all accepted tasks were observed RUNNING
   crash_point: null
   iteration: 2
+  s1_slow_ms: 20000 # Kamel applies/confirms before S1; the runner never changes SSM
   slow_seconds: 0

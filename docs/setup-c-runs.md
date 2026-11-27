@@ -2,7 +2,7 @@
 
 Manual S1 runs on setup C (warm standby), before the T47 runner (#115). Release `2880363` in both regions, region A at 2 instances, region B at 1. Each run used the 5 long tickets of `data/s1-long5.jsonl` (#101) with its own task-ID prefix. Times are UTC.
 
-Every run was checked with `python -m scripts.check_outcomes --prefix <prefix>`. The two valid runs were also audited with `python -m scripts.audit_run --prefix <prefix> --events-from-cloudwatch`: run 4 by Ahmed and Ram separately (same result), run 5 by Ahmed. Ram also audited `r1`, `r1b` and `r3b`.
+Every run was checked with `python -m scripts.check_outcomes --prefix <prefix>`. The two valid runs were also audited with `python -m scripts.audit_run --prefix <prefix> --events-from-cloudwatch`: run 4 and run 5 each by Ahmed and Ram separately (same results; Ram's run 5 audit on Nov 27, before the reset). Ram also audited `r1`, `r1b` and `r3b`.
 
 ## Summary
 
@@ -34,8 +34,8 @@ There is no `c-s1-r3-`: that run was planned but never submitted.
 
 - **Durations are measured from `failure_injected`** (A confirmed down), as `docs/metrics.md` defines and `docs/t41-results/` (#118) uses. From `failure_injection_started` they are 13 s longer (resumes 100–161 s after the failure started).
 - **Resume times** fall on the recovery job's 30 s scans: a task is picked up once its lease has expired and the 30 s cross-region margin has passed. All tasks were mid-run, so the quiet period for tasks between iterations (`RECOVERY_QUIET_MS`) played no part.
-- **Lease epoch:** some tasks finished in B with `leaseEpoch` 0. `fail_region.sh` scales A to 0, so A's service shuts down cleanly and releases its leases; B claims a released lease without bumping the epoch. `check_outcomes` counts only epoch bumps as `leaseTakeovers` (2 in run 4, 0 in run 5). The `task_resumed` events show all 5 were taken over in both runs, so use those.
-- **#41:** these are the two runs for the hand check. Their rows stay in the table (no `reset_state.sh` with these prefixes) until Hazem and Ram have captured them.
+- **Lease epoch:** some tasks finished in B with `leaseEpoch` 0. Each message claims and releases its own lease, so a task that is between iterations when A goes down has no lease at all, and B claims it without bumping the epoch. Only a task whose lease is still recorded (stopped mid-iteration) shows epoch 1. (A's clean shutdown releases leases too, but the first reason holds even without it.) `check_outcomes` counts only epoch bumps as `leaseTakeovers` (2 in run 4, 0 in run 5). The `task_resumed` events show all 5 were taken over in both runs, so use those.
+- **#41:** these are the two runs for the hand check (`docs/t41-results/`, #118). Hazem and Ram captured them, and Kamel deleted the `c-s1-r4-` and `c-s1-r5-` rows on Nov 27; the evidence is Kamel's exports and the audit reports.
 
 ## The runs that did not count
 

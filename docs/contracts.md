@@ -97,7 +97,7 @@ Zip layout, S3 key, bootstrap steps, systemd unit, env vars.
 ## 14. Event log (MI): see agent/events.py and docs/metrics.md
 DRAFT additions for team approval: timestamp (ISO 8601 UTC), runId, region,
 taskId, iteration, eventType, details. Legacy ts (epoch seconds) and event aliases
-remain emitted. Existing six positional log_event arguments remain compatible;
+remain emitted. Existing five positional log_event arguments remain compatible;
 region/taskId/iteration may be null for experiment events. jsonl_path is a new
 reserved keyword; EVENT_LOG_PATH also configures local JSONL output. Stdout is
 always emitted; malformed events and write errors raise. Required producer event
@@ -113,10 +113,15 @@ attempt retries, outbox duplicates and confirmed duplicate side effects.
 YAML v1 is defined in docs/metrics.md with experiments/example.yaml: scenario
 S0–S3, setup A–C, runs, dataset path, seed, model mode, regions, service URL,
 probe timing, failure trigger, observation deadline and output directory.
-Dataset format and actual dataset await Ahmed. Proposed /health response for
-probe integration is HTTP 200 with {"region":"us-east-1"}; Mazen must confirm.
-These draft additions require all five approvals before contract freeze; no
-approval or merge is implied by this local implementation.
+Datasets and their expected outcomes are documented in data/README.md. The loader
+requires unique nonempty taskId and ticketText; expectedOutcome is additionally
+required for verified-correct completion. expectedTools is dataset metadata,
+not a runner-enforced action check. The service returns HTTP 200 with
+{"ok":true,"region":"..."}; the probe also accepts legacy region-only responses.
+Config support is not live acceptance: T47 adds S2/S3 orchestration, but S2/A
+is not applicable because A has no intermediate checkpoint. Live runs require
+operator/deployment confirmation; Kamel switches setups and resets state.
+These draft additions still require team approval; no approval is implied.
 
 ## 17. Code conventions (Ahmed)
 Python 3.12+, pytest, `make test` must pass, one reviewer per PR, short-lived branches `T24-name`.

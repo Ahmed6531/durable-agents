@@ -1,0 +1,193 @@
+{
+  "runs": {
+    "c-s1-r4": {
+      "valid": false,
+      "invalidReason": "external snapshot analysis, not original runner collection",
+      "metrics": {
+        "completion_percent": {
+          "value": {
+            "done_percent": 100.0,
+            "correct_percent": 100.0,
+            "accepted": 5,
+            "done": 5,
+            "correct": 5,
+            "incorrect": 0,
+            "unverified": 0,
+            "failed": 0,
+            "unfinished": 0
+          },
+          "status": "complete",
+          "reason": null
+        },
+        "failover_time_seconds": {
+          "value": {
+            "fail-use1-1795725900": {
+              "value": null,
+              "status": "unknown",
+              "reason": "missing B region, failed probe or later B success",
+              "lower_bound_seconds": null
+            }
+          },
+          "status": "unknown",
+          "reason": null
+        },
+        "task_recovery_seconds": {
+          "value": {
+            "fail-use1-1795725900": {
+              "c-s1-r4-v1-21": null,
+              "c-s1-r4-v1-23": null,
+              "c-s1-r4-v1-29": null,
+              "c-s1-r4-v1-31": null,
+              "c-s1-r4-v1-38": null
+            }
+          },
+          "status": "bounded",
+          "reason": "DONE is known only from a grouped external observation; exact task_done time unavailable",
+          "lower_bounds": {
+            "fail-use1-1795725900": {}
+          },
+          "upper_bounds": {
+            "fail-use1-1795725900": {
+              "c-s1-r4-v1-21": 126.81461,
+              "c-s1-r4-v1-23": 126.81461,
+              "c-s1-r4-v1-29": 126.81461,
+              "c-s1-r4-v1-31": 126.81461,
+              "c-s1-r4-v1-38": 126.81461
+            }
+          }
+        },
+        "work_lost": {
+          "value": {
+            "iterations": null,
+            "seconds": null
+          },
+          "status": "partial",
+          "reason": "incomplete iteration audit/durations"
+        },
+        "duplicate_executions": {
+          "value": {
+            "tool_attempts": null,
+            "outbox_records": null,
+            "side_effects": null
+          },
+          "status": "partial",
+          "reason": "unknown counts require complete per-kind auditCoverage"
+        },
+        "divergence_percent": {
+          "value": null,
+          "status": "unknown",
+          "reason": "no comparable decisions",
+          "comparable": 0,
+          "divergent": 0,
+          "uncomparable": 0
+        },
+        "cost_per_task_usd": {
+          "value": {
+            "accepted_task": null,
+            "verified_correct_task": null,
+            "total_usd": null,
+            "source": null
+          },
+          "status": "unknown",
+          "reason": "missing or incomplete cost allocation"
+        }
+      },
+      "sourceKind": "external_snapshot_analysis"
+    },
+    "c-s1-r5": {
+      "valid": false,
+      "invalidReason": "external snapshot analysis, not original runner collection",
+      "metrics": {
+        "completion_percent": {
+          "value": {
+            "done_percent": 100.0,
+            "correct_percent": 100.0,
+            "accepted": 5,
+            "done": 5,
+            "correct": 5,
+            "incorrect": 0,
+            "unverified": 0,
+            "failed": 0,
+            "unfinished": 0
+          },
+          "status": "complete",
+          "reason": null
+        },
+        "failover_time_seconds": {
+          "value": {
+            "fail-use1-1795728900": {
+              "value": null,
+              "status": "unknown",
+              "reason": "missing B region, failed probe or later B success",
+              "lower_bound_seconds": null
+            }
+          },
+          "status": "unknown",
+          "reason": null
+        },
+        "task_recovery_seconds": {
+          "value": {
+            "fail-use1-1795728900": {
+              "c-s1-r5-v1-21": null,
+              "c-s1-r5-v1-23": null,
+              "c-s1-r5-v1-29": null,
+              "c-s1-r5-v1-31": null,
+              "c-s1-r5-v1-38": null
+            }
+          },
+          "status": "bounded",
+          "reason": "DONE is known only from a grouped external observation; exact task_done time unavailable",
+          "lower_bounds": {
+            "fail-use1-1795728900": {}
+          },
+          "upper_bounds": {
+            "fail-use1-1795728900": {
+              "c-s1-r5-v1-21": 151.866518,
+              "c-s1-r5-v1-23": 151.866518,
+              "c-s1-r5-v1-29": 151.866518,
+              "c-s1-r5-v1-31": 151.866518,
+              "c-s1-r5-v1-38": 151.866518
+            }
+          }
+        },
+        "work_lost": {
+          "value": {
+            "iterations": null,
+            "seconds": null
+          },
+          "status": "partial",
+          "reason": "incomplete iteration audit/durations"
+        },
+        "duplicate_executions": {
+          "value": {
+            "tool_attempts": null,
+            "outbox_records": null,
+            "side_effects": null
+          },
+          "status": "partial",
+          "reason": "unknown counts require complete per-kind auditCoverage"
+        },
+        "divergence_percent": {
+          "value": null,
+          "status": "unknown",
+          "reason": "no comparable decisions",
+          "comparable": 0,
+          "divergent": 0,
+          "uncomparable": 0
+        },
+        "cost_per_task_usd": {
+          "value": {
+            "accepted_task": null,
+            "verified_correct_task": null,
+            "total_usd": null,
+            "source": null
+          },
+          "status": "unknown",
+          "reason": "missing or incomplete cost allocation"
+        }
+      },
+      "sourceKind": "external_snapshot_analysis"
+    }
+  },
+  "issues": []
+}
