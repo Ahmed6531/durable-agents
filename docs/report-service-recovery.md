@@ -150,11 +150,14 @@ Release `2880363`, failure `fail-use1-1795728900`, 26 Nov 2026 (UTC):
 | Time | Event |
 |---|---|
 | 21:34:50 | All 5 tasks RUNNING in A at iteration 2 |
-| 21:35:00 | `fail_region.sh A` starts |
-| 21:35:13 | A stops answering |
-| 21:36:15 | The domain answers from us-west-2 (75 s after the failure started) |
-| 21:36:41 – 21:37:41 | B's worker logs `task_resumed` for each task (resumed at iterations 2, 3, 3, 4, 4) |
-| 21:37:45 | All 5 tasks DONE in us-west-2 |
+| 21:35:00 | `fail_region.sh A` starts (`failure_injection_started`) |
+| 21:35:13 | A confirmed down (`failure_injected`); times below count from here |
+| 21:36:15 | The domain answers from us-west-2 (62 s) |
+| 21:36:41 – 21:37:41 | B's worker logs `task_resumed` for each task, 88–148 s (resumed at iterations 2, 3, 3, 4, 4) |
+| 21:37:44 | All 5 tasks DONE in us-west-2 (first poll that saw all 5) |
+
+As in `docs/metrics.md` and #118, durations are measured from `failure_injected`, when A was
+confirmed down, not from the start of the failure script.
 
 The table after the run, checked in both replicas: 88 items each, identical; 31 effect records
 with no (task, iteration) recorded twice; 11 outbox rows with 11 unique keys (6 refunds); all 5
@@ -173,7 +176,16 @@ written.
   98 s over 4 runs (`docs/queue-recovery.md`).
 - One cold failover on the domain (setup B, Checkpoint 2): clients saw no answer for 171 s; boot
   was 102 s of it (`docs/queue-recovery.md`).
-- Warm standby (setup C, `c-s1-r5` above): 75 s until the domain answered from B.
+- Warm standby (setup C), measured from `failure_injected` (`docs/setup-c-runs.md`,
+  `docs/t41-results/per-task.csv`):
+
+  | Run | Domain answers from B | B resumes the tasks (`task_resumed`) | All DONE |
+  |---|---|---|---|
+  | c-s1-r4 | 50 s | 87–118 s | 20:47:20 |
+  | c-s1-r5 | 62 s | 88–149 s | 21:37:44 |
+
+  Resuming takes longer than the domain switch because B waits for A's lease to expire, then
+  the 30 s cross-region margin, then its next 30 s recovery scan (Section 2 and limit 5).
 - **[T53: final failover time, recovery time and work lost per setup and scenario go here.]**
 
 ---
