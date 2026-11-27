@@ -90,6 +90,7 @@ Details: [infra/README.md](infra/README.md).
 | Replication lag | [docs/replication.md](docs/replication.md) |
 | Cost per setup | [docs/cost.md](docs/cost.md) |
 | Demo script | [docs/demo.md](docs/demo.md) |
+| Setup C runs (Nov 26): which count, timings, audits | [docs/setup-c-runs.md](docs/setup-c-runs.md) |
 | Bedrock | [docs/bedrock.md](docs/bedrock.md) |
 | Plan | [docs/10-Day-Execution-Plan.md](docs/10-Day-Execution-Plan.md) |
 
