@@ -180,9 +180,24 @@ written.
 
 ## 4. Limits
 
-1. **No lease heartbeat.** The lease is renewed once per iteration. An iteration longer than
-   30 s always loses its lease, so a slowed region makes no progress until another worker takes
-   over (seen in S3). A background heartbeat would fix it; it was left out at the freeze.
+1. **No lease heartbeat.** The lease (30 s) is renewed only at the start of each iteration, so an
+   iteration must finish within 30 s. Measured iteration times stay under it:
+
+   | Case | Iteration time | Source |
+   |---|---|---|
+   | Stub model, region A slowed to 20 s per iteration (S1 runs) | 20.1–23.2 s, median 20.2 s (14 iterations) | `c-s1-r5` export, A's log |
+   | Stub model, no slow-down | 0.0–3.3 s | `c-s1-r5` export, B's log |
+   | Bedrock (Nova Lite) | model call median 0.7–0.9 s, max 2.8 s | `docs/bedrock.md` |
+   | S3, region A slowed to 40 s per iteration | over the lease | `docs/s2-s3.md` |
+
+   Only S3 crosses the limit. There the worker loses its lease mid-iteration and is stopped at its
+   next lease check (before the tool call, or at the guarded checkpoint when the iteration ends
+   with a final answer). Another worker then takes the task over. In every S3 run the guard fired
+   and no money key ran twice (#110). The cost is progress, not correctness: a region slowed past
+   the lease makes almost no progress. The S1 runs' 20 s slow-down left about 7 s of headroom.
+   A background heartbeat (renew every 10 s while an iteration runs) would remove the limit; the
+   team decided on Day 7 to document it instead of building it before the freeze, because the
+   runs had already been made without it.
 2. **Cross-region safety rests on a margin, not a guarantee.** Conditional writes are atomic only
    in the region that receives them. B waits 30 s past A's lease expiry, far longer than the
    ~1 s measured lag, but this is a timing argument.
