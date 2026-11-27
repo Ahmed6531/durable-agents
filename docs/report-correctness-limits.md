@@ -63,8 +63,10 @@ counted as run by B, not taken over (s2-r1: 1; s3-r3: 2; s3-r4: 1). "—": the S
 history checks (they were audited for C1, C2, C6 only).
 
 In every run all tasks ended DONE, every money key appears exactly once in the outbox, and the
-two replicas agreed at the end. Outcomes (C5): 10/10 correct for the setup C runs
-(`docs/setup-c-runs.md`, `docs/t41-results/`).
+two replicas agreed at the end. Outcomes (C5), with `scripts/check_outcomes.py` against
+`data/s1-long5.jsonl`: 55/55 correct for the 11 setup B runs (s1-r2 … s1-r6, s2-r1 … s2-r3,
+s3-r2 … s3-r4; checked on Nov 27 while their rows were still in the table) and 10/10 for the
+setup C runs (`docs/setup-c-runs.md`, `docs/t41-results/`).
 
 Setup A has no intermediate checkpoints, so it is checked differently (Mazen's 3.4): in
 `k37b` B restarted the task from iteration 0 and the iteration-2 refund came back
@@ -166,3 +168,30 @@ Limits not covered elsewhere:
     setup C runs and the grid on 2880363 with 2 instances in A (#98). The app changes between
     them only add the `task_resumed` event; whether the B runs count as grid slots is the
     freeze review's decision.
+
+---
+
+## 3. Cross-check of the other report sections (Day 9, step 1)
+
+Checked on Nov 27 against the audits above, Kamel's c-s1-r4 export and the table.
+
+**Supported:** every number in Mazen's Section 3.1 table and Section 3.3 table counts (88 items
+per replica, 31 effects, 11 outbox rows of which 6 refunds, 5 `task_resumed` with the
+failure ID), Section 3.2, and Section 4's limits. Hazem's `docs/t41-results/`: record counts,
+failure-confirmation times, DONE bounds (126.8 s and 151.9 s), Run 5's two missing
+`lookup_payment` events (non-money, effects present) and Run 4's two supplemental replays
+(iterations A started after it was confirmed down; neither recorded an intent or called a
+tool, and B redid them).
+
+**To fix in `docs/report-service-recovery.md`:**
+
+1. **3.1, "all with the expected outcome":** had no source. Now verified: 25/25 correct
+   (`check_outcomes`, above); cite it.
+2. **3.3, "21:34:50, all 5 at iteration 2"** disagrees with `docs/setup-c-runs.md` ("21:34:40,
+   iteration 1–2"). Use one source.
+3. **3.5, "87–118 s" and "88–149 s"** vs "87–117" and "88–148" in `docs/setup-c-runs.md`
+   (rounding). Use one, ideally `docs/t41-results/per-task.csv`.
+4. **3.5, "171 s"** vs "181 s" in `docs/demo.md`: both come from `docs/queue-recovery.md`
+   (171 s without an answer, 181 s from the start of the failure); say which one is meant.
+5. **3.2, "the owner region changed once":** true for every task A had started; in s2-r1 one
+   task had not started in A and B ran it from the start (0 changes).
