@@ -18,3 +18,10 @@ upload:
 	python -m scripts.upload
 deploy-app:
 	python -m scripts.deploy_app
+
+# Offline T53 comparisons; repeat INPUT_ARGS for additional portable evidence manifests.
+.PHONY: results
+RESULTS_OUTPUT ?= results/t53-preliminary
+INPUT_ARGS ?= --input docs/t53-evidence
+results:
+	python -m experiments.aggregate $(INPUT_ARGS) --output $(RESULTS_OUTPUT)
