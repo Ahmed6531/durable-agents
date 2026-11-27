@@ -37,7 +37,7 @@ python dashboard/serve.py --api http://durable-agents.click --port 8080   # open
 
 The domain serves HTTP only (the ALB listens on port 80), so pass `--api` explicitly: the dashboard's default is `https://`.
 
-5 minutes ahead, the crash test (slow-down still 0, so it finishes in about 1–2 minutes). Keep its JSON line on screen:
+7 minutes ahead, the crash test (slow-down still 0). It takes about 3 minutes, 188 s in demo 1, because recovery waits for the lease to expire, so it must start before Kamel's slow-down at −3:00. Keep its JSON line on screen:
 
 ```bash
 python -m scripts.crash_test --point after_tool --runs 1 --url http://durable-agents.click --prefix demo-c
