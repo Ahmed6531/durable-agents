@@ -533,9 +533,9 @@ def test_domain_unavailable_past_deadline_is_censored_and_still_cleans_up(api_se
     api_server.RequestHandlerClass=UnavailableAfterFailure
     monkeypatch.setenv('FAKE_API',api_server.url)
     started=time.monotonic()
-    # 3 s, not 1 s: fail_region.sh calls the fake aws (a Python process) about 7 times, which
-    # took over 1 s on macOS, so the runner stopped the script before the failure was injected.
-    result=run_one(config(tmp_path,service_url=api_server.url,task_timeout_seconds=3),
+    # 3 s run deadline and 5 s per script: fail_region.sh calls the fake aws (a Python process)
+    # about 7 times, including the two failure-ID writes, which took over 1 s on macOS.
+    result=run_one(config(tmp_path,service_url=api_server.url,task_timeout_seconds=3,script_timeout_seconds=5),
                    failure_mode='scripts',execute_scripts=True,allow_aws_changes=True,operator='Kamel')
     assert time.monotonic()-started < 10
     assert not result['valid'] and result['cleanupConfirmed']

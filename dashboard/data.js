@@ -97,7 +97,28 @@
     {taskId: "demo-payment-03", status: "NEW", iteration: 0},
     {taskId: "demo-policy-04", status: "FAILED", iteration: 1, ownerRegion: "us-east-1"}
   ]}};
-  const api = {normalize, mock, taskIds, manifest, load};
+  function metricSummary(metric) {
+    if (!object(metric)) return 'Unknown';
+    let text = `${JSON.stringify(metric.value ?? null)} (${metric.status ?? 'unknown'})`;
+    for (const key of ['lower_bounds', 'upper_bounds']) {
+      if (object(metric[key]) && Object.values(metric[key]).some(v => object(v) && Object.keys(v).length)) {
+        text += `; ${key.replace('_', ' ')}: ${JSON.stringify(metric[key])}`;
+      }
+    }
+    return text;
+  }
+  function batchSummary(text) {
+    if (typeof text !== 'string' || text.length > 1048576) throw new Error('Summary exceeds 1 MiB');
+    const value = JSON.parse(text);
+    const states = ['valid','invalid','incomplete','missing','unsupported','running','credited'];
+    if (!object(value) || typeof value.simulation !== 'boolean' || !Array.isArray(value.rows) || value.rows.length > 1000) throw new Error('Expected batch-summary.json');
+    if (value.notApplicable !== undefined && (!Array.isArray(value.notApplicable) || value.notApplicable.some(r => !object(r) || r.setup !== 'A' || r.scenario !== 'S2' || typeof r.reason !== 'string'))) throw new Error('Invalid not-applicable cells');
+    for (const row of value.rows) {
+      if (!object(row) || !['A','B','C'].includes(row.setup) || !['S0','S1','S2','S3'].includes(row.scenario) || !states.includes(row.status) || !object(row.metrics)) throw new Error('Invalid batch row');
+    }
+    return value;
+  }
+  const api = {normalize, mock, taskIds, manifest, load, batchSummary, metricSummary};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DashboardData = api;
 })(globalThis);

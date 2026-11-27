@@ -1,0 +1,28 @@
+version: 1
+setups: [C, B, A]
+# Ahmed confirmed: C=11, B=11, A=8; A/S2 is not applicable. S1 first.
+counts: {S1: 5, S2: 3, S3: 3}
+offline_dataset: t47-offline.jsonl
+slow_seconds: 90
+slow_ms: 40000
+# Planning credits are not raw-evidence/T41 verification. Proposals never skip runs.
+prior_runs:
+  - slotId: C-S1-1
+    runId: c-s1-r4
+    decision: credited
+    approvedBy: Ahmed
+    reference: https://github.com/Ahmed6531/durable-agents/pull/115#pullrequestreview-6080435750
+    failureId: fail-use1-1795725900
+    reason: Ahmed counts Run 4 as C/S1 run 1; independent raw-evidence and T41 verification remain pending.
+  - {slotId: B-S2-1, runId: s2-r1, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
+  - {slotId: B-S2-2, runId: s2-r2, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
+  - {slotId: B-S2-3, runId: s2-r3, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
+  - {slotId: B-S3-1, runId: s3-r2, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
+  - {slotId: B-S3-2, runId: s3-r3, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
+  - {slotId: B-S3-3, runId: s3-r4, decision: proposed, reference: 'docs/s2-s3.md (#110)', reason: 'Historical setup B / 9b96fca; reuse requires freeze agreement, not accepted.'}
+# Expectations, NOT AWS observations. Kamel confirms actual setup/topology before
+# every batch and clean start; edit before creating a ledger if targets differ.
+topology:
+  C: {A: 2, B: 1, maxInstances: 4}
+  B: {A: 2, B: 0, maxInstances: 4}
+  A: {A: 2, B: 0, maxInstances: 4}

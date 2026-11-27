@@ -1,0 +1,2 @@
+{"taskId":"offline-01","ticketText":"Synthetic offline ticket one","expectedTools":[],"expectedOutcome":{"message":"simulated completion"},"simulatedOutcome":{"message":"simulated completion"}}
+{"taskId":"offline-02","ticketText":"Synthetic offline ticket two","expectedTools":[],"expectedOutcome":{"message":"simulated completion"},"simulatedOutcome":{"message":"simulated completion"}}

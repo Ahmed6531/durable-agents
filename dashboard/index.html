@@ -25,6 +25,12 @@
   <section id="counts" class="counts" aria-label="Task counts"></section>
   <section class="task-panel"><div class="panel-heading"><h2>Observed region timeline</h2></div><ul id="region-timeline" aria-live="polite"></ul><p>Current browser session, last 100 changes. Dashboard refresh times are not probe failover measurements.</p><p>Duplicate keys in the current global outbox snapshot: <strong id="outbox-duplicates">Unknown</strong>. This does not count unlogged retries or physical effects.</p></section>
   <section class="task-panel"><div class="panel-heading"><h2>Monitored tasks</h2><span id="task-caption">Waiting for data</span></div><div class="table-scroll"><table><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Iteration</th><th scope="col">Owner region</th><th scope="col">Outcome / error</th></tr></thead><tbody id="tasks"></tbody></table></div></section>
+  <section class="task-panel" aria-label="Batch summary">
+    <h2>Experiment batch summary</h2>
+    <label>Load batch-summary.json<input id="batch-file" type="file" accept=".json,application/json"></label>
+    <p id="batch-notice" role="status">Local file only. Simulation and incomplete evidence remain labeled.</p>
+    <div class="table-scroll"><table><thead><tr><th>Cell</th><th>Status</th><th>Run</th><th>Metrics / coverage</th></tr></thead><tbody id="batch-rows"></tbody></table></div>
+  </section>
   <footer>Read-only monitor · Global counts and outbox are not scoped to this task list. Outbox rows do not prove absence of duplicate effects. Region is the API responder, not proof of worker ownership.</footer>
 </main>
 </body>

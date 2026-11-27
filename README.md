@@ -27,7 +27,9 @@ table, not from A's queue, and finishes each task without repeating a payment.
 | B | Checkpoint every iteration, cold standby (B at 0 instances) | `experiment_setup = "B"` |
 | C | Same as B with a warm standby (B at 1 instance) | `experiment_setup = "C"`, `b_desired = 1` |
 
-`GET /region-health` reports `appVersion` and `setup`, so check both before a run.
+The model is a second Terraform variable, `model_mode = "stub" | "bedrock"` (#116); changing
+either variable rolls both regions. `GET /region-health` reports `appVersion` and `setup`, so
+check both before a run.
 
 ## Quick start (Python 3.11)
     python3.11 -m venv .venv && . .venv/bin/activate
@@ -68,8 +70,13 @@ Details: [infra/README.md](infra/README.md).
 - Runner and metrics: `python experiments/run_experiment.py --local --scenario S1 --runs 1`
   (synthetic, no AWS); live runs with `experiments/t35.yaml`, see [docs/t35.md](docs/t35.md).
   Metric definitions: [docs/metrics.md](docs/metrics.md).
+- Experiment grid (C → B → A, #115): `python experiments/run_experiment.py --grid
+  experiments/t47-grid.yaml --offline-grid --output-dir results/<dir>` runs it offline (no AWS);
+  live batches (`--batch C|B|A`, planned by `experiments/batch.py`) need Kamel's clean-start
+  confirmations, see [docs/t47.md](docs/t47.md).
 - Dashboard: `python dashboard/serve.py --api http://durable-agents.click`, see [docs/t29.md](docs/t29.md).
-- Table audit after a run: `python -m scripts.audit_run --prefix <run-prefix>`.
+- After a run: table audit `python -m scripts.audit_run --prefix <run-prefix>` and outcome check
+  `python -m scripts.check_outcomes --prefix <run-prefix>` (against the dataset).
 - Each run uses its own task-ID prefix; clear it with `python -m scripts.clear_tasks --prefix <prefix>`.
 
 ## Results and design notes
@@ -79,6 +86,7 @@ Details: [infra/README.md](infra/README.md).
 | Queue recovery after a region failure, standby boot time | [docs/queue-recovery.md](docs/queue-recovery.md) |
 | Duplicate analysis (S1) | [docs/duplicates.md](docs/duplicates.md) |
 | S2 and S3 runs | [docs/s2-s3.md](docs/s2-s3.md) |
+| Metrics checked by hand on two setup C runs (T41) | [docs/t41-results/](docs/t41-results/README.md) |
 | Replication lag | [docs/replication.md](docs/replication.md) |
 | Cost per setup | [docs/cost.md](docs/cost.md) |
 | Demo script | [docs/demo.md](docs/demo.md) |

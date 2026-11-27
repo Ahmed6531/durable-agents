@@ -1,0 +1,134 @@
+{
+  "files": [
+    {
+      "path": "raw/c-s1-r4/README.md",
+      "bytes": 2174,
+      "sha256": "3935d5ac2a5f333c3f2a94587d10e617068f542b56ec09bca5c198fed80aa88a",
+      "inventoryTimestamp": "2026-11-27T13:02:48.744802+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/accepted_task_ids.json",
+      "bytes": 1951,
+      "sha256": "a95377dd865428bdaca61e455e496a7d9321f184ee35a8b8a87d29fcbaccc935",
+      "inventoryTimestamp": "2026-11-27T13:02:48.744851+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/agent_state_us-east-1.dynamodb.json",
+      "bytes": 71618,
+      "sha256": "2412ed6f5d379dd6d2b14b5d6cd74ecabd8b5432e0867865712d3e1aa1effed5",
+      "inventoryTimestamp": "2026-11-27T13:02:48.744925+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/agent_state_us-east-1.json",
+      "bytes": 39841,
+      "sha256": "1f8a8a1c351a18a367e345da7f5e6122f1d994489705507d308cd7619e3f61f2",
+      "inventoryTimestamp": "2026-11-27T13:02:48.744984+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/agent_state_us-west-2.dynamodb.json",
+      "bytes": 71618,
+      "sha256": "cd31379636d67c67e4a0daea8ff11839d3aa3f2e906ef9327bfca3f0a8bf3a1c",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745058+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/agent_state_us-west-2.json",
+      "bytes": 39841,
+      "sha256": "1f8a8a1c351a18a367e345da7f5e6122f1d994489705507d308cd7619e3f61f2",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745118+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/failure-logs/c-s1-r4-failure-log.md",
+      "bytes": 2507,
+      "sha256": "f28bebf75a52cf2a051c2201872e773a8d49a3045b1f766f0870e7cf2b3f7b09",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745172+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/failure-logs/fail_region_A.log",
+      "bytes": 1137,
+      "sha256": "6f208dc3f32ced3122e36adb0decfe91e8471eb59d8e307a30ceb8e0309a0c5e",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745224+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/failure-logs/reset_state_C.log",
+      "bytes": 182,
+      "sha256": "928320dc3e41c08c78a0e7a9715ca78b9607518166df043b323ca6285301df4a",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745274+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/failure-logs/restore_region_A.log",
+      "bytes": 315,
+      "sha256": "9bacea463d799b38a6d97a1ea1a482a9cb9507f7252a8aa03e99f7b1f74a88d8",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745322+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/service-logs/agent-service-use1.jsonl",
+      "bytes": 55518,
+      "sha256": "9da69a00d21fb5770c376bc33de9fc3bfc38b9ace27bd1a0c2c7ac26e1d7a288",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745409+00:00"
+    },
+    {
+      "path": "raw/c-s1-r4/service-logs/agent-service-usw2.jsonl",
+      "bytes": 76303,
+      "sha256": "e61744021de9a68228eaea6ee5d12db7cd60dc47a1ba4756e33dd6b927d64ef5",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745486+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/README.md",
+      "bytes": 2155,
+      "sha256": "b183aedba1416aafbf93b2b4593498f69ddc5f48b495bac4bbcc7c96ff032e27",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745543+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/accepted_task_ids.json",
+      "bytes": 1951,
+      "sha256": "da621c15a8b6ef2881c6a93f282e98e6b20281ff25cb8245bd68bee8b75b2a9f",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745595+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/agent_state_us-east-1.dynamodb.json",
+      "bytes": 71618,
+      "sha256": "90c2fec83b5c69ed447a95de3c858e3e84311ba4e7503a19a02b9c7fa5b3e90c",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745667+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/agent_state_us-east-1.json",
+      "bytes": 39841,
+      "sha256": "fb6e6b803ab41574814f11fe84a4f552d5cf131b9e936f81536bdbac3c1e22f1",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745730+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/agent_state_us-west-2.dynamodb.json",
+      "bytes": 71618,
+      "sha256": "0be212e6f5ea00643809399583f0b0606edc1a57184f958183227c32e2353814",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745788+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/agent_state_us-west-2.json",
+      "bytes": 39841,
+      "sha256": "fb6e6b803ab41574814f11fe84a4f552d5cf131b9e936f81536bdbac3c1e22f1",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745835+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/failure-logs/fail_and_restore_region_A.log",
+      "bytes": 1482,
+      "sha256": "cd946dd8a17f55f9a04f2075ea1892f233a2d18b5e6d1d74c3fdf73e35617833",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745874+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/service-logs/agent-service-use1.jsonl",
+      "bytes": 55502,
+      "sha256": "d5807f30c73a852c3d62d976c0595cd85ec35164ef5e9ad336846f5b363fb5f3",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745928+00:00"
+    },
+    {
+      "path": "raw/c-s1-r5/service-logs/agent-service-usw2.jsonl",
+      "bytes": 69140,
+      "sha256": "9639f0df694c9e544e9acda2b8af67bb48593e68ee55d2adb7d45eae5f51b16e",
+      "inventoryTimestamp": "2026-11-27T13:02:48.745984+00:00"
+    }
+  ],
+  "archives": {
+    "c-s1-r4.zip": "62bf58ddd97284470f3b7015ccec3b7b1f9e1e6cb7cc3cbaca0d24ac6276a58e",
+    "c-s1-r5.zip": "68423181ce9024f1f658f3addd3671cd0f1b96faddf0475167d8afbce3910852"
+  }
+}
