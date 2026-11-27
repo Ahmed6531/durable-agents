@@ -27,8 +27,8 @@ different view.
 
 1. **Time is measured from `failure_injected`** (region A confirmed down), as `docs/metrics.md`
    defines. Where a number is from `failure_injection_started`, say so. Setup C: the domain
-   answered from B 50 s (r4) and 62 s (r5) after A was down, and B resumed the tasks 87–148 s
-   after.
+   answered from B 50 s (r4) and 62 s (r5) after A was down, and B resumed the tasks 87.4–148.7 s
+   after (`docs/t41-results/per-task.csv`).
 2. **A takeover is a `task_resumed` in region B** (or with `previousRegion` different from the
    event's region). Region A's own recovery job can resume a task that waited more than 90 s in
    A's queue (seen in C-S1-3 attempt 1, v1-21); that is starvation, not failover, even when the
@@ -42,8 +42,8 @@ different view.
    (`s1-c-89ce141c4dc8`: a clean takeover, invalid because the operator's failure and cleanup
    records reached the controller after its windows; re-imported offline for its metrics).
 6. **Releases and topology are named per run.** Grid runs: v1.0 (`0936ca4`). Credited runs:
-   setup C r4/r5 on 2880363, setup B S2/S3 on 9b96fca, setup B S1 on a release not pinned in
-   `docs/duplicates.md`. Setup A runs with 4 instances in A and 4 tickets per S1 run; setups B and
+   setup C r4/r5 on 2880363, setup B S2/S3 on 9b96fca, setup B S1 on fcbdd4d (served by A from
+   18:01Z Nov 24; the runs were 18:13–18:40Z; 9b96fca was built at 18:50Z). Setup A runs with 4 instances in A and 4 tickets per S1 run; setups B and
    C with 2 instances and 5 tickets. Compare per task, and say so.
 7. **Durability results use the stub model.** The Bedrock check is reported on its own
    (`docs/report-architecture-method.md` §2.7).
