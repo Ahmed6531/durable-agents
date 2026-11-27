@@ -1,0 +1,160 @@
+# Question and answer sheet (T58, Ram)
+
+The hard questions we expect after the presentation, with short answers. Every answer points
+to a run, an audit or a doc in this repository, so whoever answers can open the evidence.
+Numbers are from the runs up to Nov 27; the grid (T48) adds rows to the same tables.
+
+Main sources: `docs/report-correctness-limits.md` (correctness and limits),
+`docs/report-service-recovery.md` (service and recovery), `docs/duplicates.md` (S1),
+`docs/s2-s3.md` (S2, S3), `docs/setup-c-runs.md` (setup C), `docs/failover.md` (failover
+rules), `docs/replication.md` (lag).
+
+---
+
+## Design choices
+
+### 1. Why a DynamoDB Global Table?
+
+Every region needs to read the latest checkpoint of a task it takes over, without a database
+of its own to fail over. A Global Table replicates every item to both regions on its own, each
+replica accepts writes, and it gives us conditional writes, which carry the whole safety
+design: intent and effect records are written once (`attribute_not_exists`), checkpoints only
+if the version matches, leases only if the owner and expiry match. It is serverless and
+on-demand, so an idle standby region costs almost nothing.
+**Evidence:** item design in `docs/contracts.md` §2; recovery reads only the table (A's queue
+is unreachable once A dies), `docs/report-service-recovery.md` §2.1.
+
+### 2. What about replication lag?
+
+Measured from us-east-1 to us-west-2, 20 runs each: inserts median 926 ms, max 1,261 ms;
+updates median 1,090 ms, max 1,102 ms. B only acts on a task after A's lease (30 s) has expired
+**plus** a 30 s cross-region margin, so it reads more than a minute after A's last write, far
+past the measured lag. If B ever read a checkpoint one version behind, it would redo that
+iteration, never skip it, and the redone tool call is replayed from the outbox.
+**Evidence:** `docs/replication.md`; the margin rule in `docs/failover.md`;
+`tests/test_failover_stale_read.py` (`b_redoes_the_unreplicated_iteration_and_never_skips_one`).
+**Limit:** 20 samples say little about the tail; the margin must exceed lag plus clock skew
+(report limit 2).
+
+### 3. Why not strong consistency?
+
+DynamoDB Global Tables have offered multi-Region strong consistency (MRSC) since June 2025.
+We did not use it because:
+- **Our checkpoint is a transaction** (task item and checkpoint item in one
+  `TransactWriteItems`, `state/dynamo_store.py`), and MRSC replicas do not support
+  transactions. The item design would have to change.
+- It needs three regions, or two plus a witness region, and higher write latency on every
+  checkpoint and lease renewal.
+- A table's consistency mode is fixed at creation, so it would be a new table and a new setup
+  ("setup D", T62), which the plan kept as a stretch.
+The question we answer instead: how far can eventual consistency go with leases, a margin and
+idempotency keys? In 13 takeover runs, 0 duplicates and 0 skips. MRSC would remove limit 2 (the
+margin is a timing argument, not a guarantee).
+**Evidence:** plan, "Setup D"; `docs/report-correctness-limits.md` §1.3 and limit 2.
+
+### 4. Why does setup A restart from zero?
+
+On purpose: setup A is the baseline with no checkpoints, so the comparison shows what durable
+state buys. A task in setup A is retried from iteration 0 after a failure; setups B and C resume
+at the last checkpoint. Even restarting from zero, A does not pay twice: the outbox key
+`taskId#iteration#tool` is the same on the retry, so the refund comes back `replayed: true`.
+The cost of setup A is lost work and time, not duplicates.
+**Evidence:** run `k37b` (`docs/report-service-recovery.md` §3.4): one outbox row, refund
+replayed. S2 is not applicable to setup A (no checkpoint to crash after).
+
+---
+
+## Failure cases
+
+### 5. What if region A dies in the middle of a payment?
+
+Three cases, all seen in the runs:
+1. **A paid and its outbox row replicated** (the normal case). B redoes the iteration at most,
+   finds the row, and the payment Lambda returns the recorded result: replayed, not paid again.
+2. **A paid but its log line was lost** as the instance died (5 times in the setup B S1 runs).
+   The outbox row still records which region paid; the audit counts it, and B did not pay
+   again in any of them.
+3. **A paid, its log line was lost and its row had not replicated when B paid the same key.**
+   That would be a duplicate the audit cannot see. It needs a lost log and the ~1 s replication
+   window at the same moment, while B acts more than a minute after the failure. Not observed;
+   reported as a limit.
+Across 13 takeover runs: 143 money executions, 0 duplicates.
+**Evidence:** `docs/duplicates.md` (finding and blind spot); report limits 3 and 7.
+
+### 6. What happens in a split-brain, when A is slow but still alive?
+
+A worker checks its lease before every tool call, and every checkpoint is conditional on the
+lease owner and version. If A's worker loses its lease (it expired, or another worker took the
+task), it is rejected before it can pay or write. We forced this in S3: A slowed to 40 s per
+iteration, longer than the 30 s lease. A's log shows `LeaseHeld: lease lost or expired` 2 to 3
+times per run, and the audit found no action by any worker after it was overtaken, and no
+duplicate.
+**Evidence:** `docs/s2-s3.md` (S3); report §1.4.
+**Limit:** in setup B, A and B were never active at the same time (B boots after A is gone).
+The setup C S3 runs in the grid test A and a warm B together.
+
+### 7. What if the model answers differently after recovery?
+
+It is not asked again. The intent of an iteration (which tool, which arguments) is recorded
+before the tool runs; on a redo the recorded intent is reused, and the recorded effect too if
+there is one. Only an iteration with no recorded intent calls the model again, and that
+iteration has not touched anything yet.
+**Evidence:** `docs/contracts.md` §3; `agent/loop.py`.
+
+### 8. Why does failover take about two minutes even with a warm standby?
+
+Because B waits on purpose. In the setup C runs the domain answered from B 50 to 62 s after A
+went down, but B resumed the tasks 87 to 148 s after: it takes a task only once A's lease has
+expired, plus the 30 s cross-region margin, then on its next 30 s recovery scan. Taking over
+sooner would risk two regions acting at once. With a cold standby (setup B) the boot adds about
+100 s.
+**Evidence:** `docs/setup-c-runs.md`; `docs/report-service-recovery.md` §3.5.
+
+### 9. How much work is lost?
+
+At most the iteration A was in when it died. In S2 (failure right after a checkpoint) B resumed
+every task at exactly the checkpointed iteration. In setup C, B resumed at or one past the
+iteration last seen in A. Setup A loses everything done so far (restart from 0).
+**Evidence:** `docs/s2-s3.md`; `docs/setup-c-runs.md`; T53 tables for the grid.
+
+---
+
+## Evidence and method
+
+### 10. How do you know there were no duplicates, if the table keeps one row per key?
+
+The table alone cannot show it: both regions would write the identical row and the Global
+Table keeps one. The audit counts real executions from the service's events
+(`tool_completed`, `replayed: false`) and from which region wrote each outbox row, and
+reports "unknown", not zero, when events are missing. It was tested on deliberately
+constructed duplicates before being trusted.
+**Evidence:** `scripts/audit_run.py`, `tests/test_audit_run.py`; report §1.2.
+
+### 11. So is it exactly-once?
+
+No claim of that. The design gives at-most-once per idempotency key inside one region, and
+across regions it relies on the margin. What we show is 0 duplicates in 143 money executions in
+these runs, with the one case the audit cannot see named as a limit.
+**Evidence:** report limits 3 and 7.
+
+### 12. What about clock skew?
+
+Lease expiry uses each instance's clock. Skew between the regions was not measured; the
+instances run chrony, and the 30 s cross-region margin must cover lag plus skew. The tests use
+one shared clock, so they do not model skew.
+**Evidence:** `docs/failover.md` (known limits); report limit 2.
+
+### 13. What did you not test?
+
+A network partition with A alive but cut off from B; A and B both active in setup B; durability
+with the real model (all correctness runs used the stub; the Bedrock check only showed the
+pipeline works); load beyond 5 tasks per run; clock skew. And 3 to 5 runs per cell show that the
+design held, not a failure rate.
+**Evidence:** report limits 8 and 9.
+
+### 14. Why did some runs not count?
+
+Because A had finished its tasks before the failure took effect, so B took over nothing
+(`fail_region.sh` lets A keep working until its instances terminate). They are listed with the
+reason, not dropped: s1-r1, c-s1-r1, c-s1-r1b, c-s1-r3b, and the slow-only s3-r1.
+**Evidence:** `docs/duplicates.md`, `docs/setup-c-runs.md`, `docs/s2-s3.md`.
