@@ -132,14 +132,16 @@ Region A was failed with 5 tasks mid-way, B was started cold.
 | s1-r5 | 2, 2, 0, 3, 2 | 5 / 5 | 11 | 0 | 0 |
 | s1-r6 | 1, 1, 2, 3, 1 | 5 / 5 | 11 | 0 | 0 |
 
-25 of 25 in-flight tasks were finished by B, all with the expected outcome. Run s1-r1 is not
+25 of 25 in-flight tasks were finished by B, and all 25 reached the expected outcome
+(`scripts/check_outcomes.py` against `data/s1-long5.jsonl`, `docs/report-correctness-limits.md` §1.3). Run s1-r1 is not
 counted: its tasks finished in A before A went down. B's log shows one `recovery_started` per
 task, each with `previousRegion: us-east-1` (evidence on #36).
 
 ### 3.2 Setup B, scenarios S2 and S3 (`docs/s2-s3.md`)
 - **S2, crash right after a checkpoint (3 runs):** B resumed every task at the iteration A had
   checkpointed. No iteration was redone or skipped, versions only went up, and the owner region
-  changed once.
+  changed once for every task A had started (in s2-r1 one task had not started in A, so B ran it
+  from the beginning and its owner never changed).
 - **S3, slow then dead (3 runs):** at 40 s per iteration A's lease expires mid-iteration. The
   service log shows `LeaseHeld: lease lost or expired` twice per run (s3-r2 to s3-r4): the guard rejected
   the delivery, and no worker acted after being overtaken. Every money key ran exactly once.
@@ -149,11 +151,11 @@ Release `2880363`, failure `fail-use1-1795728900`, 26 Nov 2026 (UTC):
 
 | Time | Event |
 |---|---|
-| 21:34:50 | All 5 tasks RUNNING in A at iteration 2 |
+| 21:34:50 | Pre-check: all 5 tasks RUNNING in A, at iterations 1–2 (A's log: two tasks at 2, three at 1) |
 | 21:35:00 | `fail_region.sh A` starts (`failure_injection_started`) |
 | 21:35:13 | A confirmed down (`failure_injected`); times below count from here |
 | 21:36:15 | The domain answers from us-west-2 (62 s) |
-| 21:36:41 – 21:37:41 | B's worker logs `task_resumed` for each task, 88–148 s (resumed at iterations 2, 3, 3, 4, 4) |
+| 21:36:41 – 21:37:41 | B's worker logs `task_resumed` for each task, 88.4–148.7 s (resumed at iterations 2, 3, 3, 4, 4) |
 | 21:37:44 | All 5 tasks DONE in us-west-2 (first poll that saw all 5) |
 
 As in `docs/metrics.md` and #118, durations are measured from `failure_injected`, when A was
@@ -174,15 +176,16 @@ written.
 ### 3.5 Timing
 - Cold standby boot, from setting B's desired capacity to a healthy target: 89 to 102 s, median
   98 s over 4 runs (`docs/queue-recovery.md`).
-- One cold failover on the domain (setup B, Checkpoint 2): clients saw no answer for 171 s; boot
+- One cold failover on the domain (setup B, Checkpoint 2): the domain answered from B 181 s after
+  `fail_region.sh` started; clients saw no answer for 171 s of that (from 10 s to 181 s); boot
   was 102 s of it (`docs/queue-recovery.md`).
 - Warm standby (setup C), measured from `failure_injected` (`docs/setup-c-runs.md`,
   `docs/t41-results/per-task.csv`):
 
   | Run | Domain answers from B | B resumes the tasks (`task_resumed`) | All DONE |
   |---|---|---|---|
-  | c-s1-r4 | 50 s | 87–118 s | 20:47:20 |
-  | c-s1-r5 | 62 s | 88–149 s | 21:37:44 |
+  | c-s1-r4 | 50 s | 87.4–117.5 s | 20:47:20 |
+  | c-s1-r5 | 62 s | 88.4–148.7 s | 21:37:44 |
 
   Resuming takes longer than the domain switch because B waits for A's lease to expire, then
   the 30 s cross-region margin, then its next 30 s recovery scan (Section 2 and limit 5).
