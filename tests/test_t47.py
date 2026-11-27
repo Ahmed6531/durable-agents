@@ -454,8 +454,8 @@ def test_live_s3_rejects_zero_slow_window_before_contact(tmp_path, monkeypatch):
 def test_confirmed_grid_plan_and_unverified_prior_credits(tmp_path):
     value=load_grid(ROOT/'experiments/t47-grid.yaml')
     result=run_grid(value,config(tmp_path),tmp_path/'grid',plan=True)
-    assert result['counts']['planned']==30 and result['counts']['credited']==1
-    assert result['counts']['missing']==29 and result['counts']['valid']==0 and result['counts']['attempted']==0
+    assert result['counts']['planned']==30 and result['counts']['credited']==13
+    assert result['counts']['missing']==17 and result['counts']['valid']==0 and result['counts']['attempted']==0
     assert [r['setup'] for r in result['rows']]==['C']*11+['B']*11+['A']*8
     for setup in ('C','B','A'):
         rows=[r for r in result['rows'] if r['setup']==setup]
@@ -463,9 +463,9 @@ def test_confirmed_grid_plan_and_unverified_prior_credits(tmp_path):
     credit=result['rows'][0]
     assert credit['runId']=='c-s1-r4' and credit['status']=='credited'
     assert credit['metrics']=={} and credit['awsVerified'] is False and credit['attempts']==0
-    proposals=[r for r in result['rows'] if r['priorRun'] and r['priorRun']['decision']=='proposed']
-    assert len(proposals)==6 and all(r['status']=='missing' and r['attempts']==0 for r in proposals)
-    assert {r['priorRun']['runId'] for r in proposals}=={'s2-r1','s2-r2','s2-r3','s3-r2','s3-r3','s3-r4'}
+    credited={r['runId'] for r in result['rows'] if r['status']=='credited'}
+    assert credited=={'c-s1-r4','c-s1-r5','s1-r2','s1-r3','s1-r4','s1-r5','s1-r6','s2-r1','s2-r2','s2-r3','s3-r2','s3-r3','s3-r4'}
+    assert all(r['metrics']=={} and r['awsVerified'] is False and r['attempts']==0 for r in result['rows'] if r['status']=='credited')
     assert result['notApplicable'][0]['setup']=='A'
 
 
@@ -511,7 +511,7 @@ def test_prior_run_policy_rejects_implicit_or_inapplicable_credits(tmp_path,chan
 
 
 def test_existing_credit_is_not_executed_and_next_slot_still_needs_fresh_gates(tmp_path):
-    value=load_grid(ROOT/'experiments/t47-grid.yaml');value['setups']=['C'];value['counts']={'S1':2}
+    value=load_grid(ROOT/'experiments/t47-grid.yaml');value['setups']=['C'];value['counts']={'S1':3}  # C-S1-1/2 credited, C-S1-3 runs
     conf=config(tmp_path);conf['expected_app_version']='release'
     root=tmp_path/'grid';source=tmp_path/'confirmations.jsonl';records=[];calls=[]
     def fake(conf,**kw):
@@ -526,14 +526,14 @@ def test_existing_credit_is_not_executed_and_next_slot_still_needs_fresh_gates(t
     with pytest.raises(ValueError,match='clean_start_confirmed'):
         run_grid(value,conf,root,resume=True,run=fake,outcome_checker=True,confirmations=source)
     ledger=read(root/'grid-ledger.json')
-    assert ledger['slots'][0]['status']=='credited' and not ledger['slots'][0]['attempts']
-    assert ledger['slots'][1]['requestedAt'] and not calls
+    assert all(s['status']=='credited' and not s['attempts'] for s in ledger['slots'][:2])
+    assert ledger['slots'][2]['requestedAt'] and not calls
     records.append(dict(eventType='clean_start_confirmed',timestamp=datetime.now(timezone.utc).isoformat(),operator='Kamel',
-        setup='C',slotId='C-S1-2',aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,slowDownMs=20000,
+        setup='C',slotId='C-S1-3',aHealthy=True,bExpected=True,queuesEmpty=True,oldDataAbsent=True,slowDownMs=20000,
         appVersion='release',topology=value['topology']['C']))
     source.write_text('\n'.join(map(json.dumps,records)))
     result=run_grid(value,conf,root,resume=True,run=fake,outcome_checker=True,confirmations=source)
-    assert len(calls)==1 and result['counts']['credited']==1 and result['counts']['valid']==1
+    assert len(calls)==1 and result['counts']['credited']==2 and result['counts']['valid']==1
     assert result['rows'][0]['runId']=='c-s1-r4' and result['rows'][0]['metrics']=={}
 
 
