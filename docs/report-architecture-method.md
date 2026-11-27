@@ -158,9 +158,9 @@ invalid with a reason, never dropped.
 | A | 5 | not applicable | 3 |
 
 The freeze review (Nov 27) credited runs made earlier on the same design: setup C S1 runs
-`c-s1-r4` and `c-s1-r5` (release 2880363), and setup B S1 `s1-r2`…`s1-r6`, S2 `s2-r1`…`s2-r3`
-and S3 `s3-r2`…`s3-r4` (release 9b96fca) for correctness. 9b96fca does not log
-`task_resumed`, so recovery times from those runs are inferred, not measured. The grid runs on
+`c-s1-r4` and `c-s1-r5` (release 2880363), and setup B S1 `s1-r2`…`s1-r6` (release fcbdd4d),
+S2 `s2-r1`…`s2-r3` and S3 `s3-r2`…`s3-r4` (release 9b96fca) for correctness. Neither fcbdd4d nor
+9b96fca logs `task_resumed`, so recovery times from those runs are inferred, not measured. The grid runs on
 release v1.0 (`0936ca4`), whose shipped code differs from 2880363 only in a docstring and the
 `MODEL_MODE` default.
 
