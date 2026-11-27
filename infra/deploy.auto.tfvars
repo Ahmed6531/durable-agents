@@ -1,7 +1,7 @@
 # What is deployed right now. Change these in a PR, then Kamel applies.
 # app_version = git short SHA of releases/app-<sha>.zip (uploaded with scripts/upload.py)
 
-app_version = "2880363"
+app_version = "0936ca4"
 # Region A runs 2 instances behind its ALB (the proposal's "2+"): one instance
 # crashing or restarting leaves the other serving. The ASG ignores later changes
 # to desired capacity, so after applying a change here run restore_region.sh A.
