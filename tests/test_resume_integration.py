@@ -73,7 +73,7 @@ def test_delayed_script_confirmation_keeps_actual_redo_evidence():
 
 
 @pytest.mark.parametrize('epochs', [True,False])
-def test_execution_after_injection_request_before_takeover_needs_epoch_evidence(epochs):
+def test_execution_after_request_before_confirmation_counts_without_epoch_guessing(epochs):
     events,probes=evidence()
     failure=next(e for e in events if e['eventType']=='failure_injected')
     failure['details']['probeWindowStart']=failure['timestamp']
@@ -84,7 +84,7 @@ def test_execution_after_injection_request_before_takeover_needs_epoch_evidence(
     if epochs:
         pre['details']['leaseEpoch']=0;post['details']['leaseEpoch']=1
     value=calculate(events,probes)['runs']['recovery']['metrics']['work_lost']['value']['iterations']
-    assert value==(2 if epochs else None)
+    assert value==2  # the prior attempt predates confirmation, regardless of epoch metadata
 
 
 @pytest.mark.parametrize('setup', ['A', 'B'])
@@ -102,3 +102,17 @@ def test_pr108_event_schema_preserves_work_lost(setup, failure_id):
                                     previousStatus='RUNNING', recoveredBy='i-b', setup=setup)
     result = calculate(events, probes)['runs']['recovery']['metrics']['work_lost']
     assert result['value'] == {'iterations': 2, 'seconds': 5}
+
+
+@pytest.mark.parametrize('epochs', [True, False])
+def test_post_confirmation_work_is_supplemental_not_pre_failure_work_lost(epochs):
+    events,probes=evidence()
+    failure=next(e for e in events if e['eventType']=='failure_injected')
+    failure['details']['probeWindowStart']=failure['timestamp']
+    failure['timestamp']='2026-11-22T12:00:11.500+00:00'
+    starts=[e for e in events if e['eventType']=='iteration_started' and e['taskId']=='t1']
+    old=min(starts,key=lambda e:e['timestamp']);new=max(starts,key=lambda e:e['timestamp'])
+    old['timestamp']='2026-11-22T12:00:11.700+00:00'
+    if epochs:old['details']['leaseEpoch']=0;new['details']['leaseEpoch']=1
+    value=calculate(events,probes)['runs']['recovery']['metrics']['work_lost']['value']
+    assert value=={'iterations':1,'seconds':3}  # only t2 has a qualifying pre-failure attempt

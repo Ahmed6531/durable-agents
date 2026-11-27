@@ -97,6 +97,16 @@
     {taskId: "demo-payment-03", status: "NEW", iteration: 0},
     {taskId: "demo-policy-04", status: "FAILED", iteration: 1, ownerRegion: "us-east-1"}
   ]}};
+  function metricSummary(metric) {
+    if (!object(metric)) return 'Unknown';
+    let text = `${JSON.stringify(metric.value ?? null)} (${metric.status ?? 'unknown'})`;
+    for (const key of ['lower_bounds', 'upper_bounds']) {
+      if (object(metric[key]) && Object.values(metric[key]).some(v => object(v) && Object.keys(v).length)) {
+        text += `; ${key.replace('_', ' ')}: ${JSON.stringify(metric[key])}`;
+      }
+    }
+    return text;
+  }
   function batchSummary(text) {
     if (typeof text !== 'string' || text.length > 1048576) throw new Error('Summary exceeds 1 MiB');
     const value = JSON.parse(text);
@@ -108,7 +118,7 @@
     }
     return value;
   }
-  const api = {normalize, mock, taskIds, manifest, load, batchSummary};
+  const api = {normalize, mock, taskIds, manifest, load, batchSummary, metricSummary};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DashboardData = api;
 })(globalThis);

@@ -154,8 +154,9 @@ def import_run(manifest_path, output_dir):
     if len([e for e in events if e['eventType'] == 'run_finished']) != 1:
         errors.append('missing/ambiguous original run_finished boundary')
     probes = []
+    coverage_gaps = []
     if not paths['probe']:
-        errors.append('missing probe CSV')
+        coverage_gaps.append('missing historical probe CSV; failover stays unavailable')
     for path in paths['probe']:
         rows, issues = read_probes(path)
         probes.extend(rows)
@@ -202,7 +203,10 @@ def import_run(manifest_path, output_dir):
         errors.append('operator command reported nonzero exit status')
     if any(p['runId'] != run_id for p in probes):
         errors.append('probe runId differs from import runId')
-    if starts and starts[0]['details'].get('scenario') in ('S0', 'S1', 'S2', 'S3') and not any(e['eventType'] == 'failure_injected' for e in events):
+    saved_config = starts[0]['details'].get('config') if starts else None
+    failure_config = saved_config.get('failure') if isinstance(saved_config, dict) else None
+    trigger = failure_config.get('trigger') if isinstance(failure_config, dict) else None
+    if starts and trigger != 'none' and starts[0]['details'].get('scenario') in ('S0', 'S1', 'S2', 'S3') and not any(e['eventType'] == 'failure_injected' for e in events):
         errors.append('missing correlated failure confirmation')
     (output / 'events.jsonl').write_text(''.join(json.dumps(e, allow_nan=False) + '\n' for e in events))
     result = calculate(events, probes, issues=errors)
@@ -262,7 +266,7 @@ def import_run(manifest_path, output_dir):
         errors.append('outbox: expected snapshot objects')
         snapshots = []
     write_json(output / 'duplicate-evidence.json', duplicate_evidence(snapshots, events, set(task_ids)))
-    status = 'incomplete' if errors or checker['status'] in ('unknown', 'incomplete') or audit is None else 'invalid' if checker['status'] == 'invalid' else 'valid'
+    status = 'incomplete' if errors or coverage_gaps or checker['status'] in ('unknown', 'incomplete') or audit is None else 'invalid' if checker['status'] == 'invalid' else 'valid'
     if command_failed or audit_failed or checker['status'] == 'invalid':
         status = 'invalid'
         errors.append('operator command, outcome checker or table audit reports failure')
@@ -274,7 +278,7 @@ def import_run(manifest_path, output_dir):
         status = 'invalid' if status == 'invalid' or isinstance(completion, dict) and (completion.get('incorrect') or completion.get('failed')) else 'incomplete'
     write_results(calculate(events, probes, issues=errors), output / 'metrics.json')
     summary = dict(runId=run_id, status=status, valid=status == 'valid', output=str(output), errors=errors,
-                   imported=True, awsVerified=False, coverage=dict(audit=audit is not None, outcomes=checker['status'],
+                   imported=True, awsVerified=False, coverageGaps=coverage_gaps, coverage=dict(audit=audit is not None, outcomes=checker['status'],
                        workerEvents=bool(paths['events']), probe=bool(probes)),
                    limitations=['Import is not T41 hand validation. Coverage comes from original producers, never from file presence.'])
     write_json(output / 'summary.json', summary)

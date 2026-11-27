@@ -1,0 +1,44 @@
+{
+  "c-s1-r4": {
+    "supportedValuesMatch": true,
+    "completion": "5/5 DONE and correct",
+    "recovery": "Exact times unavailable; operator-observation upper bounds match arithmetic",
+    "workLost": "Both totals remain unknown; the corrected counter follows the pre-confirmation cutoff; post-failure/pre-takeover repeats remain supplemental",
+    "failover": "Unknown in both; no historical probe supplied",
+    "duplicates": "Observed attempt/outbox counts agree; missing physical audit stays unknown",
+    "divergence": "Unknown; no comparable replayed model pair",
+    "cost": "Unknown; rate-only runtime estimate is incomplete",
+    "inputContract": "Original runner boundary/task_done events are absent; snapshot context avoids fabricating them",
+    "discrepancies": [
+      {
+        "issue": "Work-lost temporal scope",
+        "details": "Corrected counter to require prior attempts before failure confirmation per docs/metrics.md. Epoch metadata cannot promote later A work; probeWindowStart is only an availability-window selector. Post-failure/pre-takeover repeats are retained separately."
+      },
+      {
+        "issue": "Missing failover evidence was labeled complete by outer metric status",
+        "resolution": "Parent now remains unknown/partial when child measurements are unavailable"
+      }
+    ]
+  },
+  "c-s1-r5": {
+    "supportedValuesMatch": true,
+    "completion": "5/5 DONE and correct",
+    "recovery": "Exact times unavailable; operator-observation upper bounds match arithmetic",
+    "workLost": "Both totals remain unknown; the corrected counter follows the pre-confirmation cutoff; post-failure/pre-takeover repeats remain supplemental",
+    "failover": "Unknown in both; no historical probe supplied",
+    "duplicates": "Observed attempt/outbox counts agree; missing physical audit stays unknown",
+    "divergence": "Unknown; no comparable replayed model pair",
+    "cost": "Unknown; rate-only runtime estimate is incomplete",
+    "inputContract": "Original runner boundary/task_done events are absent; snapshot context avoids fabricating them",
+    "discrepancies": [
+      {
+        "issue": "Work-lost temporal scope",
+        "details": "Corrected counter to require prior attempts before failure confirmation per docs/metrics.md. Epoch metadata cannot promote later A work; probeWindowStart is only an availability-window selector. Post-failure/pre-takeover repeats are retained separately."
+      },
+      {
+        "issue": "Missing failover evidence was labeled complete by outer metric status",
+        "resolution": "Parent now remains unknown/partial when child measurements are unavailable"
+      }
+    ]
+  }
+}
