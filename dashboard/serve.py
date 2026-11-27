@@ -91,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--api', type=api_url, default='https://durable-agents.click')
+    parser.add_argument('--api', type=api_url, default='http://durable-agents.click')
     parser.add_argument('--port', type=int, default=8080)
     args = parser.parse_args()
     with ThreadingHTTPServer(('127.0.0.1', args.port), partial(Handler, upstream=args.api)) as server:

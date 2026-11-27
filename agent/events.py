@@ -13,7 +13,7 @@ def log_event(run_id, region=None, task_id=None, iteration=None, event=None,
               *, jsonl_path=None, **details):
     """Write to stdout and optionally JSONL; return the record. Errors propagate.
 
-    The original six positional arguments and arbitrary detail keywords still work.
+    The original five positional arguments and arbitrary detail keywords still work.
     jsonl_path (or EVENT_LOG_PATH) selects an append-only local experiment file.
     """
     for name, value in (("run_id", run_id), ("event", event)):

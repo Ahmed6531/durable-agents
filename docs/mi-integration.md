@@ -16,7 +16,7 @@ GitHub reports no Actions workflows, and neither main nor this branch contains
   Dry-run does not claim live A confirmation and still requires fake AWS for
   offline tests. PR #98 may change the restoration default to two instances.
 - The S1 coordination plan records A's agreed `/agents/slow-down-ms` value of
-  approximately **3000 ms**. Kamel verifies/sets it before the authorized run;
+  **20000 ms**. Kamel verifies/sets it before the authorized run;
   this runner does not set the parameter. Existing restoration scripts clear
   slowdown as part of their authorized operator cleanup.
 - This PR makes no `service/` changes. Mazen's PR #108 owns the optional
@@ -107,13 +107,13 @@ not his experiment's authoritative trace. Use its own run ID and directory:
 
 ```sh
 PROBE_ID="readonly-$(date -u +%Y%m%dT%H%M%SZ)"
-python experiments/probe.py --url https://durable-agents.click --interval 1 --duration 600 --timeout 2 --run-id "$PROBE_ID" --output "results/$PROBE_ID/probe.csv"
+python experiments/probe.py --url http://durable-agents.click --interval 1 --duration 600 --timeout 2 --run-id "$PROBE_ID" --output "results/$PROBE_ID/probe.csv"
 ```
 
 **Dashboard, after coordination.** Starts in mock mode; select HTTP API for reads:
 
 ```sh
-python dashboard/serve.py --api https://durable-agents.click --port 8080
+python dashboard/serve.py --api http://durable-agents.click --port 8080
 ```
 
 Open `http://127.0.0.1:8080`. Default is one second **after the preceding cycle
@@ -135,8 +135,8 @@ EXPECTED_APP_VERSION=REPLACE_WITH_VERIFIED_RELEASE
 python experiments/run_experiment.py --config experiments/t35.yaml --dataset "$PWD/data/s1-long5.jsonl" --scenario S1 --setup B --runs 1 --operator Kamel --failure-mode manual --expected-app-version "$EXPECTED_APP_VERSION" --events "$EVIDENCE_DIR/worker-a.jsonl" "$EVIDENCE_DIR/worker-b.jsonl"
 ```
 
-Before starting: Kamel confirms topology, healthy A/B deployment, A slowdown about
-3000 ms, and the agreed setup/model/seed. The runner labels these settings, not
+Before starting: Kamel confirms topology, healthy A/B deployment, A slowdown of
+20000 ms, and the agreed setup/model/seed. The runner labels these settings, not
 configures remote workers. Setup A requires a separately verified A deployment;
 changing `--setup A` alone does not activate it.
 
@@ -179,7 +179,7 @@ from experiments.run_experiment import request_json
 end = time.monotonic() + 660
 while time.monotonic() < end:
     try:
-        h = request_json('https://durable-agents.click', '/region-health', timeout=2)
+        h = request_json('http://durable-agents.click', '/region-health', timeout=2)
         if (h.get('ok') is True and h.get('region') == 'us-east-1'
                 and isinstance(h.get('worker'), dict) and h['worker'].get('running') is True
                 and isinstance(h.get('recovery'), dict) and h['recovery'].get('ok') is True):
