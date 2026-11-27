@@ -44,9 +44,14 @@ def test_complete_local_experiment_http_probe_artifacts_and_metrics(tmp_path):
 
 
 def test_incomplete_run_preserves_results_without_claiming_completion(tmp_path):
-    config = local_config(tmp_path, task_timeout_seconds=0.06)
+    # A ticket that needs 10 s and a 1 s deadline: the run always times out mid-task. (A 60 ms
+    # deadline also ended the run before the probe process had written probe.csv on slower
+    # machines, e.g. macOS, which is a different path: an input error instead of a timeout.)
+    dataset = tmp_path / "tickets.jsonl"
+    dataset.write_text(json.dumps({"taskId": "slow", "ticketText": "synthetic", "completionSeconds": 10}) + "\n")
+    config = local_config(tmp_path, dataset=str(dataset), task_timeout_seconds=1)
     config["failure"]["trigger"] = "none"
-    config["probe"]["duration_seconds"] = 0.15
+    config["probe"]["duration_seconds"] = 0.5
     summary = run_one(config, local=True)
     assert not summary["valid"] and any("timeout" in e for e in summary["errors"])
     output = Path(summary["output"])

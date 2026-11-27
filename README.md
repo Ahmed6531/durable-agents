@@ -1,169 +1,108 @@
 # Multi-Region Durable AI Agents on AWS
 
-A payment-operations ReAct agent that checkpoints every step to a DynamoDB Global Table.
-If region A dies mid-task, region B resumes from the last saved step without repeating an action.
+A payment-operations ReAct agent that saves every step to a DynamoDB Global Table.
+If region A (us-east-1) dies mid-task, region B (us-west-2) rebuilds the work from the
+table, not from A's queue, and finishes each task without repeating a payment.
 
-## Layout
-- `agent/` ReAct loop, `call_model()` (Bedrock + seeded stub)
-- `state/` `StateStore` interface, in-memory and DynamoDB implementations
-- `service/` FastAPI service, queue, recovery job (runs on EC2)
-- `tools/` the four payment Lambda handlers
-- `infra/` Terraform (module applied once per region)
-- `experiments/` runner, scenarios, metrics, failure scripts
-- `dashboard/` status page
-- `docs/` contracts, metrics, plan, demo script (`docs/demo.md`)
+## How it works
+- **Service** (`service/`): FastAPI on EC2 behind an ALB per region, Route 53 failover on
+  `durable-agents.click`. A worker takes one `{taskId, iteration}` message from its region's
+  SQS queue, runs one agent iteration and enqueues the next.
+- **State** (`state/`): one Global Table for tasks, checkpoints, intents, effects and the
+  outbox. Leases (30 s) with a takeover margin (15 s, 30 s across regions) and a lease epoch
+  that fences off a dead worker's late writes.
+- **Recovery** (`service/recovery.py`): every 30 s each instance lists RUNNING tasks with an
+  expired lease, and NEW tasks whose first message was lost, from the `status-index` GSI. It
+  claims them and enqueues them into its **own** region's queue.
+- **Agent** (`agent/`): ReAct loop with Bedrock or a seeded stub model. Every tool call goes
+  through an idempotency key `taskId#iteration#tool`, so a repeated call is replayed from the
+  outbox instead of paying twice.
+- **Tools** (`tools/`): the four payment Lambdas. **Infra** (`infra/`): Terraform, one module
+  applied per region.
 
-## Quick start
-    python -m venv .venv && . .venv/bin/activate
-    pip install -r requirements-dev.txt   # runtime deps + test tools
-    make test
-    make demo
+## Experiment setups
+| Setup | What it is | Set by |
+|---|---|---|
+| A | No durability: no intents or checkpoints; a recovered task restarts from iteration 0 | `experiment_setup = "A"` |
+| B | Checkpoint every iteration, cold standby (B at 0 instances) | `experiment_setup = "B"` |
+| C | Same as B with a warm standby (B at 1 instance) | `experiment_setup = "C"`, `b_desired = 1` |
 
-## Service (Mazen)
-    make run        # API on localhost:8000: GET /health, POST /tasks, GET /tasks/{id}, GET /status
-    make package    # build/app-<git sha>.zip, reproducible
-    make upload     # same zip to the artifact bucket in every region (needs ARTIFACT_BUCKETS, AWS_PROFILE)
+The model is a second Terraform variable, `model_mode = "stub" | "bedrock"` (#116); changing
+either variable rolls both regions. `GET /region-health` reports `appVersion` and `setup`, so
+check both before a run.
+
+## Quick start (Python 3.11)
+    python3.11 -m venv .venv && . .venv/bin/activate
+    pip install -r requirements-dev.txt
+    make test                          # all Python tests (in-memory + local)
+    STATE_TEST_MOTO=1 make test        # also the DynamoDB tests on moto
+    node --test tests/dashboard.test.cjs
+    make run                           # service on localhost:8000 (local queue, in-memory store)
+    make demo                          # one agent run with the stub model
+
 On Windows without make: `.\make.ps1 test | run | package | upload`.
-EC2 boot: `deploy/bootstrap.sh` (user data) + `deploy/agent-service.service` (systemd, port 8000).
-Proposed contract text for sections 9-11: `docs/contracts-service.md`.
+
+## API
+| Endpoint | Purpose |
+|---|---|
+| `POST /tasks` | Submit `{taskId?, ticketText}` → 202. A retry with the same ID and text returns the existing task (200) on either region |
+| `GET /tasks/{id}` | Task record, with `actualOutcome` when DONE |
+| `GET /status` | Counts by status |
+| `GET /outbox` | Outbox rows (payments made) |
+| `GET /health` | ALB and Route 53 check |
+| `GET /region-health` | Region, `appVersion`, `setup`, worker and recovery job state (for the probe) |
+
+Full contracts: [docs/contracts.md](docs/contracts.md) and [docs/contracts-service.md](docs/contracts-service.md).
+
+## Releasing
+1. `make package`: reproducible `build/app-<git sha>.zip` (a clean clone rebuilds it byte for byte).
+2. `make upload` with `ARTIFACT_BUCKETS=us-east-1=<bucket A>,us-west-2=<bucket B>` and
+   `AWS_PROFILE=durable`: the same zip in both regions, never overwritten.
+3. Set `app_version` in `infra/deploy.auto.tfvars` by PR; Kamel applies and rolls both regions.
+
+EC2 boot: `deploy/bootstrap.sh` (user data) and `deploy/agent-service.service` (systemd, port 8000).
+Details: [infra/README.md](infra/README.md).
+
+## Running experiments
+- Scenarios S0–S3, the failure and restore scripts (`fail_region.sh`, `start_standby.sh`,
+  `restore_region.sh`, `slow_region.sh`, `reset_state.sh`): [infra/README.md](infra/README.md).
+  Only Kamel runs the failure scripts and `terraform apply`.
+- Runner and metrics: `python experiments/run_experiment.py --local --scenario S1 --runs 1`
+  (synthetic, no AWS); live runs with `experiments/t35.yaml`, see [docs/t35.md](docs/t35.md).
+  Metric definitions: [docs/metrics.md](docs/metrics.md).
+- Experiment grid (C → B → A, #115): `python experiments/run_experiment.py --grid
+  experiments/t47-grid.yaml --offline-grid --output-dir results/<dir>` runs it offline (no AWS);
+  live batches (`--batch C|B|A`, planned by `experiments/batch.py`) need Kamel's clean-start
+  confirmations, see [docs/t47.md](docs/t47.md).
+- Dashboard: `python dashboard/serve.py --api http://durable-agents.click`, see [docs/t29.md](docs/t29.md).
+- After a run: table audit `python -m scripts.audit_run --prefix <run-prefix>` and outcome check
+  `python -m scripts.check_outcomes --prefix <run-prefix>` (against the dataset).
+- Each run uses its own task-ID prefix; clear it with `python -m scripts.clear_tasks --prefix <prefix>`.
+
+## Results and design notes
+| Topic | Document |
+|---|---|
+| Failover rules and cross-region margin | [docs/failover.md](docs/failover.md) |
+| Queue recovery after a region failure, standby boot time | [docs/queue-recovery.md](docs/queue-recovery.md) |
+| Duplicate analysis (S1) | [docs/duplicates.md](docs/duplicates.md) |
+| S2 and S3 runs | [docs/s2-s3.md](docs/s2-s3.md) |
+| Metrics checked by hand on two setup C runs (T41) | [docs/t41-results/](docs/t41-results/README.md) |
+| Replication lag | [docs/replication.md](docs/replication.md) |
+| Cost per setup | [docs/cost.md](docs/cost.md) |
+| Demo script | [docs/demo.md](docs/demo.md) |
+| Bedrock | [docs/bedrock.md](docs/bedrock.md) |
+| Plan | [docs/10-Day-Execution-Plan.md](docs/10-Day-Execution-Plan.md) |
+
+## Known limits
+- **No lease heartbeat.** The lease (30 s) is renewed once per iteration. An iteration slower
+  than 30 s (for example `slow-down-ms` ≥ 30000) loses its lease, so a slowed region makes no
+  progress until another worker takes over.
+- **Cross-region safety rests on the margin.** Conditional writes are atomic only in the region
+  that receives them; the 30 s margin must exceed replication lag plus clock skew.
+- **Duplicate messages are expected.** Recovery can enqueue a task that also has a message in
+  flight. The lease, the version check and the outbox key stop a second effect; the worker
+  logs the losing delivery as an ERROR (`LeaseHeld`), which is safe.
 
 ## Rules
-One owner per issue. Interfaces live in `docs/contracts.md`; changes need a `contract-change` issue approved by all five. main always deploys.
-
-## Day 1 measurement tools (Python 3.11 compatible)
-
-After installing the existing requirements and activating `.venv`:
-
-```sh
-python experiments/probe.py --url http://localhost:8000 --duration 30 --interval 1 --output results/probe.csv
-python experiments/probe.py --url http://localhost:8000/health --count 5 --timeout 2 --run-id local-001 --output results/local-001/probe.csv
-python -m pytest -q tests/test_events.py tests/test_probe.py tests/test_experiment_config.py
-make test
-```
-
-The health endpoint should return HTTP 200 JSON with a nonempty `region` string.
-The real FastAPI app is `service/app.py`; tests cover it and the local simulator.
-Connection failures are recorded too. Use a fresh output filename each time;
-existing CSVs are never overwritten. Ctrl+C preserves flushed rows and exits 130.
-
-Import `log_event` from `agent.events`; the original positional API still works.
-Set `EVENT_LOG_PATH=results/<run>/events-<region>.jsonl` or pass `jsonl_path=` to
-append locally as well as emit JSON to stdout. Use separate files per process.
-See [metrics and event contracts](docs/metrics.md) and the draft
-[experiment configuration](experiments/example.yaml). Configuration is documented
-for the Day 2 runner described below. Team approval of metric definitions,
-event/config additions and the health response is pending.
-
-## Day 2: local measurement workflow
-
-Activate `.venv` first. All outputs under `results/` are ignored by Git.
-
-```sh
-# Two hand-calculated inputs: JSON plus companion CSV output
-python experiments/metrics.py --events tests/fixtures/normal.jsonl --output results/normal.json
-python experiments/metrics.py --events tests/fixtures/recovery.jsonl --probe tests/fixtures/recovery-probe.csv --output results/recovery.json
-
-# Real localhost HTTP requests; synthetic service and failure, no AWS calls
-python experiments/run_experiment.py --local --scenario S1 --setup B --runs 1
-
-# Standalone local API: prints its assigned port; Ctrl+C stops it
-python -m experiments.local_api --port 0
-
-# Serve the dashboard with a read-only same-origin proxy in another terminal
-python dashboard/serve.py --api http://127.0.0.1:<port>
-```
-
-Open `http://127.0.0.1:8080` for mock mode. Select **HTTP API**, enter known task
-IDs or load a run manifest, and refresh. The API target is configured by `--api`,
-not a browser URL parameter. An empty local simulator has no tasks; to add a
-synthetic task locally:
-
-```sh
-curl -i -H 'Content-Type: application/json' -d '{"taskId":"demo-1","ticketText":"Synthetic payment ticket"}' http://127.0.0.1:<port>/tasks
-```
-
-The CLI's `--local` server is temporary and stops after the run. Use the
-standalone API for synthetic exploration. To monitor the real FastAPI app or AWS,
-use the T29 instructions below; the simulator is isolated from the production service.
-
-## Day 3: real service dashboard and health probe (T29)
-
-```sh
-source .venv/mi-day3-day5/bin/activate  # or your own development environment
-python dashboard/serve.py --api http://durable-agents.click
-# Open the printed http://127.0.0.1:8080 URL; select HTTP API.
-
-# Ten-minute read-only probe, with a fresh output path for each run
-python experiments/probe.py --url http://durable-agents.click --interval 1 --duration 600 --timeout 2 --run-id t29-001 --output results/t29-001/probe.csv
-```
-
-The dashboard monitors known IDs through `GET /tasks/{id}`, alongside global
-`/status`, `/outbox` and deeper `/region-health`. No task-list endpoint or API
-change is required. Load `{"taskIds":["task-1","task-2"]}`, the runner's
-`client-events.jsonl`, or its `tasks.json` using **Load run manifest**. Files stay
-in the browser; a maximum of 100 unique IDs is monitored. `tasks.json` includes
-only observed tasks, so prefer `client-events.jsonl` for all accepted task IDs.
-Switch back to **Mock demo** for synthetic data without API requests.
-
-The loopback server proxies fixed GET routes to the command-line API target;
-it forwards no browser credentials, follows no redirects, verifies HTTPS, and
-requires no service CORS or infrastructure changes. Use the printed `127.0.0.1`
-URL, not `localhost`; do not expose this development server publicly. See
-[T29 verification and acceptance notes](docs/t29.md) for local setup, limitations,
-the recorded connectivity failure, and the remaining AWS acceptance steps.
-
-Run checks with Python 3.11 and Node (no npm packages or frontend build):
-
-```sh
-python -m pytest -q tests/test_metrics.py tests/test_local_api.py tests/test_runner.py tests/test_dashboard.py
-node --test tests/dashboard.test.cjs
-make test
-python -m compileall -q agent experiments service state tests
-python -m pip check
-```
-
-See [Day 2 integration notes](docs/day2.md) for supported inputs, output meanings,
-local-simulation limits and remaining team dependencies. Independent calculations
-for both fixtures are in [tests/fixtures/README.md](tests/fixtures/README.md).
-
-## Day 4: S0/S1 orchestration (T35)
-
-```sh
-python experiments/run_experiment.py --local --scenario S0 --runs 1
-python experiments/run_experiment.py --local --scenario S1 --runs 1
-```
-
-Live runs use [experiments/t35.yaml](experiments/t35.yaml) and default to manual
-operator coordination. They generate unique task IDs, monitor through temporary
-outages, and retain events, probe CSV, outcomes, outbox observations, timelines
-and seven-metric results. The dashboard now shows observed region changes and
-duplicate keys in its current outbox snapshot. Missing physical-effect evidence
-remains unknown.
-
-See [T35 instructions](docs/t35.md) before any live use: only Kamel operates real
-region-failure scripts. Script execution needs explicit opt-ins; dry-run performs
-no submissions or SSM writes but the existing shell scripts still make AWS describe
-calls. Local simulations and in-memory recovery tests do not establish AWS durability.
-
-Post-merge T29/T35 operations and worker resume instrumentation: [integration handoff](docs/mi-integration.md). Includes audit-safe read-only probe commands and pending S1 prerequisites.
-
-## Day 6: coordinated experiment grid (T47)
-
-The existing runner now plans/resumes C → B → A batches and supports regional
-S2/S3 orchestration. S2/A is explicitly not applicable because setup A has no
-intermediate checkpoint. Live batches require fresh Kamel setup/clean-start
-attestations; no automatic AWS reset or setup switch is performed.
-
-```sh
-# Fully offline synthetic one-run-per-applicable-cell acceptance grid; no AWS.
-python experiments/run_experiment.py --grid experiments/t47-grid.yaml \
-  --offline-grid --output-dir results/t47-offline-001
-```
-
-The ledger and JSON/Markdown summaries preserve every attempt and missing metric.
-Load `batch-summary.json` in the existing dashboard's batch summary panel.
-[T47 instructions](docs/t47.md) cover configurable counts, live operator gates,
-independent outcome checks, cost allocations, imports and known limits.
-[T41 evidence checklist](docs/t41-evidence.md) covers probe/dashboard commands,
-operator handoffs and two-run hand verification. These are prepared instructions,
-not authorization to run AWS operations.
+One owner per issue. Interfaces live in [docs/contracts.md](docs/contracts.md); a contract change
+needs a PR approved by both sides. `main` always deploys; merge commits only.
