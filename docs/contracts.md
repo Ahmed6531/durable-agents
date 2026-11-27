@@ -53,7 +53,7 @@ Implementations: InMemoryStore (state/memory_store.py), DynamoStore (state/dynam
 DynamoStore reads `STATE_TABLE` (default `agent_state`) and `AWS_REGION` (default us-east-1).
 
 ## 6. Leases (Ram)
-- Lease length 30 s; renew at least every 10 s and at every iteration.
+- Lease length 30 s, renewed at the start of every iteration. There is no heartbeat inside an iteration, so an iteration must finish within 30 s; one that runs longer loses its lease and stops at its next lease check (documented limit, decided Day 7; measured iteration times in docs/report-service-recovery.md).
 - Takeover margin 15 s: a different owner may claim only when now >= leaseExpiresAt + margin.
 - Cross-region takeover (T33): when the claimer's region differs from the task's ownerRegion,
   the margin is the cross-region margin (STATE_CROSS_REGION_MARGIN_MS, default 30 s; measured
@@ -125,7 +125,7 @@ All bodies JSON, camelCase.
 - App zip: `make package` → `build/app-<git short SHA>.zip` with `service/`, `agent/`, `state/`, `deploy/`, `requirements.txt` (reproducible: same commit, same bytes). `make upload` puts it at `s3://agent-artifacts-<sfx>-z1xfmf/releases/app-<sha>.zip` in both regions and never overwrites a version.
 - Tools zip: `make package-tools` → `build/tools.zip` with `tools/` and `state/`; `infra/deploy.auto.tfvars` sets `tools_zip`. Rebuild from up-to-date main whenever `tools/` or `state/` change.
 - Deploy: change `app_version` in `infra/deploy.auto.tfvars` by PR; Kamel applies; the new launch template rolls the ASG.
-- User data = export lines from Terraform (`APP_VERSION`, `ARTIFACT_BUCKET`, `TABLE_NAME`, `STATE_TABLE`, `QUEUE_URL`, `SETUP`) + `deploy/bootstrap.sh`: Amazon Linux 2023, python3.11 venv in `/opt/agent`, chrony, systemd unit `agent-service` (user `agent`, port 8000, `Restart=always`), waits for `/health`.
+- User data = export lines from Terraform (`APP_VERSION`, `ARTIFACT_BUCKET`, `TABLE_NAME`, `STATE_TABLE`, `QUEUE_URL`, `SETUP`, `MODEL_MODE`) + `deploy/bootstrap.sh`: Amazon Linux 2023, python3.11 venv in `/opt/agent`, chrony, systemd unit `agent-service` (user `agent`, port 8000, `Restart=always`), waits for `/health`.
 - `/etc/agent.env` (what the service reads): today `REGION`, `INSTANCE_ID`, `APP_VERSION`, `TABLE_NAME`, `QUEUE_URL`, `SETUP`. To add (pending Mazen's PR): `AWS_REGION` (DynamoStore and the Lambda/Bedrock clients use it; without it region B talks to us-east-1), `STATE_TABLE`, `TOOL_CLIENT=lambda`, `MODEL_MODE`.
 - Logs: `journalctl -u agent-service`; boot log `/var/log/cloud-init-output.log`. Shell access with Session Manager (no SSH).
 
@@ -185,13 +185,13 @@ setup A is not applicable because setup A has no intermediate checkpoint. Live r
 confirmation: he switches setups and resets state; the runner never changes AWS by itself.
 
 ## 17. Code conventions (Ahmed)
-- Python: code must run on 3.11 (EC2 installs python3.11) and 3.12 (Lambda runtime, laptops). (Open question 3.)
+- Python: code must run on 3.11 (EC2 installs python3.11) and 3.12 (Lambda runtime, laptops).
 - pytest, `make test` must pass on main, one reviewer per PR, short-lived branches `T24-name`.
 - Stacked PRs: retarget each to `main` before merging it, and merge with merge commits (not squash).
 
 ## Open questions for the approval meeting
 1. **Timestamps.** Section 1 says epoch milliseconds; Mazen's service contract says epoch seconds (float) in the API. Proposal: store milliseconds, and the API returns what the store holds.
 2. **Client taskId on POST /tasks.** The experiment runner sends the dataset taskId and requires it back. Proposal: accept an optional `taskId` (section 9).
-3. **Python version.** Section 17 said 3.12+, but EC2 runs 3.11. Proposal: 3.11+ as above, or switch bootstrap to python3.12 if AL2023 provides it.
-4. **Lease margin vs replication lag.** Ram measured us-east-1 → us-west-2 at a 954 ms median and 1,731 ms max (20 samples, including polling time) against a 15 s margin. Proposal: keep 15 s and put the numbers in docs/replication.md (not in the repo yet).
+3. **Python version.** Section 17 said 3.12+, but EC2 runs 3.11. **Decided:** 3.11+ (section 17); EC2 stays on python3.11.
+4. **Lease margin vs replication lag.** Ram measured us-east-1 → us-west-2 at a 954 ms median and 1,731 ms max (20 samples, including polling time) against a 15 s margin. **Decided:** 15 s within a region, 30 s across regions (T33, `STATE_CROSS_REGION_MARGIN_MS`; docs/failover.md). The measurements are in docs/replication.md.
 5. **Sections 14–16** (Hazem's drafts) need the same five approvals as the rest.
