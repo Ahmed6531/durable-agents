@@ -11,7 +11,7 @@ If region A dies mid-task, region B resumes from the last saved step without rep
 - `infra/` Terraform (module applied once per region)
 - `experiments/` runner, scenarios, metrics, failure scripts
 - `dashboard/` status page
-- `docs/` contracts, metrics, plan
+- `docs/` contracts, metrics, plan, demo script (`docs/demo.md`)
 
 ## Quick start
     python -m venv .venv && . .venv/bin/activate
@@ -90,11 +90,11 @@ use the T29 instructions below; the simulator is isolated from the production se
 
 ```sh
 source .venv/mi-day3-day5/bin/activate  # or your own development environment
-python dashboard/serve.py --api https://durable-agents.click
+python dashboard/serve.py --api http://durable-agents.click
 # Open the printed http://127.0.0.1:8080 URL; select HTTP API.
 
 # Ten-minute read-only probe, with a fresh output path for each run
-python experiments/probe.py --url https://durable-agents.click --interval 1 --duration 600 --timeout 2 --run-id t29-001 --output results/t29-001/probe.csv
+python experiments/probe.py --url http://durable-agents.click --interval 1 --duration 600 --timeout 2 --run-id t29-001 --output results/t29-001/probe.csv
 ```
 
 The dashboard monitors known IDs through `GET /tasks/{id}`, alongside global
@@ -146,3 +146,24 @@ no submissions or SSM writes but the existing shell scripts still make AWS descr
 calls. Local simulations and in-memory recovery tests do not establish AWS durability.
 
 Post-merge T29/T35 operations and worker resume instrumentation: [integration handoff](docs/mi-integration.md). Includes audit-safe read-only probe commands and pending S1 prerequisites.
+
+## Day 6: coordinated experiment grid (T47)
+
+The existing runner now plans/resumes C → B → A batches and supports regional
+S2/S3 orchestration. S2/A is explicitly not applicable because setup A has no
+intermediate checkpoint. Live batches require fresh Kamel setup/clean-start
+attestations; no automatic AWS reset or setup switch is performed.
+
+```sh
+# Fully offline synthetic one-run-per-applicable-cell acceptance grid; no AWS.
+python experiments/run_experiment.py --grid experiments/t47-grid.yaml \
+  --offline-grid --output-dir results/t47-offline-001
+```
+
+The ledger and JSON/Markdown summaries preserve every attempt and missing metric.
+Load `batch-summary.json` in the existing dashboard's batch summary panel.
+[T47 instructions](docs/t47.md) cover configurable counts, live operator gates,
+independent outcome checks, cost allocations, imports and known limits.
+[T41 evidence checklist](docs/t41-evidence.md) covers probe/dashboard commands,
+operator handoffs and two-run hand verification. These are prepared instructions,
+not authorization to run AWS operations.

@@ -165,3 +165,33 @@ test('auto polling waits for completion and stale responses cannot replace mock'
   assert.equal(app.get('tasks').children.length,4);
   assert.equal([...app.scheduled.values()].filter(t=>t.ms===1000).length,1);
 });
+
+test('batch summary parser validates scope and preserves unknown metrics',()=>{
+  const summary={simulation:true,counts:{planned:1},rows:[{setup:'C',scenario:'S1',status:'incomplete',runId:'r',metrics:{work_lost:{value:null,status:'unknown'}}}]};
+  assert.equal(data.batchSummary(JSON.stringify(summary)).rows[0].metrics.work_lost.value,null);
+  for(const value of [{}, {...summary,rows:[{...summary.rows[0],setup:'D'}]}, {...summary,rows:[{...summary.rows[0],metrics:null}]}]) assert.throws(()=>data.batchSummary(JSON.stringify(value)));
+});
+test('batch summary loads as literal text without replacing live task state',async()=>{
+  const app=browser(async url=>({status:200,json:async()=>routes[url.slice(4)].body}));await settle();
+  const text=JSON.stringify({simulation:false,counts:{valid:1},rows:[{setup:'C',scenario:'S1',status:'valid',runId:'<img src=x>',metrics:{work_lost:{value:null,status:'unknown'}}}]});
+  app.get('batch-file').files=[{size:text.length,text:async()=>text}];
+  await app.get('batch-file').listeners.change();
+  assert.equal(app.get('batch-rows').children[0].children[2].textContent,'<img src=x>');
+  assert(app.get('batch-notice').textContent.includes('Missing metrics are not zero'));
+  assert.equal(app.get('tasks').children.length,1);
+});
+
+test('planning credits and not-applicable cells do not imply verified metrics',async()=>{
+  const app=browser(async url=>({status:200,json:async()=>routes[url.slice(4)].body}));await settle();
+  const summary={simulation:false,counts:{planned:30,credited:1,valid:0,missing:29},
+    notApplicable:[{setup:'A',scenario:'S2',reason:'no intermediate checkpoints'}],
+    rows:[{setup:'C',scenario:'S1',status:'credited',runId:'c-s1-r4',metrics:{},reason:'Ahmed planning credit; raw verification pending'},
+      {setup:'B',scenario:'S2',status:'missing',metrics:{},reason:'Historical reuse proposed, not accepted'}]};
+  const text=JSON.stringify(summary);app.get('batch-file').files=[{size:text.length,text:async()=>text}];
+  await app.get('batch-file').listeners.change();
+  assert.equal(app.get('batch-rows').children[0].children[1].textContent,'credited');
+  assert(app.get('batch-rows').children[0].children[3].textContent.includes('raw verification pending'));
+  assert(app.get('batch-notice').textContent.includes('not verified metrics'));
+  assert(app.get('batch-notice').textContent.includes('Not applicable: A/S2'));
+  assert.throws(()=>data.batchSummary(JSON.stringify({...summary,notApplicable:[{setup:'C',scenario:'S1'}]})));
+});

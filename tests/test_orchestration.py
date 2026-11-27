@@ -123,7 +123,7 @@ elif 'describe-load-balancers' in args:
 elif 'describe-target-groups' in args:
  print('fake-tg')
 elif 'describe-target-health' in args:
- print('1')
+ print('2')  # restore_region.sh waits for all n targets; A's default is 2
 elif 'set-security-groups' in args and 'sg-block' in args and os.environ.get('FAKE_API'):
  req=urllib.request.Request(os.environ['FAKE_API']+'/__simulation__/failure',data=b'{"scenario":"S1"}',headers={'Content-Type':'application/json'})
  urllib.request.urlopen(req,timeout=1).close()
@@ -156,7 +156,7 @@ def test_s1_authorized_scripts_use_real_repository_order_with_fake_aws(api_serve
     assert result['simulation'] and result['cleanupConfirmed']
     jobs = read(result['output'], 'scripts.json')
     assert [j['name'] for j in jobs] == ['fail_region','start_standby','restore_region','restore_region']
-    assert jobs[2]['command'][-1:] == ['A'] and jobs[3]['command'][-2:] == ['B','0']
+    assert jobs[2]['command'][-1:] == ['A'] and jobs[3]['command'][-2:] == ['B','0']  # A: default count
     assert all(j['returncode'] == 0 for j in jobs)
     artifact = read(result['output'], 'metrics.json')['runs'][result['runId']]['metrics']
     assert artifact['failover_time_seconds']['value']
@@ -533,7 +533,8 @@ def test_domain_unavailable_past_deadline_is_censored_and_still_cleans_up(api_se
     api_server.RequestHandlerClass=UnavailableAfterFailure
     monkeypatch.setenv('FAKE_API',api_server.url)
     started=time.monotonic()
-    result=run_one(config(tmp_path,service_url=api_server.url,task_timeout_seconds=1),
+    # Leave room for the fake CLI's two failure-ID writes before testing the outage deadline.
+    result=run_one(config(tmp_path,service_url=api_server.url,task_timeout_seconds=3,script_timeout_seconds=5),
                    failure_mode='scripts',execute_scripts=True,allow_aws_changes=True,operator='Kamel')
     assert time.monotonic()-started < 10
     assert not result['valid'] and result['cleanupConfirmed']

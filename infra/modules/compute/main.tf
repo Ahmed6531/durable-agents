@@ -58,6 +58,12 @@ variable "setup" {
   default     = "B"
 }
 
+variable "model_mode" {
+  description = "MODEL_MODE for the service: stub | bedrock"
+  type        = string
+  default     = "stub"
+}
+
 variable "desired" {
   description = "Instances to run. Keep 0 until a zip is uploaded and app_version is set."
   type        = number
@@ -65,8 +71,15 @@ variable "desired" {
 }
 
 variable "max_size" {
-  type    = number
-  default = 2
+  description = "Upper bound for the backlog scaling policy. 4 also leaves room for a release to start new instances before stopping old ones (200% of 2)."
+  type        = number
+  default     = 4
+}
+
+variable "backlog_per_instance" {
+  description = "Scaling target: queue messages waiting per running instance. Above it, the group adds instances (up to max_size)."
+  type        = number
+  default     = 10
 }
 
 variable "instance_type" {
@@ -82,6 +95,7 @@ variable "app_port" {
 locals {
   bootstrap_path = "${path.root}/../deploy/bootstrap.sh"
   bootstrap      = fileexists(local.bootstrap_path) ? file(local.bootstrap_path) : ""
+  queue_name     = basename(var.queue_url) # https://sqs.<region>.amazonaws.com/<acct>/agent-tasks-<sfx>
   log_group      = "agent-service-${var.suffix}"
 
   # Ships the service log and the boot log to CloudWatch, so crash runs can be
@@ -125,6 +139,7 @@ locals {
     export STATE_TABLE=${var.table_name}
     export QUEUE_URL=${var.queue_url}
     export SETUP=${var.setup}
+    export MODEL_MODE=${var.model_mode}
     ${local.logging}
     ${local.bootstrap}
   EOT
@@ -224,16 +239,22 @@ resource "aws_autoscaling_group" "app" {
   health_check_type         = "ELB"
   health_check_grace_period = 300
 
+  # The scaling policy divides the queue backlog by this metric.
+  enabled_metrics     = ["GroupInServiceInstances"]
+  metrics_granularity = "1Minute"
+
   launch_template {
     id      = aws_launch_template.app.id
     version = aws_launch_template.app.latest_version
   }
 
-  # A changed launch template (new APP_VERSION) rolls the instances.
+  # A changed launch template (new APP_VERSION) rolls the instances. Launch
+  # before terminate (min 100%, max 200%): a release never takes the region down.
   instance_refresh {
     strategy = "Rolling"
     preferences {
-      min_healthy_percentage = 0
+      min_healthy_percentage = 100
+      max_healthy_percentage = 200
     }
   }
 
@@ -245,11 +266,69 @@ resource "aws_autoscaling_group" "app" {
 
   # Failure scripts (fail_region, start_standby) change capacity from the CLI.
   lifecycle {
-    ignore_changes = [desired_capacity]
+    # suspended_processes: the scripts pause AlarmNotification while a region is at 0.
+    ignore_changes = [desired_capacity, suspended_processes]
 
     precondition {
       condition     = var.desired == 0 || (var.app_version != "" && local.bootstrap != "")
       error_message = "To run instances, set app_version to an uploaded zip and make sure deploy/bootstrap.sh is in the repo (Mazen's PR #63)."
+    }
+  }
+}
+
+# Scale out on the work waiting in this region's queue (backlog per instance),
+# the AWS-recommended signal for queue workers; CPU stays low on this workload.
+# Scale-in is off: a target-tracking scale-in would also stop a standby B that
+# start_standby.sh started, so instances only go away through restore_region.sh,
+# reset_state.sh or teardown.sh. fail_region.sh and teardown.sh night suspend
+# AlarmNotification so stuck messages cannot bring a "failed" region back.
+resource "aws_autoscaling_policy" "backlog" {
+  name                      = "agent-backlog-${var.suffix}"
+  autoscaling_group_name    = aws_autoscaling_group.app.name
+  policy_type               = "TargetTrackingScaling"
+  estimated_instance_warmup = 180 # boot to healthy is about 95 s (docs/queue-recovery.md)
+
+  target_tracking_configuration {
+    target_value     = var.backlog_per_instance
+    disable_scale_in = true
+
+    customized_metric_specification {
+      metrics {
+        id          = "visible"
+        return_data = false
+        metric_stat {
+          metric {
+            namespace   = "AWS/SQS"
+            metric_name = "ApproximateNumberOfMessagesVisible"
+            dimensions {
+              name  = "QueueName"
+              value = local.queue_name
+            }
+          }
+          stat = "Sum"
+        }
+      }
+      metrics {
+        id          = "instances"
+        return_data = false
+        metric_stat {
+          metric {
+            namespace   = "AWS/AutoScaling"
+            metric_name = "GroupInServiceInstances"
+            dimensions {
+              name  = "AutoScalingGroupName"
+              value = aws_autoscaling_group.app.name
+            }
+          }
+          stat = "Average"
+        }
+      }
+      metrics {
+        id          = "backlog"
+        expression  = "visible / instances"
+        label       = "Queue messages waiting per in-service instance"
+        return_data = true
+      }
     }
   }
 }

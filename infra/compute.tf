@@ -23,6 +23,12 @@ variable "b_desired" {
   default     = 0
 }
 
+variable "max_instances" {
+  description = "Upper bound for backlog scale-out in each region (ASG max_size). 2 pins A at a_desired."
+  type        = number
+  default     = 4
+}
+
 variable "experiment_setup" {
   description = "Experiment setup A | B | C, passed to the service as SETUP in both regions"
   type        = string
@@ -30,6 +36,16 @@ variable "experiment_setup" {
   validation {
     condition     = contains(["A", "B", "C"], var.experiment_setup)
     error_message = "experiment_setup must be A, B or C."
+  }
+}
+
+variable "model_mode" {
+  description = "Agent model in both regions, passed to the service as MODEL_MODE: stub (deterministic) or bedrock (docs/bedrock.md)"
+  type        = string
+  default     = "stub"
+  validation {
+    condition     = contains(["stub", "bedrock"], var.model_mode)
+    error_message = "model_mode must be stub or bedrock."
   }
 }
 
@@ -48,7 +64,9 @@ module "compute_a" {
   table_name            = aws_dynamodb_table.state.name
   app_version           = var.app_version
   desired               = var.a_desired
+  max_size              = var.max_instances
   setup                 = var.experiment_setup
+  model_mode            = var.model_mode
 }
 
 output "a_alb_dns" {
@@ -74,7 +92,9 @@ module "compute_b" {
   table_name            = aws_dynamodb_table.state.name
   app_version           = var.app_version
   desired               = var.b_desired
+  max_size              = var.max_instances
   setup                 = var.experiment_setup
+  model_mode            = var.model_mode
 }
 
 output "b_alb_dns" {

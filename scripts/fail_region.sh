@@ -3,7 +3,9 @@
 #
 # 1. Swap the region's ALB to agent-alb-blocked-sg-<sfx> (no rules): clients and
 #    Route 53 health checks stop getting answers at once.
-# 2. Scale the ASG to 0: the instances terminate, so in-flight work stops.
+# 2. Pause the backlog scaling policy (AlarmNotification), so the messages left
+#    in this region's queue cannot start instances again, then scale the ASG
+#    to 0: the instances terminate, so in-flight work stops.
 # 3. Wait until /health no longer answers, then emit failure_injected.
 #
 # State left behind: ALB on the blocked SG, ASG min 0 / desired 0. Undo with
@@ -29,6 +31,7 @@ done
 
 BLOCKED_SG=$(sg_id "agent-alb-blocked-sg-${SFX}")
 run aws_r elbv2 set-security-groups --load-balancer-arn "$(alb_arn)" --security-groups "$BLOCKED_SG" >/dev/null
+run aws_r autoscaling suspend-processes --auto-scaling-group-name "$ASG" --scaling-processes AlarmNotification
 run aws_r autoscaling update-auto-scaling-group --auto-scaling-group-name "$ASG" \
   --min-size 0 --desired-capacity 0
 

@@ -154,7 +154,7 @@ All bodies JSON, camelCase.
 ## 14. Event log (MI): see agent/events.py and docs/metrics.md
 DRAFT additions for team approval: timestamp (ISO 8601 UTC), runId, region,
 taskId, iteration, eventType, details. Legacy ts (epoch seconds) and event aliases
-remain emitted. Existing six positional log_event arguments remain compatible;
+remain emitted. Existing five positional log_event arguments remain compatible;
 region/taskId/iteration may be null for experiment events. jsonl_path is a new
 reserved keyword; EVENT_LOG_PATH also configures local JSONL output. Stdout is
 always emitted; malformed events and write errors raise. Required producer event
@@ -172,11 +172,17 @@ attempt retries, outbox duplicates and confirmed duplicate side effects.
 YAML v1 is defined in docs/metrics.md with experiments/example.yaml: scenario
 S0–S3, setup A–C, runs, dataset path, seed, model mode, regions, service URL,
 probe timing, failure trigger, observation deadline and output directory.
-Datasets: `data/tickets-v0.jsonl` (20 tickets) and `data/tickets-v1.jsonl` (40, with 6–8 iteration
-two-order tickets; #77). Format and the verification rule: `data/README.md`. Required runner fields:
-taskId, ticketText, expectedTools, expectedOutcome. A task is verified correct when it is DONE and
-`canonical(expectedOutcome) == canonical(actualOutcome)` (section 9).
-/health for the probe: HTTP 200 with `{"ok": true, "region": "..."}` (confirmed, it is what the service returns).
+Datasets: `data/tickets-v0.jsonl` (20 tickets), `data/tickets-v1.jsonl` (40, with 6–8 iteration
+two-order tickets; #77) and `data/s1-long5.jsonl` (the 5 long S1 tickets; #101). Format: `data/README.md`.
+The loader requires unique nonempty taskId and ticketText; expectedOutcome is also required for
+verified-correct completion. expectedTools is dataset metadata, not a runner-enforced action check.
+A task is verified correct when it is DONE and `canonical(expectedOutcome) == canonical(actualOutcome)`
+(section 9).
+/health for the probe: HTTP 200 with `{"ok": true, "region": "..."}` (what the service returns); the
+probe also accepts legacy region-only responses.
+Config support is not live acceptance: T47 (#115) runs S1, S2 and S3 for setups A, B and C, but S2 on
+setup A is not applicable because setup A has no intermediate checkpoint. Live runs need Kamel's
+confirmation: he switches setups and resets state; the runner never changes AWS by itself.
 
 ## 17. Code conventions (Ahmed)
 - Python: code must run on 3.11 (EC2 installs python3.11) and 3.12 (Lambda runtime, laptops). (Open question 3.)

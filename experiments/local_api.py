@@ -37,6 +37,9 @@ class LocalAPI(ThreadingHTTPServer):
             task.update(status="RUNNING", iteration=1)
         else:
             task.update(status="DONE", iteration=2, actualOutcome=outcome)
+        if getattr(self, 'progress_checkpoints', False) and task['status'] == 'RUNNING':
+            task['iteration'] = min(3, max(1, int(elapsed / delay * 4)))
+        task['version'] = task['iteration'] + 1
         task["ownerRegion"] = self.region
         return task
 
@@ -115,7 +118,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("invalid scenario")
                     # This only changes synthetic availability; it never stops infrastructure.
                     self.server.fail_until = time.monotonic() + 0.12
-                    if scenario in ("S1", "S3"):
+                    if scenario in ("S1", "S2", "S3"):
                         self.server.region = self.server.regions["B"]
                     self.reply(200, {"simulation": True, "scenario": scenario, "region": self.server.region})
                 else:

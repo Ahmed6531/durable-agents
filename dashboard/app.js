@@ -97,3 +97,30 @@ $('mode').addEventListener('change', () => {regionHistory = []; clearData(); ref
 $('interval').addEventListener('change', () => {clearData(); refresh();});
 window.addEventListener("pagehide", () => {clearTimeout(timer); controller?.abort();});
 refresh();
+
+let batchGeneration = 0;
+$('batch-file').addEventListener('change', async () => {
+  const generation = ++batchGeneration;
+  const file = $('batch-file').files[0];
+  if (!file) return;
+  try {
+    if (file.size > 1048576) throw new Error('Summary exceeds 1 MiB');
+    const data = DashboardData.batchSummary(await file.text());
+    if (generation !== batchGeneration) return;
+    $('batch-rows').replaceChildren();
+    for (const row of data.rows) {
+      const tr = document.createElement('tr');
+      const metrics = Object.entries(row.metrics).map(([name, metric]) => `${name}: ${JSON.stringify(metric?.value ?? null)} (${metric?.status ?? 'unknown'})`).join('; ');
+      for (const value of [`${row.setup}/${row.scenario}`, row.status, row.runId || '—', metrics || row.reason || 'No evidence']) {
+        const td = document.createElement('td');td.textContent = value;tr.append(td);
+      }
+      $('batch-rows').append(tr);
+    }
+    $('batch-notice').textContent = `${data.simulation ? 'Synthetic simulation' : 'Experiment grid plan and results'} · ${data.rows.length} planned slots · ${JSON.stringify(data.counts)}. Missing metrics are not zero. Credited runs are planning credits, not verified metrics.${data.notApplicable?.length ? ' Not applicable: A/S2 (no intermediate checkpoints).' : ''}`;
+  } catch (error) {
+    if (generation === batchGeneration) {
+      $('batch-rows').replaceChildren();
+      $('batch-notice').textContent = `Summary rejected: ${error.message}`;
+    }
+  }
+});

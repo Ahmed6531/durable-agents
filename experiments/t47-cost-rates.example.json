@@ -1,0 +1,18 @@
+{
+  "source": "https://github.com/Ahmed6531/durable-agents/pull/114, head 3f14b71; measured unit rates, not per-run billed costs",
+  "date": "2026-11-26",
+  "hourly_by_setup": {"A": 0.119, "B": 0.119, "C": 0.146},
+  "topology_by_setup": {
+    "A": {"A": 2, "B": 0, "maxInstances": 4},
+    "B": {"A": 2, "B": 0, "maxInstances": 4},
+    "C": {"A": 2, "B": 1, "maxInstances": 4}
+  },
+  "included_services": ["ALB", "public IPv4", "EC2", "EBS"],
+  "coverage_complete": false,
+  "assumptions": [
+    "Fixed baseline topology over run_started to observationEnd only.",
+    "Does not establish actual instance-hours during failure, restoration or scale-out.",
+    "Excludes per-request services, DNS allocation, model use, submission and cleanup overhead.",
+    "Keep coverage incomplete until all required service and usage allocations are independently established."
+  ]
+}
