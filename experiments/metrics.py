@@ -128,7 +128,7 @@ def measurement(value=None, status="unknown", reason=None, **evidence):
     return dict(value=value, status=status, reason=reason, **evidence)
 
 
-def correlate_recoveries(events):
+def correlate_recoveries(events, *, task_ids=None, observation_end=None):
     """Annotate only unambiguous task/region/time joins; never mutate source records."""
     result = []
     for raw in events:
@@ -143,7 +143,7 @@ def correlate_recoveries(events):
             continue
         failures = [f for f in events if f['runId'] == event['runId'] and f['eventType'] == 'failure_injected']
         manifests = [e for e in events if e['runId'] == event['runId'] and e['eventType'] == 'run_started']
-        allowed = set(manifests[0]['details'].get('taskIds', [])) if len(manifests) == 1 else set()
+        allowed = set(manifests[0]['details'].get('taskIds', [])) if len(manifests) == 1 else set(task_ids or [])
         candidates = []
         for f in failures:
             start = timestamp(f['details'].get('probeWindowStart', f['timestamp']))
@@ -151,6 +151,8 @@ def correlate_recoveries(events):
                      if timestamp(x['details'].get('probeWindowStart', x['timestamp'])) > start]
             ends = [timestamp(e['details'].get('observationEnd', e['timestamp'])) for e in events
                     if e['runId'] == event['runId'] and e['eventType'] == 'run_finished']
+            if not ends and observation_end is not None:
+                ends = [timestamp(observation_end)]
             regions = f['details'].get('affectedRegions') or [f.get('region')]
             previous = d.get('previousRegion') or event.get('region')
             when = timestamp(event['timestamp'])
@@ -166,7 +168,7 @@ def correlate_recoveries(events):
     return result
 
 
-def calculate(events, probes=(), config=None, issues=()):
+def calculate(events, probes=(), config=None, issues=(), *, snapshots=None):
     """Group by run, reconcile repeated operation IDs, retain explicit uncertainty."""
     grouped, errors = defaultdict(list), list(issues)
     seen = set()
@@ -182,11 +184,14 @@ def calculate(events, probes=(), config=None, issues=()):
             seen.add(key)
     if not grouped and not errors:
         errors.append("no events found")
+    if snapshots and set(snapshots) - grouped.keys():
+        errors.append('snapshot context references a run with no matching events')
     runs = {}
     for run_id, records in sorted(grouped.items()):
         records.sort(key=lambda e: timestamp(e["timestamp"]))
         try:
-            runs[run_id] = calculate_run(records, [p for p in probes if p["runId"] == run_id], config or {})
+            runs[run_id] = calculate_run(records, [p for p in probes if p["runId"] == run_id], config or {},
+                                         snapshot=(snapshots or {}).get(run_id))
         except (KeyError, TypeError, ValueError, OverflowError, AttributeError, IndexError) as exc:
             runs[run_id] = {"valid": False, "error": f"invalid metric evidence: {exc}", "metrics": {
                 name: measurement(reason=str(exc)) for name in (
@@ -211,8 +216,9 @@ def resume_boundary(event):
     return iteration
 
 
-def calculate_run(events, probes, config):
-    events = correlate_recoveries(events)
+def calculate_run(events, probes, config, *, snapshot=None):
+    events = correlate_recoveries(events, task_ids=snapshot.get('taskIds') if isinstance(snapshot, dict) else None,
+                                  observation_end=snapshot.get('observationEnd') if isinstance(snapshot, dict) else None)
     by_type = defaultdict(list)
     operation_ids = {}
     for event in events:
@@ -229,16 +235,28 @@ def calculate_run(events, probes, config):
             operation_ids[key] = event
         by_type[kind].append(event)
     starts, ends = by_type["run_started"], by_type["run_finished"]
-    if len(starts) != 1 or len(ends) > 1:
-        raise ValueError("need one run_started and at most one run_finished")
-    meta = starts[0]["details"]
-    end = ends[0]["details"] if ends else {}
+    if snapshot is not None:
+        if starts or ends or by_type["task_done"] or by_type["outcome_verified"]:
+            raise ValueError('snapshot context must not replace or conflict with original run boundaries')
+        if (not isinstance(snapshot, dict) or not isinstance(snapshot.get('provenance'), dict)
+                or not snapshot['provenance'] or not isinstance(snapshot.get('tasks'), dict)
+                or snapshot.get('runId') != events[0]['runId']):
+            raise ValueError('invalid external snapshot context/provenance')
+        meta = snapshot
+        end = dict(valid=False, invalidReason='external snapshot analysis, not original runner collection',
+                   collectionComplete=True, observationEnd=snapshot['observationEnd'],
+                   auditCoverage={})  # snapshots alone certify no complete attempt/executor audit
+    else:
+        if len(starts) != 1 or len(ends) > 1:
+            raise ValueError("need one run_started and at most one run_finished")
+        meta = starts[0]["details"]
+        end = ends[0]["details"] if ends else {}
     ids = meta["taskIds"]
     if not isinstance(ids, list) or any(not isinstance(t, str) or not t for t in ids) or len(set(ids)) != len(ids):
         raise ValueError("taskIds must be unique strings")
     complete = end.get("collectionComplete") is True
-    deadline = timestamp(end.get("observationEnd", ends[0]["timestamp"])) if ends else None
-    if deadline is not None and deadline < timestamp(starts[0]["timestamp"]):
+    deadline = timestamp(end.get("observationEnd", ends[0]["timestamp"] if ends else None)) if ends or snapshot is not None else None
+    if starts and deadline is not None and deadline < timestamp(starts[0]["timestamp"]):
         raise ValueError("observationEnd precedes run start")
     task_ids = set(ids)
     iteration_events = {"iteration_started", "iteration_completed", "tool_started", "tool_completed", "tool_failed",
@@ -271,17 +289,39 @@ def calculate_run(events, probes, config):
         if event["taskId"] in verified and verified[event["taskId"]] != d["correct"]:
             raise ValueError("conflicting outcome verification")
         verified[event["taskId"]] = d["correct"]
+    snapshot_failed = set()
+    if snapshot is not None:
+        if set(snapshot['tasks']) != task_ids or not task_ids:
+            raise ValueError('snapshot task set must exactly match accepted manifest')
+        for tid, task in snapshot['tasks'].items():
+            if not isinstance(task, dict) or task.get('status') not in ('NEW', 'RUNNING', 'DONE', 'FAILED'):
+                raise ValueError('invalid snapshot task status')
+            observed_at = timestamp(task['observedAt'])
+            if observed_at > deadline:
+                raise ValueError('snapshot observation follows the declared deadline')
+            if task['status'] in ('NEW', 'RUNNING') and observed_at != deadline:
+                raise ValueError('nonterminal snapshot must be observed at the declared deadline')
+            if task['status'] == 'DONE':
+                done[tid] = dict(timestamp=None, observedAt=observed_at, details={})
+                if ({'expectedOutcome', 'actualOutcome'} <= task.keys()
+                        and task['expectedOutcome'] is not None and task['actualOutcome'] is not None):
+                    verified[tid] = canonical(task['expectedOutcome']) == canonical(task['actualOutcome'])
+            elif task['status'] == 'FAILED':
+                snapshot_failed.add(tid)
     failed = {e["taskId"] for e in by_type["task_failed"] if deadline is None or timestamp(e["timestamp"]) <= deadline} - done.keys()
+    failed |= snapshot_failed
     n = len(ids)
     completion = {"done_percent": 100 * len(done) / n if n and complete else None,
                   "correct_percent": 100 * sum(verified.get(t) is True for t in done) / n if n and complete else None,
                   "accepted": n, "done": len(done), "correct": sum(verified.get(t) is True for t in done),
                   "incorrect": sum(verified.get(t) is False for t in done),
                   "unverified": sum(t not in verified for t in done), "failed": len(failed), "unfinished": n - len(done) - len(failed)}
-    metrics = {"completion_percent": measurement(completion, "complete" if complete and n else "unknown",
-                                                  None if complete and n else "missing collection or empty denominator")}
+    metrics = {"completion_percent": measurement(completion,
+        "partial" if complete and n and completion['unverified'] else "complete" if complete and n else "unknown",
+        "correct_percent counts only verified-correct tasks; some DONE outcomes remain unverified" if completion['unverified']
+        else None if complete and n else "missing collection or empty denominator")}
     failures = by_type["failure_injected"]
-    failover, recovery, recovery_bounds = {}, {}, {}
+    failover, recovery, recovery_bounds, recovery_upper = {}, {}, {}, {}
     for failure in failures:
         d = failure["details"]
         failure_id = d["failureId"]
@@ -314,27 +354,35 @@ def calculate_run(events, probes, config):
                 bound = (window_end - timestamp(first["timestamp"])).total_seconds() if first and region_b and deadline else None
                 failover[failure_id] = measurement(status="censored" if bound is not None else "unknown",
                                                    reason="missing B region, failed probe or later B success", lower_bound_seconds=bound)
-        recovery[failure_id], recovery_bounds[failure_id] = {}, {}
+        recovery[failure_id], recovery_bounds[failure_id], recovery_upper[failure_id] = {}, {}, {}
         for task in d["affectedTaskIds"]:
             if task not in task_ids:
                 raise ValueError("affected task outside manifest")
             completed = done.get(task)
-            if completed and timestamp(completed["timestamp"]) < start:
+            if snapshot is not None and completed and completed['observedAt'] < start:
+                raise ValueError('affected task was already observed DONE before failure')
+            if completed and completed["timestamp"] is not None and timestamp(completed["timestamp"]) < start:
                 continue
-            seconds = (timestamp(completed["timestamp"]) - start).total_seconds() if completed else None
+            seconds = (timestamp(completed["timestamp"]) - start).total_seconds() if completed and completed["timestamp"] is not None else None
             recovery[failure_id][task] = seconds
-            if seconds is None:
+            if seconds is None and completed and snapshot is not None:
+                recovery_upper[failure_id][task] = (completed['observedAt'] - start).total_seconds()
+            elif seconds is None:
                 recovery_bounds[failure_id][task] = (deadline - start).total_seconds() if deadline else None
-    metrics["failover_time_seconds"] = measurement(failover or None, "complete" if failures else ("not_applicable" if complete else "unknown"),
+    failover_states = {value['status'] for value in failover.values()}
+    failover_status = (next(iter(failover_states)) if len(failover_states) == 1 else 'partial') if failures else ('not_applicable' if complete else 'unknown')
+    metrics["failover_time_seconds"] = measurement(failover or None, failover_status,
                                                    None if failures else "no injected failure")
     metrics["task_recovery_seconds"] = measurement(recovery or None,
-        "censored" if any(recovery_bounds.values()) else ("complete" if failures else ("not_applicable" if complete else "unknown")),
-        lower_bounds=recovery_bounds)
+        "partial" if any(recovery_upper.values()) and any(recovery_bounds.values()) else
+        "bounded" if any(recovery_upper.values()) else "censored" if any(recovery_bounds.values()) else ("complete" if failures else ("not_applicable" if complete else "unknown")),
+        lower_bounds=recovery_bounds, upper_bounds=recovery_upper,
+        reason='DONE is known only from a grouped external observation; exact task_done time unavailable' if any(recovery_upper.values()) else None)
     repeats = []
     resume_evidence_complete = True
     for failure in failures:
         for task_id in failure["details"]["affectedTaskIds"]:
-            if task_id in done and timestamp(done[task_id]["timestamp"]) < timestamp(failure["details"].get("probeWindowStart", failure["timestamp"])):
+            if task_id in done and done[task_id]["timestamp"] is not None and timestamp(done[task_id]["timestamp"]) < timestamp(failure["details"].get("probeWindowStart", failure["timestamp"])):
                 continue
             resumes = [r for r in by_type["task_resumed"] if r["taskId"] == task_id
                        and r["details"].get("failureId") == failure["details"]["failureId"]
@@ -363,11 +411,8 @@ def calculate_run(events, probes, config):
         potential_prior = [e for e in by_type['iteration_started'] if e['taskId'] == event['taskId']
                            and e['iteration'] == event['iteration'] and timestamp(e['timestamp']) < boundary
                            and e['details']['attemptId'] != event['details']['attemptId']]
-        prior = [e for e in potential_prior if timestamp(e['timestamp']) < timestamp(failure['details'].get('probeWindowStart', failure['timestamp']))
-                 or (type(e['details'].get('leaseEpoch')) is int and type(event['details'].get('leaseEpoch')) is int
-                     and e['details']['leaseEpoch'] < event['details']['leaseEpoch'])]
-        if resumes and potential_prior and not prior:
-            resume_evidence_complete = False
+        # probeWindowStart selects outage probes, not which work predates failure.
+        prior = [e for e in potential_prior if timestamp(e['timestamp']) < timestamp(failure['timestamp'])]
         if resumes and prior:
             repeats.append(event)
     durations = {(e["taskId"], e["iteration"], e["details"].get("attemptId")): e["details"].get("durationMs")
@@ -437,7 +482,8 @@ def calculate_run(events, probes, config):
          "verified_correct_task": total / correct if cost_ok and complete and correct else None,
          "total_usd": total if cost_ok else None, "source": next(iter(sources)) if len(sources) == 1 else None},
         "complete" if cost_ok and n else "unknown", None if cost_ok else "missing or incomplete cost allocation")
-    return {"valid": end.get("valid") is True, "invalidReason": end.get("invalidReason"), "metrics": metrics}
+    return {"valid": end.get("valid") is True, "invalidReason": end.get("invalidReason"), "metrics": metrics,
+            "sourceKind": "external_snapshot_analysis" if snapshot is not None else "runner_events"}
 
 
 def write_results(result, output):
@@ -459,20 +505,29 @@ def main(argv=None):
     parser.add_argument("--events", nargs="+", required=True)
     parser.add_argument("--probe")
     parser.add_argument("--config")
+    parser.add_argument("--snapshot-context", nargs="+", default=[], help="explicit offline snapshot contexts; no fabricated runner events")
     parser.add_argument("--output", required=True, help="JSON path ending .json; also writes companion CSV")
     args = parser.parse_args(argv)
     try:
         output = Path(args.output).resolve()
-        inputs = [*args.events, *([args.probe] if args.probe else []), *([args.config] if args.config else [])]
+        inputs = [*args.snapshot_context, *args.events, *([args.probe] if args.probe else []), *([args.config] if args.config else [])]
         if {output, output.with_suffix(".csv")} & {Path(path).resolve() for path in inputs}:
             raise ValueError("output must not overwrite input files")
+        if args.snapshot_context and (output.exists() or output.with_suffix('.csv').exists()):
+            raise ValueError('snapshot output must be new; preserve original evidence')
         config = {}
         if args.config:
             from experiments.config import load_config
             config = load_config(args.config)
         events, issues = read_events(args.events)
         probes, probe_issues = read_probes(args.probe)
-        result = calculate(events, probes, config, issues + probe_issues)
+        snapshots = {}
+        for path in args.snapshot_context:
+            context = read_json(Path(path).read_text())
+            if not isinstance(context, dict) or not isinstance(context.get('runId'), str) or not context['runId'] or context['runId'] in snapshots:
+                raise ValueError('snapshot contexts need unique runId strings')
+            snapshots[context['runId']] = context
+        result = calculate(events, probes, config, issues + probe_issues, snapshots=snapshots)
         write_results(result, args.output)
         print(json.dumps(result, indent=2))
         return 1 if result["issues"] or any("error" in r for r in result["runs"].values()) else 0

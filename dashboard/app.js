@@ -110,7 +110,7 @@ $('batch-file').addEventListener('change', async () => {
     $('batch-rows').replaceChildren();
     for (const row of data.rows) {
       const tr = document.createElement('tr');
-      const metrics = Object.entries(row.metrics).map(([name, metric]) => `${name}: ${JSON.stringify(metric?.value ?? null)} (${metric?.status ?? 'unknown'})`).join('; ');
+      const metrics = Object.entries(row.metrics).map(([name, metric]) => `${name}: ${DashboardData.metricSummary(metric)}`).join('; ');
       for (const value of [`${row.setup}/${row.scenario}`, row.status, row.runId || '—', metrics || row.reason || 'No evidence']) {
         const td = document.createElement('td');td.textContent = value;tr.append(td);
       }

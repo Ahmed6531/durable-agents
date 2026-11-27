@@ -1,0 +1,78 @@
+{
+  "runs": {
+    "c-s1-r4": {
+      "failureId": "fail-use1-1795725900",
+      "regionalRecords": 88,
+      "counts": {
+        "outbox": 11,
+        "checkpoint": 5,
+        "effect": 31,
+        "intent": 36,
+        "task": 5
+      },
+      "acceptedTaskIds": [
+        "c-s1-r4-v1-21",
+        "c-s1-r4-v1-23",
+        "c-s1-r4-v1-29",
+        "c-s1-r4-v1-31",
+        "c-s1-r4-v1-38"
+      ],
+      "doneCorrect": 5,
+      "operatorRecoveryUpperSeconds": "126.81461",
+      "supplementalReplay": [
+        {
+          "taskId": "c-s1-r4-v1-31",
+          "iteration": 3,
+          "redoMs": 52
+        },
+        {
+          "taskId": "c-s1-r4-v1-38",
+          "iteration": 2,
+          "redoMs": 74
+        }
+      ],
+      "redoSeconds": "0.126",
+      "missingToolCompletionKeys": [],
+      "archiveSha256": "62bf58ddd97284470f3b7015ccec3b7b1f9e1e6cb7cc3cbaca0d24ac6276a58e"
+    },
+    "c-s1-r5": {
+      "failureId": "fail-use1-1795728900",
+      "regionalRecords": 88,
+      "counts": {
+        "outbox": 11,
+        "checkpoint": 5,
+        "effect": 31,
+        "intent": 36,
+        "task": 5
+      },
+      "acceptedTaskIds": [
+        "c-s1-r5-v1-21",
+        "c-s1-r5-v1-23",
+        "c-s1-r5-v1-29",
+        "c-s1-r5-v1-31",
+        "c-s1-r5-v1-38"
+      ],
+      "doneCorrect": 5,
+      "operatorRecoveryUpperSeconds": "151.866518",
+      "supplementalReplay": [],
+      "redoSeconds": "0.0",
+      "missingToolCompletionKeys": [
+        "c-s1-r5-v1-23#3#lookup_payment",
+        "c-s1-r5-v1-31#3#lookup_payment"
+      ],
+      "archiveSha256": "68423181ce9024f1f658f3addd3671cd0f1b96faddf0475167d8afbce3910852"
+    }
+  },
+  "run2Probe": {
+    "rows": 897,
+    "successes": 897,
+    "spanSeconds": 899.402436,
+    "maxGapSeconds": 1.005115,
+    "regions": [
+      "us-west-2"
+    ],
+    "notRun4Or5": true
+  },
+  "protectedFiles": 365,
+  "method": "Independent raw archive/table/history reconstruction; no worksheet/calculator imports"
+}

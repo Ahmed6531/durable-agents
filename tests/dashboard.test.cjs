@@ -195,3 +195,27 @@ test('planning credits and not-applicable cells do not imply verified metrics',a
   assert(app.get('batch-notice').textContent.includes('Not applicable: A/S2'));
   assert.throws(()=>data.batchSummary(JSON.stringify({...summary,notApplicable:[{setup:'C',scenario:'S1'}]})));
 });
+
+test('snapshot recovery bounds remain visible without inventing a recovery point',()=>{
+  const metric={value:{f4:{task:null}},status:'bounded',upper_bounds:{f4:{task:126.81461}}};
+  const text=data.metricSummary(metric);
+  assert(text.includes('bounded') && text.includes('upper bounds') && text.includes('126.81461'));
+  assert(text.includes('"task":null'));
+});
+
+test('real archived results render as incomplete evidence with bounds and unknowns',async()=>{
+  const app=browser(async url=>({status:200,json:async()=>routes[url.slice(4)].body}));await settle();
+  const archived=JSON.parse(readFileSync('docs/t41-results/calculator-metrics.json','utf8'));
+  const rows=Object.entries(archived.runs).map(([runId,run])=>({runId,setup:'C',scenario:'S1',status:'incomplete',metrics:run.metrics}));
+  const text=JSON.stringify({simulation:false,counts:{incomplete:2},rows});
+  app.get('batch-file').files=[{size:text.length,text:async()=>text}];
+  await app.get('batch-file').listeners.change();
+  assert.equal(app.get('batch-rows').children.length,2);
+  for (const row of app.get('batch-rows').children) {
+    assert.equal(row.children[1].textContent,'incomplete');
+    const displayed=row.children[3].textContent;
+    assert(displayed.includes('upper bounds') && displayed.includes('"correct_percent":100'));
+    assert(displayed.includes('divergence_percent: null (unknown)'));
+    assert(displayed.includes('"side_effects":null'));
+  }
+});
