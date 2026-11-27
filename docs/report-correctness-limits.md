@@ -58,6 +58,15 @@ Five long tickets per run (`data/s1-long5.jsonl`), stub model.
 | **Total** | **13** | **61 / 65** | **143** | **0** | **0** | **0** | **0** | |
 | Grid (T48), C → B → A | [T50 audits go here] | | | | | | | |
 
+Not in the totals: **demo 1** (Nov 27, setup C, `demo-` prefix, failure
+`fail-use1-1795799730`). Its table rows were reset before the audit, so it was audited from
+the service logs only (Kamel's export): B took over 5/5 (`task_resumed`), 11 money executions,
+0 duplicates, 0 stale actions, 0 versions backward, no skipped iteration, 5/5 outcomes correct
+(Ahmed's check before the reset). One log gap: `demo-v1-38` iteration 3 started in A 9 s after
+A was confirmed down and its lines were lost, but it was saved (B resumed at iteration 4, after
+checkpoint versions 4 → 6) and it was a policy check, not a payment. Replica agreement could
+not be checked without the rows.
+
 ¹ Tasks that had not started in A when it failed were run by B from the start; they are
 counted as run by B, not taken over (s2-r1: 1; s3-r3: 2; s3-r4: 1). "—": the S1 setup B runs predate the
 history checks (they were audited for C1, C2, C6 only).
