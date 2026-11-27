@@ -167,8 +167,8 @@ failure started.
 
 Setup C keeps one instance running in region B: $0.146 an hour against $0.119 for setups A and
 B, so $0.027 an hour more, about $0.64 a day ($3.51 against $2.87). What it buys: B is already
-running when A fails, so it resumes the tasks 50 to 62 s after the domain has switched, instead
-of first booting for about 100 s as in setup B. The DynamoDB replica, the queues and the
+running when A fails, so the domain answers from B 50 to 62 s after A is down and B resumes the
+tasks 87 to 148 s after A is down, instead of first booting for about 100 s as in setup B. The DynamoDB replica, the queues and the
 Lambdas are per request and cost cents per run in every setup.
 **Evidence:** `docs/cost.md` (#114, measured with Cost Explorer); `docs/setup-c-runs.md`;
 boot time in `docs/queue-recovery.md`.
