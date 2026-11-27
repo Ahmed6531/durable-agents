@@ -156,5 +156,19 @@ design held, not a failure rate.
 
 Because A had finished its tasks before the failure took effect, so B took over nothing
 (`fail_region.sh` lets A keep working until its instances terminate). They are listed with the
-reason, not dropped: s1-r1, c-s1-r1, c-s1-r1b, c-s1-r3b, and the slow-only s3-r1.
+reason, not dropped: s1-r1, c-s1-r1, c-s1-r1b, c-s1-r3b, and the slow-only s3-r1. One run
+failed for the opposite reason: in c-s1-r2, A was failed at 19:13:29 UTC, before the tickets
+were submitted at 19:19:00, so B ran all 5 from the start and there was nothing to take over.
+It still measured the setup C failover: the domain answered from B 2 min 06 s after the
+failure started.
 **Evidence:** `docs/duplicates.md`, `docs/setup-c-runs.md`, `docs/s2-s3.md`.
+
+### 15. What does the warm standby cost?
+
+Setup C keeps one instance running in region B: $0.146 an hour against $0.119 for setups A and
+B, so $0.027 an hour more, about $0.64 a day ($3.51 against $2.87). What it buys: B is already
+running when A fails, so it resumes the tasks 50 to 62 s after the domain has switched, instead
+of first booting for about 100 s as in setup B. The DynamoDB replica, the queues and the
+Lambdas are per request and cost cents per run in every setup.
+**Evidence:** `docs/cost.md` (#114, measured with Cost Explorer); `docs/setup-c-runs.md`;
+boot time in `docs/queue-recovery.md`.
