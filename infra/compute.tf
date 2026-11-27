@@ -39,6 +39,16 @@ variable "experiment_setup" {
   }
 }
 
+variable "model_mode" {
+  description = "Agent model in both regions, passed to the service as MODEL_MODE: stub (deterministic) or bedrock (docs/bedrock.md)"
+  type        = string
+  default     = "stub"
+  validation {
+    condition     = contains(["stub", "bedrock"], var.model_mode)
+    error_message = "model_mode must be stub or bedrock."
+  }
+}
+
 module "compute_a" {
   source    = "./modules/compute"
   providers = { aws = aws.a }
@@ -56,6 +66,7 @@ module "compute_a" {
   desired               = var.a_desired
   max_size              = var.max_instances
   setup                 = var.experiment_setup
+  model_mode            = var.model_mode
 }
 
 output "a_alb_dns" {
@@ -83,6 +94,7 @@ module "compute_b" {
   desired               = var.b_desired
   max_size              = var.max_instances
   setup                 = var.experiment_setup
+  model_mode            = var.model_mode
 }
 
 output "b_alb_dns" {

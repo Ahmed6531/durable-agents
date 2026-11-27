@@ -58,6 +58,12 @@ variable "setup" {
   default     = "B"
 }
 
+variable "model_mode" {
+  description = "MODEL_MODE for the service: stub | bedrock"
+  type        = string
+  default     = "stub"
+}
+
 variable "desired" {
   description = "Instances to run. Keep 0 until a zip is uploaded and app_version is set."
   type        = number
@@ -133,6 +139,7 @@ locals {
     export STATE_TABLE=${var.table_name}
     export QUEUE_URL=${var.queue_url}
     export SETUP=${var.setup}
+    export MODEL_MODE=${var.model_mode}
     ${local.logging}
     ${local.bootstrap}
   EOT

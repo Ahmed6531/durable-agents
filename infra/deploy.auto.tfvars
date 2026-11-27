@@ -16,6 +16,7 @@ max_instances = 4
 # Warm standby (C): experiment_setup = "C" and b_desired = 1.
 # Changing experiment_setup rolls both regions (SETUP is in the user data).
 experiment_setup = "C"
+model_mode       = "stub" # "bedrock" for the Bedrock runs (#46, #51); rolls both regions like a setup change
 b_desired        = 1
 
 # Payment tool Lambdas (#22). Build first with `make package-tools`; if the zip is
