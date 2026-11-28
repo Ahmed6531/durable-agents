@@ -223,9 +223,29 @@ written.
 4. **A dying region keeps working.** After `fail_region.sh`, A's instances keep pulling messages
    until they terminate (about a minute). With short iterations A often finishes its in-flight
    work before B can take over, so runs needed a slow-down to land the failure mid-task.
-5. **Recovery waits on purpose.** The 90 s quiet period and the 30 s scan interval add up to two
-   minutes before a task waiting between iterations is recovered. Shorter values would race
-   ordinary SQS redeliveries.
+5. **The quiet period must exceed the longest queue wait.** A RUNNING task with no lease is
+   normally just waiting between two iterations, with its next message in the queue. The recovery
+   job leaves it alone for 90 s, longer than the 60 s SQS visibility timeout, so an ordinary
+   redelivery wins first; with the 30 s scan interval, recovery of such a task starts within about
+   two minutes. The 90 s only works if every queued message is picked up in time. Each instance
+   runs one worker that takes one message at a time, so with N tasks, W instances and iterations of
+   T seconds a message waits roughly (N / W − 1) × T on average, and longer in the tail because a
+   standard SQS queue is not first-in, first-out.
+
+   This happened in the grid (C-S1-3 attempt 1, `s1-c-1b96d537a292`): 5 tasks, 2 instances, 20 s
+   per iteration. Task v1-21 checkpointed at 18:30:53, its next message then waited 95 s in A's
+   queue, and at 18:32:28 **A's own** recovery job re-enqueued it (`recovery_started`,
+   `previousRegion: us-east-1`). The task resumed in A at 18:32:34; the original message arrived at
+   18:32:55 and was rejected with `LeaseHeld`, so every iteration still ran once. Correctness held,
+   but the run shows a same-region resume. Its `task_resumed` even carried a failure ID, because the
+   worker reads whatever is in `/agents/failure-id` and the failure script had just written it.
+   That is why the report counts a takeover only when `region ≠ previousRegion`
+   (`docs/report.md`, rule 2).
+
+   The quiet period plays no part in a real takeover: when A dies mid-iteration its tasks hold
+   leases, and B waits for lease expiry plus the 30 s margin instead (`docs/demo.md`). A longer quiet
+   period, or a lower N / W × T, avoids the same-region case; a shorter one would race ordinary
+   redeliveries.
 6. **Duplicate messages are normal.** Recovery can enqueue a task that also has a message in
    flight. The lease, the version check and the outbox key stop a second effect, but the losing
    delivery is logged as an ERROR (`LeaseHeld`), which looks alarming and is safe.
