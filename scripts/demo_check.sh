@@ -38,7 +38,7 @@ for L in A B; do
     fail "$L instances: desired=$D healthy=$HEALTHY (want $WANT and $WANT)" \
          "Kamel: restore_region.sh $L $WANT, then wait for healthy targets (~2 min)"
   fi
-  UD=$(aws ec2 describe-launch-template-versions --region $R --launch-template-name agent-lt-$S --versions '$Latest' --query 'LaunchTemplateVersions[0].LaunchTemplateData.UserData' --output text 2>/dev/null | base64 -d 2>/dev/null | (gunzip 2>/dev/null || cat))
+  UD=$(aws ec2 describe-launch-template-versions --region $R --launch-template-name agent-lt-$S --versions '$Latest' --query 'LaunchTemplateVersions[0].LaunchTemplateData.UserData' --output text 2>/dev/null | base64 -d 2>/dev/null > /tmp/ud.$$; gunzip -c /tmp/ud.$$ 2>/dev/null || cat /tmp/ud.$$; rm -f /tmp/ud.$$)
   if echo "$UD" | grep -q 'MODEL_MODE=stub'; then
     pass "$L model: stub (launch template)"
   else
