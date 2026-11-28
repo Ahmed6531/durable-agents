@@ -94,11 +94,11 @@ minute (limit in Section 1.5).
 | Measurement | Value | Source |
 |---|---|---|
 | Cold standby boot (B from 0 to a healthy target) | 89, 101, 95, 102, 106 s | `docs/queue-recovery.md`, Nov 24 manual test |
-| Region A restore (2 instances healthy) | 96–116 s | fail/restore logs of r4, r5, demo 1 |
-| Domain on B after `fail_region.sh A`, setup B (cold) | 181 s (boot 102 s + Route 53 44 s + DNS cache) | `docs/queue-recovery.md` |
-| Domain on B, setup C (warm) | 63 s (r4), 75 s (r5), 126 s (r2) | `docs/setup-c-runs.md`, fail logs |
+| Region A restore (`restore_region.sh A` until 2 instances healthy) | 96–122 s: 122 (C-S1-4), 115 (C-S1-5), 114 (C-S2-1), 101 (C-S2-2), 107 (C-S2-3), 109 (C-S3-1), 108 (C-S3-3), 96 (C-S1-3 retry) | `exports/grid/<slot>/fail_restore.log` (grid, Nov 27–28) |
+| Domain on B after `fail_region.sh A`, setup B (cold), Nov 24 | 181 s from failure start (boot 102 s + Route 53 44 s + local DNS cache) | `docs/queue-recovery.md` |
+| DNS switch, setup C (warm): Route 53 answers with B, measured from A confirmed down (`failure_injected`) | 19–27 s: 19 (C-S1-4), 25 (C-S1-5), 27 (C-S2-1), 27 (C-S2-2), 23 (C-S2-3), 20 (C-S3-1), 25 (C-S3-3), 24 (C-S1-3 retry) | Route 53's authoritative name server queried every 2 s (no client cache), `exports/grid/<slot>/fail_restore.log` |
 | A still working after `fail_region.sh` (clean shutdown) | about 60 s | k37 run, Nov 24 (`docs/setup-c-runs.md` limits) |
-| Grid: failover time per setup | **from the probe, after the grid** | T53 tables |
+| Grid: failover time per setup | **from the probe only (metrics.md), after the grid**; the DNS switch above is a separate measurement and does not replace it | T53 tables |
 
 Limits of the infrastructure, for the limits section:
 - **Failover time includes client DNS caching.** Route 53 answers within about a minute; a
@@ -192,9 +192,12 @@ usage lines. **Final totals including the grid: rerun the script the day after t
 | Setup | Instances | USD per hour | USD per day |
 |---|---|---:|---:|
 | A (no checkpoint) or B (cold standby) | 2 in A | 0.119 | 2.87 |
+| A, grid batch (A at 4 instances, B cold) | 4 in A | 0.173 | 4.15 |
 | C (warm standby) | 2 in A, 1 in B | 0.146 | 3.51 |
 | Night (`teardown.sh night`) | none | 0.066 | 1.58 |
 
+The grid ran setup A with 4 instances in A (5 tasks of whole-task deliveries need the workers): 0.066 +
+4 × 0.0267 = $0.173 per hour from the same saved rates (Ahmed's $0.174 uses the rounded $0.027).
 Setup C costs one instance more ($0.027 per hour, about 23 % more than A or B) for a failover that
 does not wait for a boot. A cold-standby failover adds B's instance only while it runs (about
 $0.005 for a 10-minute failure).
