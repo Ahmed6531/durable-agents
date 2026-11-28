@@ -175,8 +175,8 @@ It still measured the setup C failover: the domain answered from B 2 min 06 s af
 failure started.
 In the grid: C-S1-3 attempt 1 (A never went down, the failure script was interrupted) and
 C-S3-2 (no failure) finished in A; C-S3-1 and C-S3-3 are invalid on paperwork or on the probe
-side. All four were audited anyway (0 duplicates, 0 stale, 20/20 correct) and are reported as
-supplementary.
+side. All four have correct outcomes (20/20), and the three audited so far show 0 duplicates and
+0 stale actions (C-S3-2's audit follows the grid); they are reported as supplementary.
 **Evidence:** `docs/duplicates.md`, `docs/setup-c-runs.md`, `docs/s2-s3.md`; Kamel's grid audits.
 
 ### 15. What does the warm standby cost?
