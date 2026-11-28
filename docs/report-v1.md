@@ -8,12 +8,12 @@ _To write last, from sections 6–8 once the grid is done (Ahmed)._
 
 ## 2. Architecture
 
-#### 1.1 The question
+### 2.1 The question
 Can a long-running AI agent survive the loss of a whole AWS region without losing its work
 or repeating a payment? And what does each level of durability cost in recovery time, lost
 work and money?
 
-#### 1.2 The agent
+### 2.2 The agent
 A payment-operations agent reads a customer-support ticket and acts on it in a ReAct loop:
 the model picks one tool per iteration, the tool runs, and the result goes back into the
 history. Four tools, each an AWS Lambda in both regions: `lookup_payment`,
@@ -27,7 +27,7 @@ deterministic, or Amazon Bedrock (`amazon.nova-lite-v1:0`, called in the instanc
 `docs/bedrock.md`). A Terraform variable picks it (`model_mode`, #116). All durability results
 use the stub, so a different model decision can never be mistaken for a recovery error.
 
-#### 1.3 Two regions, one table
+### 2.3 Two regions, one table
 
 ```mermaid
 flowchart LR
@@ -63,14 +63,14 @@ flowchart LR
   is in the table, so B can rebuild A's in-flight work after A's queue is gone
   (`docs/report-service-recovery.md` §2).
 
-#### 1.4 How a step stays safe
+### 2.4 How a step stays safe
 Each iteration is one queue message. The worker that receives it claims the task's lease,
 records the model's intent, calls the tool with the key `taskId#iteration#tool`, records the
 effect, and saves a checkpoint conditional on its lease and the task's version. A worker that
 loses its lease is stopped before its next tool call. A repeated tool call with the same key
-gets the stored result back instead of running again. Mazen's section 1 has the details.
+gets the stored result back instead of running again. Section 4.1 has the details.
 
-#### 1.5 Three setups
+### 2.5 Three setups
 The experiments compare three levels of durability on the same code:
 
 | Setup | Durable state | Standby region B | After region A fails |
@@ -86,7 +86,7 @@ the setup and release so every run can check both.
 
 _Draft from #129, pending Kamel's 3 fixes noted on the PR._
 
-#### 1.1 Shape
+### 3.1 Shape
 Two AWS regions run the same stack: **region A, us-east-1** (primary) and **region B,
 us-west-2** (standby). One domain, `durable-agents.click`, sends clients to A and moves them to
 B when A stops answering. All durable state is in one DynamoDB Global Table that both regions
@@ -122,7 +122,7 @@ flowchart TB
     lamB --> ddb
 ```
 
-#### 1.2 Resources per region
+### 3.2 Resources per region
 | Part | Setting | Why |
 |---|---|---|
 | Network (`modules/network`) | VPC 10.10.0.0/16 (A) and 10.20.0.0/16 (B), 2 public subnets in 2 AZs, internet gateway, **no NAT gateway** | Instances get public IPs to reach AWS APIs; a NAT gateway would cost more than the whole compute |
@@ -147,13 +147,13 @@ Shared and global:
 | Terraform state | S3 bucket `agent-tfstate-use2-z1xfmf` in us-east-2 (a third region), versioned, encrypted, lock file (`infra/bootstrap`) |
 | Budgets | `durable-agents-spend` alerts at $20, $50 and $80 (set in the console on Day 1, not in Terraform) |
 
-#### 1.3 Experiment setups are Terraform variables
+### 3.3 Experiment setups are Terraform variables
 `infra/deploy.auto.tfvars` holds what is deployed: `app_version`, `a_desired`, `experiment_setup`
 (`A` no checkpoint, `B` cold standby, `C` warm standby, passed to the service as `SETUP`),
 `b_desired` (0 cold, 1 warm), `model_mode` (`stub` or `bedrock`). Changing the version, setup or
 model is a one-line PR plus an apply, which rolls both regions without downtime.
 
-#### 1.4 Failure injection
+### 3.4 Failure injection
 | Script | What it does to a region |
 |---|---|
 | `scripts/fail_region.sh A` | ALB onto the blocked security group, scaling paused, ASG to 0; waits until `/health` stops answering; writes `failure_injected` and the failure ID to `/agents/failure-id` in both regions |
@@ -167,7 +167,7 @@ model is a one-line PR plus an apply, which rolls both regions without downtime.
 instances), but the instances shut down cleanly over about a minute, so A keeps working for that
 minute (limit in Section 1.5).
 
-#### 1.5 Measured infrastructure behaviour
+### 3.5 Measured infrastructure behaviour
 | Measurement | Value | Source |
 |---|---|---|
 | Cold standby boot (B from 0 to a healthy target) | 89, 101, 95, 102, 106 s | `docs/queue-recovery.md`, Nov 24 manual test |
@@ -188,23 +188,23 @@ Limits of the infrastructure, for the limits section:
 
 ## 4. Service and recovery
 
-#### 1.1 Role
+### 4.1 Role
 The service is the part of the system that runs on EC2 in each region. It accepts tasks,
 runs the agent one iteration at a time, and keeps working tasks moving when a worker or a
 whole region disappears. It holds no state of its own: everything that must survive a
 failure is in the DynamoDB Global Table `agent_state`, and every instance in either region
 can continue any task from there.
 
-#### 1.2 Components
+### 4.2 Components
 | Component | File | What it does |
 |---|---|---|
 | API | `service/app.py` | FastAPI on port 8000 behind each region's ALB. `POST /tasks`, `GET /tasks/{id}`, `GET /status`, `GET /outbox`, `GET /health` (ALB and Route 53), `GET /region-health` (probe: version, setup, worker and recovery state) |
 | Worker | `service/worker.py` | Takes one message `{taskId, iteration}` from its region's SQS queue, claims the task's lease, runs exactly one agent iteration, then enqueues the next iteration |
-| Recovery job | `service/recovery.py` | Every 30 s, finds abandoned tasks in the table and enqueues them into its own region's queue (Section 2) |
+| Recovery job | `service/recovery.py` | Every 30 s, finds abandoned tasks in the table and enqueues them into its own region's queue (section 4.2 onwards) |
 | Session | `service/state_runtime.py` | The lease and checkpoint version of one delivery; every tool call and checkpoint goes through it |
 | Agent step | `agent/loop.py` | One ReAct iteration: model decision, intent record, tool call with an idempotency key, effect record, checkpoint |
 
-#### 1.3 One task, end to end
+### 4.3 One task, end to end
 1. `POST /tasks` writes the task as NEW in the table and sends `{taskId, iteration: 0}` to the
    region's queue (`agent-tasks-use1` or `agent-tasks-usw2`). It returns 202 at once.
 2. A worker receives the message. SQS hides it for 60 s, and the worker extends that while
@@ -218,15 +218,15 @@ can continue any task from there.
    after the final answer.
 
 One message per iteration keeps every step short and makes the queue the only place a
-"next step" lives. That is exactly what is lost when a region dies (Section 2).
+"next step" lives. That is exactly what is lost when a region dies (section 4.2 onwards).
 
-#### 1.4 Idempotent tool calls
+### 4.4 Idempotent tool calls
 Every tool call carries the key `taskId#iteration#tool`. The key is built by code, never by
 the model. The payment Lambdas write an outbox row per key and replay the stored result if
 the key already exists. A task that is redone after a failure therefore gets the old answer
 back instead of paying twice (contracts §8; `docs/duplicates.md`).
 
-#### 1.5 Setups and the setup switch
+### 4.5 Setups and the setup switch
 | Setup | Behavior | Standby in B |
 |---|---|---|
 | A | No intents, no progress checkpoints. One delivery runs the whole task; after a failure the task restarts from iteration 0. Only the final result is saved. | cold (0 instances) |
@@ -241,21 +241,21 @@ A retried submission is safe in either region: the same `taskId` and `ticketText
 the existing task (200) instead of an error, so a client whose first request reached A just
 before A died can retry on B (#106).
 
-#### 1.6 Release and deployment
+### 4.6 Release and deployment
 `make package` builds `releases/app-<git sha>.zip` from the runtime code only, byte for byte
 reproducible (a clean clone rebuilds the same SHA-256). `make upload` puts the same zip in the
 artifact bucket of each region and never overwrites a version, because each region boots only
 from its own bucket. A release is a PR that changes `app_version`; Kamel applies it and rolls
 both regions. Instances install the zip with `deploy/bootstrap.sh` and run it under systemd.
 
-#### 2.1 The problem
+### 4.7 The problem
 When region A dies, two things are lost: the workers, and A's queue. The messages for the next
 iteration of every in-flight task sit in `agent-tasks-use1`, which region B cannot read
 (queues are regional). If recovery depended on the queue, every in-flight task would stop.
 So recovery is **table-driven**: B rebuilds the work list from the Global Table, which it can
 read (`docs/queue-recovery.md`).
 
-#### 2.2 Leases and fencing
+### 4.8 Leases and fencing
 | Rule | Value | Why |
 |---|---|---|
 | Lease length | 30 s, renewed at the start of every iteration | Bounds how long a dead worker blocks its task |
@@ -264,7 +264,7 @@ read (`docs/queue-recovery.md`).
 | Lease epoch | +1 on every takeover by a different owner | Every checkpoint and status write is conditional on the epoch, so a late write by the old owner is rejected |
 | Lease check before every tool call | `session.call_tool` | A worker that lost its lease mid-iteration does not call the tool (split-brain guard, #43) |
 
-#### 2.3 The recovery job
+### 4.9 The recovery job
 Every instance runs the job at startup (a freshly booted standby recovers at once) and then
 every 30 s. One scan:
 1. **Find.** Query the `status-index` GSI (no table scan) for RUNNING tasks whose lease has
@@ -286,16 +286,16 @@ a sort key it does not have, which the real table rejected; in that version one 
 stopped all recovery. The fix moved the age check into a filter and isolated the two lists, so
 a failure in one never blocks the other (#99 review).
 
-#### 2.4 What "resume" means per setup
+### 4.10 What "resume" means per setup
 - **Setup B and C:** B continues at the task's saved iteration. The iteration in flight when A
   died is redone; tool calls already made are replayed through their keys.
 - **Setup A:** nothing was saved, so the saved iteration is still 0 and B restarts the whole
   task. Repeated tool calls are replayed, not repeated. This is the repeated work setup A is
   meant to show.
 
-### Evidence
+### 4.11 Evidence
 
-#### 3.1 Setup B, scenario S1 (Ram's runs, `docs/duplicates.md`)
+### 4.12 Setup B, scenario S1 (the setup B S1 runs, `docs/duplicates.md`)
 Region A was failed with 5 tasks mid-way, B was started cold.
 
 | Run | Iterations when A went down | Taken over by B | Money executions | Duplicates | Skips |
@@ -311,7 +311,7 @@ Region A was failed with 5 tasks mid-way, B was started cold.
 counted: its tasks finished in A before A went down. B's log shows one `recovery_started` per
 task, each with `previousRegion: us-east-1` (evidence on #36).
 
-#### 3.2 Setup B, scenarios S2 and S3 (`docs/s2-s3.md`)
+### 4.13 Setup B, scenarios S2 and S3 (`docs/s2-s3.md`)
 - **S2, crash right after a checkpoint (3 runs):** B resumed every task at the iteration A had
   checkpointed. No iteration was redone or skipped, versions only went up, and the owner region
   changed once for every task A had started (in s2-r1 one task had not started in A, so B ran it
@@ -320,7 +320,7 @@ task, each with `previousRegion: us-east-1` (evidence on #36).
   service log shows `LeaseHeld: lease lost or expired` twice per run (s3-r2 to s3-r4): the guard rejected
   the delivery, and no worker acted after being overtaken. Every money key ran exactly once.
 
-#### 3.3 Setup C, one run in detail (`c-s1-r5`, Kamel's export for #41)
+### 4.14 Setup C, one run in detail (`c-s1-r5`, the operator's export for #41)
 Release `2880363`, failure `fail-use1-1795728900`, 26 Nov 2026 (UTC):
 
 | Time | Event |
@@ -340,14 +340,14 @@ with no (task, iteration) recorded twice; 11 outbox rows with 11 unique keys (6 
 `task_resumed` events carry the injected `failureId`, so the metrics match them to the failure
 directly.
 
-#### 3.4 Setup A, one run in detail (`k37b`, Kamel, evidence on #37)
+### 4.15 Setup A, one run in detail (`k37b`, Kamel, evidence on #37)
 `k37b-v1-23` was RUNNING in A, holding its lease, when A was failed (slow-down 20 s so the
 failure landed mid-task). B took the expired lease (epoch 0 → 1), restarted the task from
 iteration 0 and ran it to iteration 7. The iteration-2 refund came back `replayed: true` under
 A's key `k37b-v1-23#2#issue_refund`: one outbox row, not two. Only the final checkpoint was
 written.
 
-#### 3.5 Timing
+### 4.16 Timing
 - Cold standby boot, from setting B's desired capacity to a healthy target: 89 to 102 s, median
   98 s over 4 runs (`docs/queue-recovery.md`).
 - One cold failover on the domain (setup B, Checkpoint 2): the domain answered from B 181 s after
@@ -362,12 +362,11 @@ written.
   | c-s1-r5 | 62 s | 88.4–148.7 s | 21:37:44 |
 
   Resuming takes longer than the domain switch because B waits for A's lease to expire, then
-  the 30 s cross-region margin, then its next 30 s recovery scan (Section 2 and limit 5).
-- **[T53: final failover time, recovery time and work lost per setup and scenario go here.]**
+  the 30 s cross-region margin, then its next 30 s recovery scan (section 4.2 and section 9, limit 5).
 
 ## 5. Method
 
-#### 2.1 Scenarios
+### 5.1 Scenarios
 | Scenario | Failure | What it tests |
 | --- | --- | --- |
 | **S0** | one worker process crashes at a chosen point inside an iteration (`/agents/crash-point`) | recovery inside one region; the idempotency key after a crash between payment and checkpoint |
@@ -378,7 +377,7 @@ written.
 S0 was run before the grid (10/10 crash runs, #34). The grid covers S1, S2 and S3. S2 does not
 apply to setup A, which has no checkpoint to fail after.
 
-#### 2.2 How a region is failed
+### 5.2 How a region is failed
 `scripts/fail_region.sh A` (Kamel) moves A's ALB to a security group with no rules, so clients
 and health checks stop getting answers at once, and scales A's Auto Scaling group to 0. It
 writes a failure ID to `/agents/failure-id` in both regions, so every `task_resumed` event names
@@ -391,13 +390,13 @@ checked that they were RUNNING in A, and failed A about 2 minutes later, at iter
 6–8. Runs where the failure came too late or too early are kept and listed with the reason
 (`docs/setup-c-runs.md`).
 
-#### 2.3 Dataset
+### 5.3 Dataset
 Five two-order tickets from dataset v1 (`data/s1-long5.jsonl`, #101): 6 to 8 iterations each,
 6 refunds and 11 money executions per run, with every outcome known in advance
 (`expectedOutcome`: final action, reason per order, refunds, notification). The same five tickets
 are used in every run, with a run-specific task-ID prefix.
 
-#### 2.4 What is measured
+### 5.4 What is measured
 The seven metrics are defined in `docs/metrics.md`. In short:
 
 | Metric | From |
@@ -408,22 +407,22 @@ The seven metrics are defined in `docs/metrics.md`. In short:
 | Completion rate | DONE tasks and verified-correct tasks over the accepted tasks |
 | Duplicate executions | tool attempts, outbox records and confirmed side effects per key, counted separately |
 | Divergence | resumed model decisions that differ from the recorded intent (stub: none expected) |
-| Cost per task | Kamel's measured rates (`docs/cost.md`) allocated to the run |
+| Cost per task | Measured rates (`docs/cost.md`) allocated to the run |
 
 A missing input makes a metric unknown, never zero. Durations are measured from
 `failure_injected` (A confirmed down).
 
-#### 2.5 How each run is checked
+### 5.5 How each run is checked
 1. **Outcomes:** `scripts/check_outcomes.py` compares every task's final state with the dataset.
 2. **Table audit:** `scripts/audit_run.py` (Ram) reads both replicas and the service events from
    CloudWatch: one execution per money key, no skipped iteration, versions only going up, no
    action by an overtaken worker. A run's rows are deleted only after this audit.
-3. **Raw evidence:** both regions' service events (`export_worker_events.sh`, Kamel) and Kamel's
+3. **Raw evidence:** both regions' service events (`export_worker_events.sh`) and the operator's
    failure and restore output are kept per run.
 4. **By hand:** the metrics were recomputed independently on two setup C runs and matched the
    calculator (`docs/t41-results/`, Hazem).
 
-#### 2.6 The grid
+### 5.6 The grid
 The T47 runner (`experiments/batch.py`, `docs/t47.md`, Hazem) runs the grid in the order C, B, A,
 with S1 first in each setup. Before each batch Kamel confirms the setup and release. Before each
 run he confirms A is healthy, B is in its setup state, the queues are empty and the slow-down is
@@ -443,7 +442,7 @@ S2 `s2-r1`…`s2-r3` and S3 `s3-r2`…`s3-r4` (release 9b96fca) for correctness.
 release v1.0 (`0936ca4`), whose shipped code differs from 2880363 only in a docstring and the
 `MODEL_MODE` default.
 
-#### 2.7 Bedrock
+### 5.7 Bedrock
 One check on setup C (Nov 27, 5 tickets, 39 model calls) showed the pipeline works end to end
 with Nova Lite: all 5 tasks DONE in about 30 s. The model's decisions were weaker than the stub's:
 every policy check was right, but it never called `notify_customer` and stopped after the first
@@ -456,7 +455,7 @@ _T53 tables (median, minimum, maximum, count per metric, setup and scenario) and
 
 ## 7. Correctness
 
-#### 1.1 What "correct" means
+### 7.1 What "correct" means
 
 A run is correct when all of the following hold, checked per task in both replicas:
 
@@ -469,7 +468,7 @@ A run is correct when all of the following hold, checked per task in both replic
 | C5 | **The outcome is right** against the dataset (`scripts/check_outcomes.py`, Ahmed) | durable but wrong is still wrong |
 | C6 | **Both replicas end identical** | the Global Table converged |
 
-#### 1.2 How it was checked
+### 7.2 How it was checked
 
 `scripts/audit_run.py` (T39, T44) reads the run's tasks from both replicas and the service's
 events from CloudWatch. It never writes.
@@ -491,7 +490,7 @@ events from CloudWatch. It never writes.
   second owner change. Its checks have unit tests (`tests/test_audit_run.py`,
   `tests/test_audit_history.py`) and were run on real runs before being trusted.
 
-#### 1.3 Results
+### 7.3 Results
 
 Every run below was a real takeover: region A failed with tasks in flight, B finished them.
 Five long tickets per run (`data/s1-long5.jsonl`), stub model.
@@ -507,9 +506,9 @@ Five long tickets per run (`data/s1-long5.jsonl`), stub model.
 
 Not in the totals: **demo 1** (Nov 27, setup C, `demo-` prefix, failure
 `fail-use1-1795799730`). Its table rows were reset before the audit, so it was audited from
-the service logs only (Kamel's export): B took over 5/5 (`task_resumed`), 11 money executions,
+the service logs only (the operator's export): B took over 5/5 (`task_resumed`), 11 money executions,
 0 duplicates, 0 stale actions, 0 versions backward, no skipped iteration, 5/5 outcomes correct
-(Ahmed's check before the reset). One log gap: `demo-v1-38` iteration 3 started in A 9 s after
+(checked before the reset). One log gap: `demo-v1-38` iteration 3 started in A 9 s after
 A was confirmed down and its lines were lost, but it was saved (B resumed at iteration 4, after
 checkpoint versions 4 → 6) and it was a policy check, not a payment. Replica agreement could
 not be checked without the rows.
@@ -524,11 +523,11 @@ two replicas agreed at the end. Outcomes (C5), with `scripts/check_outcomes.py` 
 s3-r2 … s3-r4; checked on Nov 27 while their rows were still in the table) and 10/10 for the
 setup C runs (`docs/setup-c-runs.md`, `docs/t41-results/`).
 
-Setup A has no intermediate checkpoints, so it is checked differently (Mazen's 3.4): in
+Setup A has no intermediate checkpoints, so it is checked differently (section 4 (setup A run)): in
 `k37b` B restarted the task from iteration 0 and the iteration-2 refund came back
 `replayed: true` under A's key. Restarting from zero still paid once.
 
-#### 1.4 What held
+### 7.4 What held
 
 - **The idempotency key stopped every repeat.** 143 money executions over 13 takeover runs,
   0 duplicates. Redone tool calls were replayed from the outbox, not executed again.
@@ -547,7 +546,7 @@ Setup A has no intermediate checkpoints, so it is checked differently (Mazen's 3
   version behind, is covered by `tests/test_failover_stale_read.py`: B redoes that iteration
   and never skips one (`docs/failover.md`).
 
-#### 1.5 What did not go as expected
+### 7.5 What did not go as expected
 
 These are reported, not hidden; none of them broke a property above.
 
@@ -578,7 +577,7 @@ These are reported, not hidden; none of them broke a property above.
 
 _Draft from #129; setup A runs with 4 instances in A, so its rate is $0.174/h._
 
-#### 3.1 Method
+### 8.1 Method
 `scripts/cost_report.py` reads Cost Explorer (`get_cost_and_usage`, record type Usage, i.e.
 gross usage before credits, daily, by service and usage type) and writes
 `docs/cost-data/cost-<date>.json`. Unit rates are billed cost divided by billed quantity. The
@@ -587,7 +586,7 @@ are left out by name ($0.17: a t3.micro that ran 10 h in us-west-2 on Nov 22, an
 in eu-west-2 until Nov 22; neither exists any more). The AWS credits cover all usage; the only
 real charge is the domain ($3.00).
 
-#### 3.2 Spend, Nov 20–27 (`docs/cost-data/cost-2026-11-27.json`)
+### 8.2 Spend, Nov 20–27 (`docs/cost-data/cost-2026-11-27.json`)
 | Service | USD |
 |---|---:|
 | Elastic Load Balancing | 4.83 |
@@ -603,7 +602,7 @@ real charge is the domain ($3.00).
 Nov 27 is partial (Cost Explorer lags up to a day). The domain ($3.00) is billed outside these
 usage lines. **Final totals including the grid: rerun the script the day after the grid.**
 
-#### 3.3 Cost per setup per hour (measured rates)
+### 8.3 Cost per setup per hour (measured rates)
 | Part | USD per hour | From |
 |---|---:|---|
 | Always on: 2 ALBs ($0.0225/h each + LCU about $0.0005) and their 4 public IPs ($0.005 each) | 0.066 | 210 ALB-hours, 13.6 LCU-hours, 426 IP-hours billed |
@@ -619,7 +618,7 @@ Setup C costs one instance more ($0.027 per hour, about 23 % more than A or B) f
 does not wait for a boot. A cold-standby failover adds B's instance only while it runs (about
 $0.005 for a 10-minute failure).
 
-#### 3.4 Cost per task
+### 8.4 Cost per task
 A run's cost = its setup's cost per hour × the run's duration (submission until region A is
 healthy again), plus B's instance for cold setups; per task = that divided by the tasks in the
 run. Per-request services (DynamoDB, SQS, Lambda, the stub model) are cents for the whole period,
@@ -634,7 +633,7 @@ so they are reported as a total, not per task.
 Bedrock: the setup C check (5 tasks, 39 Nova Lite calls on Nov 27) is inside the $0.02 Bedrock
 line; real model calls cost cents per task at this scale, the stub costs nothing.
 
-#### 3.5 Against the forecast and budget
+### 8.5 Against the forecast and budget
 The Nov 20 forecast (`aws-cost-forecast.md`) expected about $10.60 by Day 4 including a $5
 domain. Actual by Day 4 was $1.12 plus the $3 domain, because the ALBs started on Day 3 and
 instances were off most of the time; since then the project runs at about $2–3.50 a day. The
@@ -644,7 +643,7 @@ and $80 alerts are not reached at this rate.
 
 ## 9. Limits
 
-### Service and recovery (Mazen)
+### 9.1 Service and recovery
 
 1. **No lease heartbeat.** The lease (30 s) is renewed only at the start of each iteration, so an
    iteration must finish within 30 s. Measured iteration times stay under it:
@@ -674,6 +673,7 @@ and $80 alerts are not reached at this rate.
 4. **A dying region keeps working.** After `fail_region.sh`, A's instances keep pulling messages
    until they terminate (about a minute). With short iterations A often finishes its in-flight
    work before B can take over, so runs needed a slow-down to land the failure mid-task.
+5. _To update from #132 (quiet period vs queue wait, with the C-S1-3 attempt 1 / v1-21 case) once it merges._
 5. **Recovery waits on purpose.** The 90 s quiet period and the 30 s scan interval add up to two
    minutes before a task waiting between iterations is recovered. Shorter values would race
    ordinary SQS redeliveries.
@@ -681,13 +681,13 @@ and $80 alerts are not reached at this rate.
    flight. The lease, the version check and the outbox key stop a second effect, but the losing
    delivery is logged as an ERROR (`LeaseHeld`), which looks alarming and is safe.
 
-### Correctness (Ram)
+### 9.2 Correctness
 
-**To Mazen's limit 1 (no heartbeat).** Measured in S3: at 40 s per iteration region A
+**To limit 1 (no heartbeat).** Measured in S3: at 40 s per iteration region A
 advanced one iteration in 90 s (s3-r2) and the lease guard fired 2 to 3 times per run. The
 cost of crossing the lease is progress, never a duplicate.
 
-**To Mazen's limit 2 (a margin, not a guarantee).** The numbers behind it
+**To limit 2 (a margin, not a guarantee).** The numbers behind it
 (`docs/replication.md`, 20 runs each, us-east-1 → us-west-2):
 
 | Write | median | max |
@@ -701,7 +701,7 @@ shows it). 20 samples in one quiet hour say little about the tail, and clock ske
 the two regions' instances was not measured (chrony keeps it small, but the margin must cover
 lag plus skew).
 
-**To Mazen's limit 3 (the audit's blind spot).** It needs two things at once: A's log line
+**To limit 3 (the audit's blind spot).** It needs two things at once: A's log line
 lost (seen 5 times in 25 setup B tasks) and A's outbox row not yet replicated when B executes
 the same key (a window of about 1 s, while B acts more than a minute after the failure). The
 combination was not observed. Closing it needs a record outside the dying region, for
@@ -773,7 +773,7 @@ per account; 5–8 once per release; 9–10 per experiment.
 
 Never create launch template versions from the CLI: the next apply would roll them back.
 
-### Running the service locally
+### 10.1 Running the service locally
 
 See the README: `make run` starts the service locally (in-memory store, local queue), `make test`
 runs the tests, and `make package` / `make upload` build and ship a release.
