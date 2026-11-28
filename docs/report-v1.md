@@ -477,7 +477,7 @@ events from CloudWatch. It never writes.
   both execute one key they write identical outbox rows and the Global Table keeps one. After
   replication the table shows one row even if the refund ran twice. Duplicates (C1) are
   therefore counted from `tool_completed` events with `replayed: false`, plus the region that
-  wrote each outbox row (see 1.5, lost logs). Without events the audit reports duplicates as
+  wrote each outbox row (see 7.5, lost logs). Without events the audit reports duplicates as
   unknown, never as zero.
 - **Skips (C2)** come from the table: every checkpointed iteration must have its intent and,
   for a tool call, its effect, with no gap in the history.
@@ -523,7 +523,7 @@ two replicas agreed at the end. Outcomes (C5), with `scripts/check_outcomes.py` 
 s3-r2 … s3-r4; checked on Nov 27 while their rows were still in the table) and 10/10 for the
 setup C runs (`docs/setup-c-runs.md`, `docs/t41-results/`).
 
-Setup A has no intermediate checkpoints, so it is checked differently (section 4 (setup A run)): in
+Setup A has no intermediate checkpoints, so it is checked differently (§4.15): in
 `k37b` B restarted the task from iteration 0 and the iteration-2 refund came back
 `replayed: true` under A's key. Restarting from zero still paid once.
 
@@ -740,14 +740,14 @@ Limits not covered elsewhere:
    - Durability with the real model. All correctness runs used the stub; the Bedrock check
      (#46) only showed the pipeline works with Nova Lite (its 0/5 outcomes are a model
      limitation, not a durability result).
-   - Load: 5 tasks per run, 2 instances in A at most.
+   - Load: 5 tasks per run (4 in the setup A grid runs), at most 4 instances per region.
    - Real clock skew between regions.
 9. **Small samples.** 3 to 5 runs per cell. The results show the design holds in the cases
    run, not failure rates.
-10. **Two releases.** The setup B S2/S3 runs were on app 9b96fca with 1 instance in A; the
-    setup C runs and the grid on 2880363 with 2 instances in A (#98). The app changes between
-    them only add the `task_resumed` event; whether the B runs count as grid slots is the
-    freeze review's decision.
+10. **Two releases.** The setup B S2/S3 runs were on 9b96fca with 1 instance in A; the
+    setup C S1 runs on 2880363 and the grid on v1.0 (`0936ca4`), with 2 instances in A (4 for
+    setup A). The app changes between them only add the `task_resumed` event; the freeze review
+    (Nov 27) counted the setup B runs for correctness.
 
 ## 10. Reproduction
 
