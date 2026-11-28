@@ -3,16 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Durable agents · Run monitor</title>
+  <title>Multi-Region Durable AI Agents on AWS</title>
   <link rel="stylesheet" href="style.css">
   <script src="data.js" defer></script>
+  <script src="evidence.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="presentation.js" defer></script>
 </head>
 <body>
 <main>
-  <header><div><p class="eyebrow">CMPS 297U / OPERATIONS</p><h1>Durable agents</h1><p class="subtitle">Task progress across regions</p></div><span id="mode-badge" class="badge">Synthetic mock data</span></header>
+  <header><div><p class="eyebrow">CMPS 297U / DURABILITY DEMONSTRATION</p><h1>Multi-Region Durable<br>AI Agents on AWS</h1><p class="subtitle">Follow execution, recovery and the evidence behind the results.</p></div><span id="mode-badge" class="badge">Synthetic mock data</span></header>
+  <nav aria-label="Dashboard sections"><a href="#operations">Operations</a><a href="#architecture">Architecture</a><a href="#tasks-view">Tasks</a><a href="#results">A/B/C results</a><a href="#diagnostics">Diagnostics</a></nav>
+  <div id="operations"></div>
   <form id="controls">
-    <label>Data source<select id="mode"><option value="mock">Mock demo</option><option value="api">HTTP API</option></select></label>
+    <label>Data source<select id="mode"><option value="mock">Mock demo</option><option value="api">Live · HTTP API</option><option value="replay">Recorded S1 replay</option></select></label>
     <label class="url-label">Monitored task IDs (spaces, commas or lines)<textarea id="task-ids" rows="2" placeholder="run-001-task-1, run-001-task-2"></textarea></label>
     <label>Load run manifest<input id="manifest" type="file" accept=".json,.jsonl,application/json"></label>
     <label>Refresh<select id="interval"><option value="5000">Every 5 seconds</option><option value="1000" selected>Every second</option><option value="0">Manual only</option></select></label>
@@ -21,16 +25,36 @@
   <p id="manifest-notice" role="status">API target is configured by dashboard/serve.py --api. Manifests stay in your browser.</p>
   <p id="notice" role="status" aria-live="polite">Loading…</p>
   <section class="overview" aria-label="Run overview"><div><p>Responding region</p><strong id="region">—</strong></div><div><p>Last refreshed</p><strong id="updated">—</strong></div><div id="outbox-box" hidden><p>Global visible outbox records</p><strong id="outbox">—</strong></div><div><p>Service health</p><strong id="service-health">—</strong></div><div><p>Recovery health</p><strong id="recovery-health">—</strong></div></section>
-  <h2>Global task counts (table view)</h2>
+  <section id="replay-controls" class="task-panel padded" hidden aria-label="Replay controls">
+    <h2>Recorded S1 · genuine archived evidence</h2><div class="replay-buttons"><button id="play" type="button">Play</button><button id="restart" type="button">Restart</button><label>Playback speed<select id="speed"><option value="1">1× real time</option><option value="10">10×</option><option value="30" selected>30× accelerated</option></select></label></div>
+    <label>Recorded event navigation<input type="range" id="replay-position" min="0" max="0" value="0"></label><p id="replay-clock"></p><ol id="replay-markers" class="probe-strip" aria-label="Recorded failure and restoration markers"></ol><label>Replace replay dataset<input id="replay-file" type="file" accept=".json"></label><details><summary>Replay provenance, qualifications and calculator evidence</summary><pre id="replay-provenance"></pre></details>
+  </section>
+  <section id="architecture" class="task-panel padded" aria-label="System architecture"><p class="eyebrow">EXECUTION TOPOLOGY</p><h2>Two regions. Durable shared state.</h2><p id="setup-note"></p>
+    <div class="route">External client → Route 53 failover routing → regional ALB</div>
+    <div class="regions"><article id="region-a" class="region-card unknown"><p>REGION A / PRIMARY</p><h3>us-east-1</h3><strong id="region-a-state">Unknown</strong><p>ALB → application worker ↔ regional SQS queue</p></article><article id="region-b" class="region-card unknown"><p>REGION B / SECONDARY ROUTE</p><h3>us-west-2</h3><strong id="region-b-state">Unknown</strong><p>ALB → application worker ↔ regional SQS queue</p></article></div>
+    <div class="shared">Workers ↔ DynamoDB Global Table (A ↔ B replicas)<br>Workers → model (deterministic stub / Bedrock)<br>Workers → regional tool Lambdas → outbox</div>
+    <p>Topology describes deployed components, not current availability. Cold B has no worker until started; warm B is provisioned, not independently proven healthy. Only the responding region has live deep health evidence. HTTP routing is distinct from task ownership.</p><p id="record-time"></p>
+  </section>
+  <h2 id="counts-title">Global task counts (table view)</h2>
   <section id="counts" class="counts" aria-label="Task counts"></section>
   <section class="task-panel"><div class="panel-heading"><h2>Observed region timeline</h2></div><ul id="region-timeline" aria-live="polite"></ul><p>Current browser session, last 100 changes. Dashboard refresh times are not probe failover measurements.</p><p>Duplicate keys in the current global outbox snapshot: <strong id="outbox-duplicates">Unknown</strong>. This does not count unlogged retries or physical effects.</p></section>
-  <section class="task-panel"><div class="panel-heading"><h2>Monitored tasks</h2><span id="task-caption">Waiting for data</span></div><div class="table-scroll"><table><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Iteration</th><th scope="col">Owner region</th><th scope="col">Outcome / error</th></tr></thead><tbody id="tasks"></tbody></table></div></section>
+  <section class="task-panel"><div class="panel-heading"><h2 id="tasks-view">Monitored tasks</h2><span id="task-caption">Waiting for data</span></div><div class="table-scroll"><table><thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Iteration</th><th scope="col">Owner region</th><th scope="col">Outcome / error</th><th scope="col">Correctness</th><th scope="col">Recovery evidence</th><th scope="col">Checkpoint version</th></tr></thead><tbody id="tasks"></tbody></table></div></section>
+  <p id="correctness-note"></p>
+  <section class="task-panel padded"><h2>External probe observations</h2><p id="probe-notice">No genuine probe loaded. Browser region history is not probe evidence.</p><div class="replay-buttons"><label>Probe stream<select id="probe-source"><option>Independent external probe</option><option>Official controller probe</option></select></label><label>Load one probe CSV<input id="probe-file" type="file" accept=".csv"></label></div><p id="probe-measurement">Contractual failover unavailable until matched calculator evidence is loaded.</p><ol id="probe-strip" class="probe-strip"></ol><p>Failure and restoration markers are recorded in replay event navigation, when present. Samples show request start and completion; no continuous availability is inferred between them.</p></section>
+  <section class="task-panel padded"><h2>Outbox & duplicate evidence</h2><p id="duplicate-detail">Physical execution audit unknown.</p><details><summary>Observed idempotency keys and task association</summary><div class="table-scroll"><table><thead><tr><th>Key</th><th>Task</th><th>Tool</th><th>Region</th></tr></thead><tbody id="outbox-rows"></tbody></table></div></details></section>
+  <section id="results" class="task-panel padded"><p class="eyebrow">SAVED EXPERIMENTAL EVIDENCE</p><h2>A/B/C results comparison</h2><p id="results-status" role="status">Loading saved T53 results…</p><p id="results-counts"></p><pre id="totals"></pre><details><summary>Evidence cutoff and slot coverage</summary><pre id="cutoff"></pre><pre id="cell-coverage"></pre></details>
+    <div class="replay-buttons"><label>Scenario<select id="scenario-filter"><option>S1</option><option>S2</option><option>S3</option></select></label><label>Metric<select id="metric-filter"><option value="task_recovery_seconds">Recovery time</option><option value="failover_time_seconds">Failover time</option><option value="work_lost">Work lost</option><option value="completion_percent">Completion & correctness</option><option value="duplicate_executions">Duplicate execution</option><option value="divergence_percent">Model divergence</option><option value="cost_per_task_usd">Cost per task</option></select></label><label>Load T53 results.json<input id="results-file" type="file" accept=".json"></label></div>
+    <div class="table-scroll"><table class="results-table"><thead><tr><th>Cell</th><th>Component</th><th>Evidence / workload / cohort</th><th>Median</th><th>Min – max</th><th>n / runs</th><th>Units, denominator & coverage</th></tr></thead><tbody id="result-rows"></tbody></table></div>
+    <details><summary>Scientific limitations</summary><pre id="results-limitations"></pre></details><p id="chart-note"></p><details id="charts"><summary>T53 generated charts · bundled cutoff</summary><div class="chart-grid"><a href="/charts/failover_time_seconds.png" target="_blank" rel="noopener" aria-label="Open full-resolution chart: T53 failover time by setup and scenario; missing measurements labeled"><img src="/charts/failover_time_seconds.png" alt="T53 failover time by setup and scenario; missing measurements labeled"><span>Open full-resolution chart ↗</span></a><a href="/charts/work_lost.png" target="_blank" rel="noopener" aria-label="Open full-resolution chart: T53 work lost comparisons"><img src="/charts/work_lost.png" alt="T53 work lost comparisons"><span>Open full-resolution chart ↗</span></a><a href="/charts/duplicate_executions.png" target="_blank" rel="noopener" aria-label="Open full-resolution chart: T53 duplicate execution evidence"><img src="/charts/duplicate_executions.png" alt="T53 duplicate execution evidence"><span>Open full-resolution chart ↗</span></a><a href="/charts/cost_per_task_usd.png" target="_blank" rel="noopener" aria-label="Open full-resolution chart: T53 cost allocations with classifications"><img src="/charts/cost_per_task_usd.png" alt="T53 cost allocations with classifications"><span>Open full-resolution chart ↗</span></a></div></details><details><summary>Run audit coverage, slot attempts and source hashes</summary><pre id="results-provenance"></pre></details>
+  </section>
+  <details id="diagnostics"><summary>Operational diagnostics & legacy batch summary</summary>
   <section class="task-panel" aria-label="Batch summary">
     <h2>Experiment batch summary</h2>
     <label>Load batch-summary.json<input id="batch-file" type="file" accept=".json,application/json"></label>
     <p id="batch-notice" role="status">Local file only. Simulation and incomplete evidence remain labeled.</p>
     <div class="table-scroll"><table><thead><tr><th>Cell</th><th>Status</th><th>Run</th><th>Metrics / coverage</th></tr></thead><tbody id="batch-rows"></tbody></table></div>
   </section>
+  </details>
   <footer>Read-only monitor · Global counts and outbox are not scoped to this task list. Outbox rows do not prove absence of duplicate effects. Region is the API responder, not proof of worker ownership.</footer>
 </main>
 </body>

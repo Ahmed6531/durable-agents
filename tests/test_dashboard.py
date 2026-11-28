@@ -17,10 +17,10 @@ from dashboard.serve import Handler, api_url
 
 
 def test_dashboard_javascript_checks():
-    for script in ("dashboard/data.js", "dashboard/app.js"):
+    for script in ("dashboard/data.js", "dashboard/app.js", "dashboard/evidence.js", "dashboard/presentation.js"):
         result = subprocess.run(["node", "--check", script], capture_output=True, text=True, timeout=5)
         assert result.returncode == 0, result.stderr
-    result = subprocess.run(["node", "--test", "tests/dashboard.test.cjs"], capture_output=True, text=True, timeout=10)
+    result = subprocess.run(["node", "--test", "tests/dashboard.test.cjs", "tests/t55.test.cjs"], capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -58,7 +58,7 @@ def test_static_dashboard_served_over_http(api_server):
         thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
         thread.start()
         try:
-            for path, expected in (("/", b'Durable agents'), ("/app.js", b'fetch('), ("/data.js", b'normalize'), ("/style.css", b'@media')):
+            for path, expected in (("/", b'Multi-Region Durable'), ("/app.js", b'fetch('), ("/data.js", b'normalize'), ("/style.css", b'@media')):
                 with urlopen(f"http://127.0.0.1:{server.server_port}{path}", timeout=1) as response:
                     assert response.status == 200 and expected in response.read()
         finally:
@@ -177,7 +177,7 @@ def test_proxy_restricts_routes_origins_credentials_and_redirects():
     with http_server(Upstream) as api, http_server(functools.partial(Handler, upstream=api)) as dashboard:
         with urlopen(Request(dashboard + '/', headers={'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate'})) as response:
             assert response.status == 200  # opening a link must load the public UI
-            assert b'Durable agents' in response.read()
+            assert b'Multi-Region Durable' in response.read()
         with urlopen(Request(dashboard + '/api/status', headers={'Authorization':'secret', 'Cookie':'secret'})) as response:
             assert response.status == 200
             assert response.headers['X-Content-Type-Options'] == 'nosniff'
@@ -233,3 +233,90 @@ def test_proxy_unreachable_api_and_url_validation():
         with pytest.raises(HTTPError) as error:
             urlopen(dashboard + '/api/status')
         assert error.value.code == 502
+
+
+def test_t55_fixed_assets_do_not_expose_arbitrary_evidence():
+    with http_server(functools.partial(Handler, upstream='http://127.0.0.1:1')) as dashboard:
+        for route in ['/evidence.js', '/presentation.js', '/replay.json', '/results.json',
+                      '/results.schema.json', '/charts/work_lost.png']:
+            with urlopen(dashboard + route) as response:
+                assert response.status == 200
+                assert response.read()
+        for route in ['/../docs/t53-results/results.json', '/replay.json/../../infra/deploy.auto.tfvars',
+                      '/docs/t53-results/results.json', '/charts/../results.json', '/charts/no.png']:
+            with pytest.raises(HTTPError) as exc:
+                urlopen(dashboard + route)
+            assert exc.value.code == 404
+
+
+def test_t55_replay_provenance_and_corrected_calculator():
+    import hashlib
+    replay = json.loads(Path('dashboard/replay.json').read_text())
+    assert replay['schemaVersion'] == 't55.replay.v1'
+    assert replay['qualification'].startswith('experiments.metrics.regional_resume')
+    assert len(replay['taskIds']) == 5
+    resumes = [e for e in replay['events'] if e['eventType'] == 'task_resumed']
+    assert len(resumes) == 5
+    assert {e['recovery'] for e in resumes} == {'verified_cross_region'}
+    assert all(e['region'] == 'us-west-2' for e in resumes)
+    assert sum(e['eventType'] == 'terminal_snapshot' for e in replay['events']) == 5
+    assert all(len(s['sha256']) == 64 for s in replay['sources'])
+    text = json.dumps(replay)
+    assert '/Users/' not in text and 'arn:aws:' not in text and 'i-09ce' not in text
+    assert 'No genuine external probe CSV' in text
+    assert replay['metrics']['task_recovery_seconds']['regional_takeovers']
+    assert replay['duplicates']['confirmedDuplicatePhysicalEffects'] is None
+
+
+def test_t55_missing_fixed_asset_is_a_clear_404(tmp_path, monkeypatch):
+    import dashboard.serve
+    monkeypatch.setattr(dashboard.serve, 'ROOT', tmp_path)
+    with http_server(functools.partial(Handler, upstream='http://127.0.0.1:1')) as dashboard:
+        with pytest.raises(HTTPError) as exc:
+            urlopen(dashboard + '/replay.json')
+        assert exc.value.code == 404
+        assert json.loads(exc.value.read()) == {'error': 'Saved dashboard asset unavailable'}
+
+
+def test_t55_builder_preserves_checkpoint_versions_and_rejects_cross_run_sources(tmp_path):
+    from scripts.prepare_dashboard_replay import build
+    # Synthetic test packet exercises the real shared calculator, never an AWS source.
+    run = 'fixture'
+    folder = tmp_path / run
+    folder.mkdir()
+    events = []
+    def event(time, kind, region='us-east-1', task='t', **details):
+        events.append({'timestamp': f'2026-01-01T00:00:{time:02d}+00:00', 'runId': run,
+                       'eventType': kind, 'region': region, 'taskId': task, 'iteration': 0,
+                       'details': details})
+    event(0, 'iteration_started', attemptId='fixture-attempt')
+    event(1, 'checkpoint_saved', version=3)
+    event(2, 'failure_injected', task=None, failureId='f', affectedTaskIds=['t'])
+    event(3, 'task_resumed', region='us-west-2', previousRegion='us-east-1', failureId='f', resumeIteration=0)
+    (folder / 'calculator-events.jsonl').write_text('\n'.join(map(json.dumps, events)))
+    context = {'runId': run, 'setup': 'C', 'scenario': 'S1', 'regions': {'A': 'us-east-1', 'B': 'us-west-2'},
+               'taskIds': ['t'], 'observationEnd': '2026-01-01T00:00:05+00:00', 'provenance': {'fixture': 'synthetic test packet'},
+               'tasks': {'t': {'status': 'DONE', 'observedAt': '2026-01-01T00:00:05+00:00',
+                               'expectedOutcome': {'finalAction': 'refunded'}, 'actualOutcome': {'finalAction': 'refunded'}}}}
+    (folder / 'snapshot-context.json').write_text(json.dumps(context))
+    (folder / 'offline-outcome-check.jsonl').write_text(json.dumps({'taskId': 't', 'correct': True}))
+    (folder / 'offline-table-history-audit.json').write_text(json.dumps({'moneyExecutions': 0, 'moneyKeys': 0, 'duplicates': 0, 'duplicateKeys': {}}))
+    (folder / 'duplicate-observations.json').write_text(json.dumps({'observedDuplicateOutboxRows': 0, 'loggedDuplicateAttempts': 0, 'confirmedDuplicatePhysicalEffects': None, 'coverageComplete': False}))
+    raw = tmp_path / 'portable-evidence' / 'raw' / run
+    raw.mkdir(parents=True)
+    (raw / 'agent_state_us-west-2.json').write_text('[]')
+    replay = build(tmp_path, run)
+    assert next(e for e in replay['events'] if e['eventType'] == 'checkpoint_saved')['checkpointVersion'] == 3
+    assert next(e for e in replay['events'] if e['eventType'] == 'task_resumed')['recovery'] == 'verified_cross_region'
+    events[-1]['region'] = 'us-east-1'
+    (folder / 'calculator-events.jsonl').write_text('\n'.join(map(json.dumps, events)))
+    assert next(e for e in build(tmp_path, run)['events'] if e['eventType'] == 'task_resumed')['recovery'] == 'unknown'
+    context['scenario'] = 'S0'
+    (folder / 'snapshot-context.json').write_text(json.dumps(context))
+    assert next(e for e in build(tmp_path, run)['events'] if e['eventType'] == 'task_resumed')['recovery'] == 'same_region'
+    events[-1]['runId'] = 'another-run'
+    (folder / 'calculator-events.jsonl').write_text('\n'.join(map(json.dumps, events)))
+    with pytest.raises(ValueError, match='run identity'):
+        build(tmp_path, run)
+    with pytest.raises(ValueError, match='Invalid run ID'):
+        build(tmp_path, '../fixture')
