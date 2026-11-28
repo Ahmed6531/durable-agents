@@ -274,6 +274,13 @@ def test_each_failure_measures_recovery_to_done_or_run_end():
     later = copy.deepcopy(next(e for e in events if e["eventType"] == "failure_injected"))
     later["timestamp"] = "2026-11-22T12:00:18+00:00"
     later["details"].update(failureId="f2", affectedTaskIds=["t1", "t3"])
+    prior = copy.deepcopy(next(e for e in events if e['eventType'] == 'iteration_started' and e['taskId'] == 't1'))
+    prior.update(timestamp='2026-11-22T12:00:17+00:00', region='us-east-1')
+    prior['details']['attemptId'] = 'second-failure-a'
+    resume = copy.deepcopy(next(e for e in events if e['eventType'] == 'task_resumed' and e['taskId'] == 't1'))
+    resume.update(timestamp='2026-11-22T12:00:19+00:00')
+    resume['details'].update(failureId='f2', previousRegion='us-east-1')
+    events += [prior, resume]
     result = metrics(events + [later], probes)["task_recovery_seconds"]
     assert result["value"]["f1"] == {"t1": 10, "t2": 15, "t3": None}
     assert result["value"]["f2"] == {"t1": 2, "t3": None}
@@ -354,3 +361,58 @@ def test_completed_tasks_without_execution_logs_do_not_prove_zero_work_lost():
     events, probes = fixture()
     events = [e for e in events if e['eventType'] not in ('iteration_started', 'iteration_completed', 'task_resumed')]
     assert metrics(events, probes)['work_lost']['value'] == {'iterations': None, 'seconds': None}
+
+
+def test_regional_resume_requires_actual_a_execution_then_b():
+    events,probes=fixture()
+    m=metrics(events,probes)
+    assert m['task_recovery_seconds']['regional_takeovers']=={'f1':2}
+    assert m['task_recovery_seconds']['value']['f1']['t1']==10
+    assert m['work_lost']['value']==dict(iterations=2,seconds=5)
+
+
+@pytest.mark.parametrize('problem',['same_region','missing_region','wrong_previous','missing_prior','ambiguous_prior','missing_mapping'])
+def test_failure_id_alone_cannot_verify_regional_recovery(problem):
+    events,probes=fixture()
+    for e in events:
+        if e['eventType']=='task_resumed' and e['taskId']=='t1':
+            e['details']['previousRegion']='us-east-1'
+            if problem=='same_region':e['region']='us-east-1'
+            if problem=='missing_region':e['region']=None
+            if problem=='wrong_previous':e['details']['previousRegion']='us-west-2'
+    execution=('task_started','iteration_started','model_started','tool_started')
+    if problem=='missing_prior':
+        events=[e for e in events if not (e['taskId']=='t1' and e['eventType'] in execution and e['region']=='us-east-1')]
+    if problem=='ambiguous_prior':
+        extra=copy.deepcopy(max((e for e in events if e['taskId']=='t1' and e['eventType'] in execution and e['region']=='us-east-1'),key=lambda e:e['timestamp']))
+        extra['region']='us-west-2';extra['details']['attemptId']='ambiguous-b';events.append(extra)
+    if problem=='missing_mapping':next(e for e in events if e['eventType']=='run_started')['details']['regions'].pop('A')
+    m=metrics(events,probes)
+    assert m['task_recovery_seconds']['value']['f1']['t1'] is None
+    assert 't1' in m['task_recovery_seconds']['unverified_tasks']['f1']
+    assert m['task_recovery_seconds']['regional_takeovers']['f1']==(0 if problem=='missing_mapping' else 1)
+    assert m['work_lost']['value']==dict(iterations=None,seconds=None)
+
+
+def test_same_region_resume_does_not_shift_real_takeover_or_count_a_redo():
+    events,probes=fixture()
+    local=copy.deepcopy(next(e for e in events if e['eventType']=='task_resumed' and e['taskId']=='t1'))
+    local.update(timestamp='2026-11-22T12:00:10.500+00:00',region='us-east-1')
+    local['details']['previousRegion']='us-east-1'
+    stale=copy.deepcopy(next(e for e in events if e['eventType']=='iteration_started' and e['taskId']=='t1' and e['region']=='us-east-1'))
+    stale['timestamp']='2026-11-22T12:00:13+00:00';stale['details']['attemptId']='stale-a'
+    m=metrics(events+[local,stale],probes)
+    assert m['task_recovery_seconds']['regional_takeovers']=={'f1':2}
+    assert m['work_lost']['value']==dict(iterations=2,seconds=5)
+
+
+def test_instance_crash_keeps_same_region_recovery_and_redo():
+    events,_=fixture()
+    for e in events:
+        e['region']='us-east-1'
+        if e['eventType']=='run_started':e['details']['scenario']='S0'
+        if e['eventType']=='task_resumed':e['details']['previousRegion']='us-east-1'
+    m=metrics(events)
+    assert m['task_recovery_seconds']['value']['f1']['t1']==10
+    assert m['task_recovery_seconds']['regional_takeovers']=={}
+    assert m['work_lost']['value']==dict(iterations=2,seconds=5)

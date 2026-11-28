@@ -115,6 +115,14 @@ write-once outbox cannot provide a complete physical side-effect audit by itself
    completed-task sample. Cross-host clock skew limits precision; report negative
    durations as invalid. Multiple failures are separate windows, not pooled.
 
+   For regional scenarios, a failure ID alone does not establish takeover. Require
+   a matching in-window `task_resumed` in configured B, consistent `previousRegion`
+   (A when supplied), and actual prior execution in A for that task/run. Missing or
+   ambiguous region evidence leaves completed-task recovery unavailable, recorded
+   in `unverified_tasks`; `regional_takeovers` counts only qualified tasks per failure.
+   Unfinished affected tasks without a resume may remain censored, not confirmed
+   takeovers. Explicit S0 instance-crash recovery retains same-region measurements.
+
 3. **Work lost (iterations and seconds).** Repeated logical work after takeover:
    for each `(taskId, iteration)` attempted before failure, count new
    iteration_started attempts after task_resumed for the same iteration.
@@ -127,6 +135,11 @@ write-once outbox cannot provide a complete physical side-effect audit by itself
    missing starts make the count a lower bound, and unfinished redo durations make
    time incomplete. This measures replay overhead, not exact CPU time discarded
    before the failure. A future CPU-waste metric needs profiling.
+
+   Regional replay uses the same qualified A-to-B resume boundary as recovery and
+   counts redo execution in B, never A's local recovery or continuing/stale attempts.
+   S0 same-region redo remains supported. Recalculate old affected calculator outputs
+   from preserved events; aggregation consumes saved metrics, not raw resume events.
 
 4. **Completion rate (percent).** Fixed denominator `N` is the accepted taskIds
    recorded in run_started (emit the fixed manifest after submission, before failure).

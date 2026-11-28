@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,9 @@ import pytest
 from experiments.aggregate import Evidence, ROOT, aggregate, main, observations, stats, write_outputs
 from experiments.batch import load_grid
 from experiments.metrics import calculate, read_events, read_probes
+
+requires_r = pytest.mark.skipif(shutil.which('Rscript') is None,
+                                reason='Rscript is unavailable; PNG/PDF chart generation requires base R')
 
 
 def historical():
@@ -176,6 +180,7 @@ def test_excluded_model_and_non_grid_runs():
     assert not next(x for x in r['runs'] if x['runId']=='demo-1')['included']
 
 
+@requires_r
 def test_deterministic_regeneration_all_outputs(tmp_path):
     r = report(); path = tmp_path / 'derived'
     write_outputs(r,path)
@@ -196,6 +201,7 @@ def test_completed_duplicate_coverage_and_unknown_are_distinct():
     assert prior['auditCoverage']['side_effects'] == 'unknown'
 
 
+@requires_r
 def test_offline_main_and_duplicate_inputs_are_deterministic(tmp_path, monkeypatch):
     import socket
     import urllib.request
@@ -423,6 +429,7 @@ def test_unknown_cost_cannot_become_partial_measurement():
         observations(run(metrics={'cost_per_task_usd':metric(dict(accepted_task=.1,source='estimate'),'unknown')}))
 
 
+@requires_r
 def test_direct_controller_export_without_wrapper_and_invalid_calculator(tmp_path):
     folder=tmp_path/'runs/incoming';folder.mkdir(parents=True)
     (folder/'config.json').write_text(json.dumps(dict(runId='incoming',setup='C',scenario='S1',model_mode='stub')))
@@ -450,6 +457,7 @@ def test_duplicate_manifest_import_is_idempotent():
     assert report(first)==report(second)
 
 
+@requires_r
 def test_distinct_conditions_keep_markdown_table_intact_and_render(tmp_path):
     e=historical()
     for i,seconds in [(3,90),(4,180)]:
@@ -473,3 +481,24 @@ def test_scoped_controller_ledgers_do_not_shrink_authoritative_plan(tmp_path):
     path.write_text(json.dumps(dict(version=1,offline=False,slots=slots)))
     e=historical();e.ledger(path,{})
     with pytest.raises(ValueError,match='approved grid'): report(e)
+
+
+def test_chart_generation_failure_is_not_silently_ignored(tmp_path,monkeypatch):
+    import subprocess
+    def fail(command,**kwargs):
+        assert command[0]=='Rscript' and kwargs['check'] is True
+        raise subprocess.CalledProcessError(1,command)
+    monkeypatch.setattr(subprocess,'run',fail)
+    with pytest.raises(subprocess.CalledProcessError):write_outputs(report(),tmp_path/'charts')
+
+
+def test_same_region_resume_calculation_does_not_enter_t53_recovery_statistics():
+    events,issues=read_events([ROOT/'tests/fixtures/recovery.jsonl']);assert not issues
+    for event in events:
+        if event['eventType']=='task_resumed':
+            event['region']='us-east-1';event['details']['previousRegion']='us-east-1'
+    calculated=calculate(events)['runs']['recovery']
+    e=historical();e.merge(run(runId='same-region',metrics=calculated['metrics']))
+    c=next(c for c in report(e)['cells'] if (c['setup'],c['scenario'])==('C','S1'))
+    assert c['metrics']['task_recovery_seconds']['seconds']['coverage']['exactRuns']==0
+    assert c['metrics']['work_lost']['iterations']['strata']==[]

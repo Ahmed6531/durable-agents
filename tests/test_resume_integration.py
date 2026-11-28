@@ -116,3 +116,28 @@ def test_post_confirmation_work_is_supplemental_not_pre_failure_work_lost(epochs
     if epochs:old['details']['leaseEpoch']=0;new['details']['leaseEpoch']=1
     value=calculate(events,probes)['runs']['recovery']['metrics']['work_lost']['value']
     assert value=={'iterations':1,'seconds':3}  # only t2 has a qualifying pre-failure attempt
+
+
+@pytest.mark.parametrize('resume_region,takeovers',[('us-east-1',0),('us-west-2',2)])
+def test_offline_import_uses_shared_regional_resume_qualification(tmp_path,resume_region,takeovers):
+    import json
+    from experiments.evidence import import_run
+    events,_=evidence()
+    events=[e for e in events if e['taskId']!='t3']
+    for e in events:
+        if e['eventType']=='run_started':e['details']['taskIds']=['t1','t2']
+        if e['eventType']=='failure_injected':e['details']['affectedTaskIds']=['t1','t2']
+        if e['eventType']=='task_resumed':
+            e['region']=resume_region;e['details']['previousRegion']='us-east-1'
+        if e['eventType']=='task_done':e['details']['actualOutcome']={'ok':True}
+        if e['eventType']=='outcome_verified':e['details'].update(correct=True,actualOutcome={'ok':True})
+    source=tmp_path/'client.jsonl';source.write_text(''.join(json.dumps(e)+'\n' for e in events))
+    before=source.read_bytes()
+    manifest=tmp_path/'import.json';manifest.write_text(json.dumps(dict(runId='recovery',taskIds=['t1','t2'],
+        regions={'A':'us-east-1','B':'us-west-2'},clientEvents='client.jsonl')))
+    result=import_run(manifest,tmp_path/'imports')
+    m=json.loads((Path(result['output'])/'metrics.json').read_text())['runs']['recovery']['metrics']
+    assert m['task_recovery_seconds']['regional_takeovers']=={'f1':takeovers}
+    assert m['work_lost']['value']['iterations']==(2 if takeovers else None)
+    assert m['task_recovery_seconds']['value']['f1']['t1']==(10 if takeovers else None)
+    assert source.read_bytes()==before

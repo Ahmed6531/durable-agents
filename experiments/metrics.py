@@ -216,6 +216,23 @@ def resume_boundary(event):
     return iteration
 
 
+def regional_resume(event, events, regions):
+    """A failure ID is correlation, not proof that execution moved from A to B."""
+    a, b = regions.get('A'), regions.get('B')
+    if not a or not b or a == b or event.get('region') != b:
+        return False
+    previous = event['details'].get('previousRegion')
+    if previous is not None and previous != a:
+        return False
+    prior = [e for e in events if e['runId'] == event['runId'] and e['taskId'] == event['taskId']
+             and e['eventType'] in ('task_started', 'iteration_started', 'model_started', 'tool_started')
+             and timestamp(e['timestamp']) < timestamp(event['timestamp'])]
+    if not prior:
+        return False
+    last = max(timestamp(e['timestamp']) for e in prior)
+    return {e.get('region') for e in prior if timestamp(e['timestamp']) == last} == {a}
+
+
 def calculate_run(events, probes, config, *, snapshot=None):
     events = correlate_recoveries(events, task_ids=snapshot.get('taskIds') if isinstance(snapshot, dict) else None,
                                   observation_end=snapshot.get('observationEnd') if isinstance(snapshot, dict) else None)
@@ -322,6 +339,9 @@ def calculate_run(events, probes, config, *, snapshot=None):
         else None if complete and n else "missing collection or empty denominator")}
     failures = by_type["failure_injected"]
     failover, recovery, recovery_bounds, recovery_upper = {}, {}, {}, {}
+    regional = meta.get('scenario', config.get('scenario')) != 'S0'
+    regions = meta.get('regions', config.get('regions', {}))
+    takeovers, unverified_recovery = {}, {}
     for failure in failures:
         d = failure["details"]
         failure_id = d["failureId"]
@@ -355,6 +375,7 @@ def calculate_run(events, probes, config, *, snapshot=None):
                 failover[failure_id] = measurement(status="censored" if bound is not None else "unknown",
                                                    reason="missing B region, failed probe or later B success", lower_bound_seconds=bound)
         recovery[failure_id], recovery_bounds[failure_id], recovery_upper[failure_id] = {}, {}, {}
+        takeovers[failure_id], unverified_recovery[failure_id] = [], []
         for task in d["affectedTaskIds"]:
             if task not in task_ids:
                 raise ValueError("affected task outside manifest")
@@ -362,6 +383,17 @@ def calculate_run(events, probes, config, *, snapshot=None):
             if snapshot is not None and completed and completed['observedAt'] < start:
                 raise ValueError('affected task was already observed DONE before failure')
             if completed and completed["timestamp"] is not None and timestamp(completed["timestamp"]) < start:
+                continue
+            resumes = [r for r in by_type['task_resumed'] if r['taskId'] == task
+                       and r['details'].get('failureId') == failure_id
+                       and timestamp(d.get('probeWindowStart', failure['timestamp'])) <= timestamp(r['timestamp']) <= window_end
+                       and (completed is None or timestamp(r['timestamp']) <= (timestamp(completed['timestamp']) if completed['timestamp'] is not None else completed['observedAt']))
+                       and (not regional or regional_resume(r, events, regions))]
+            if regional and resumes:
+                takeovers[failure_id].append(task)
+            if regional and not resumes and (completed or any(r['taskId'] == task and r['details'].get('failureId') == failure_id for r in by_type['task_resumed'])):
+                recovery[failure_id][task] = None
+                unverified_recovery[failure_id].append(task)
                 continue
             seconds = (timestamp(completed["timestamp"]) - start).total_seconds() if completed and completed["timestamp"] is not None else None
             recovery[failure_id][task] = seconds
@@ -374,10 +406,13 @@ def calculate_run(events, probes, config, *, snapshot=None):
     metrics["failover_time_seconds"] = measurement(failover or None, failover_status,
                                                    None if failures else "no injected failure")
     metrics["task_recovery_seconds"] = measurement(recovery or None,
-        "partial" if any(recovery_upper.values()) and any(recovery_bounds.values()) else
+        "partial" if any(unverified_recovery.values()) or any(recovery_upper.values()) and any(recovery_bounds.values()) else
         "bounded" if any(recovery_upper.values()) else "censored" if any(recovery_bounds.values()) else ("complete" if failures else ("not_applicable" if complete else "unknown")),
         lower_bounds=recovery_bounds, upper_bounds=recovery_upper,
-        reason='DONE is known only from a grouped external observation; exact task_done time unavailable' if any(recovery_upper.values()) else None)
+        regional_takeovers={fid: len(set(tasks)) for fid, tasks in takeovers.items()} if regional else {},
+        unverified_tasks=unverified_recovery if regional else {},
+        reason='Regional recovery requires verified A-to-B execution/resume evidence' if any(unverified_recovery.values()) else
+               'DONE is known only from a grouped external observation; exact task_done time unavailable' if any(recovery_upper.values()) else None)
     repeats = []
     resume_evidence_complete = True
     for failure in failures:
@@ -386,6 +421,7 @@ def calculate_run(events, probes, config, *, snapshot=None):
                 continue
             resumes = [r for r in by_type["task_resumed"] if r["taskId"] == task_id
                        and r["details"].get("failureId") == failure["details"]["failureId"]
+                       and (not regional or regional_resume(r, events, regions))
                        and resume_boundary(r) is not None
                        and timestamp(r["timestamp"]) >= timestamp(failure["details"].get("probeWindowStart", failure["timestamp"]))]
             # Unfinished/censored tasks may have no execution yet; never call that zero redo.
@@ -404,6 +440,8 @@ def calculate_run(events, probes, config, *, snapshot=None):
         failure = matching[-1]
         resumes = [r for r in by_type["task_resumed"] if r["taskId"] == event["taskId"]
                    and r["details"].get("failureId") == failure["details"]["failureId"]
+                   and (not regional or regional_resume(r, events, regions))
+                   and (not regional or event.get('region') == r.get('region'))
                    and timestamp(failure["details"].get("probeWindowStart", failure["timestamp"])) <= timestamp(r["timestamp"]) <= timestamp(event["timestamp"])
                    and resume_boundary(r) is not None
                    and event["iteration"] >= resume_boundary(r)]
