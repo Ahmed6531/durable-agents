@@ -251,6 +251,12 @@ written.
    stale-message check, so A's late attempt would be rejected by design. That rejection was not
    observed in this run, because A failed before it reached the queued message.
 
+   How often: across the 12 setup C runs (60 tasks, Nov 26–28), 44 resumes were failover
+   takeovers and 3 came through the quiet-period path, all the same task (v1-21) after waits of
+   93–96 s, just past the 90 s: one same-region resume (C-S1-3 attempt 1) and two early takeovers by
+   B (C-S3-3 and the C-S1-3 retry, which never failed A). Runs c-s1-r4, c-s1-r5, C-S1-4, C-S1-5 and
+   C-S2-1 to C-S2-3 had none. Counted from `task_resumed` in both regions' service logs.
+
    When A dies mid-iteration, the quiet period plays no part: those tasks hold leases, and B waits
    for lease expiry plus the 30 s margin instead (`docs/demo.md`). A longer quiet period, or a lower
    N / W × T, avoids both the same-region and the cross-region case; a shorter one would race
