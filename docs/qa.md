@@ -2,7 +2,8 @@
 
 The hard questions we expect after the presentation, with short answers. Every answer points
 to a run, an audit or a doc in this repository, so whoever answers can open the evidence.
-Numbers are from the runs up to Nov 27; the grid (T48) adds rows to the same tables.
+Numbers are from the runs up to Nov 27 plus the setup C grid (T48, Nov 28), audited by Kamel
+with `audit_run.py` and `check_outcomes.py`.
 
 Main sources: `docs/report-correctness-limits.md` (correctness and limits),
 `docs/report-service-recovery.md` (service and recovery), `docs/duplicates.md` (S1),
@@ -90,8 +91,15 @@ iteration, longer than the 30 s lease. A's log shows `LeaseHeld: lease lost or e
 times per run, and the audit found no action by any worker after it was overtaken, and no
 duplicate.
 **Evidence:** `docs/s2-s3.md` (S3); report §1.4.
-**Limit:** in setup B, A and B were never active at the same time (B boots after A is gone).
-The setup C S3 runs in the grid test A and a warm B together.
+**With a warm B (setup C grid, supplementary runs):** in C-S3-1 and C-S3-3, A's two instances
+rejected each other's expired-lease writes (9 and 8 `LeaseHeld`), 0 stale. In C-S3-3, B's
+recovery took one task (v1-21) from a live, slowed A: A's last action on it was 16:48:52Z, B
+claimed it at 16:50:28Z with no lease held, and A failed at 16:52:29Z. A had stopped working on
+that task (its next message was waiting in A's slowed queue), so two regions never acted on the
+same task; 0 duplicates.
+**Limit:** A's late attempt on a task B had taken would be rejected by the conditional claim,
+but it was not observed (A failed first). A losing its lease to B in the middle of an iteration
+was not observed either.
 
 ### 7. What if the model answers differently after recovery?
 
@@ -107,7 +115,9 @@ Because B waits on purpose. In the setup C runs the domain answered from B 50 to
 went down, but B resumed the tasks 87 to 148 s after: it takes a task only once A's lease has
 expired, plus the 30 s cross-region margin, then on its next 30 s recovery scan. Taking over
 sooner would risk two regions acting at once. With a cold standby (setup B) the boot adds about
-100 s.
+100 s. One path is faster: a task with no lease that has been quiet for 90 s is taken without the
+cross-region margin, even if A is still alive. In C-S3-3 that happened 2 min before A failed,
+so that task's recovery time measured from the failure is negative and is reported separately.
 **Evidence:** `docs/setup-c-runs.md`; `docs/report-service-recovery.md` §3.5.
 
 ### 9. How much work is lost?
@@ -134,7 +144,8 @@ constructed duplicates before being trusted.
 
 No claim of that. The design gives at-most-once per idempotency key inside one region, and
 across regions it relies on the margin. What we show is 0 duplicates in 143 money executions in
-these runs, with the one case the audit cannot see named as a limit.
+these runs before the grid, and 0 in 55 more in the 5 counted grid runs (198 in all), with the
+one case the audit cannot see named as a limit.
 **Evidence:** report limits 3 and 7.
 
 ### 12. What about clock skew?
@@ -146,7 +157,8 @@ one shared clock, so they do not model skew.
 
 ### 13. What did you not test?
 
-A network partition with A alive but cut off from B; A and B both active in setup B; durability
+A network partition with A alive but cut off from B; A losing its lease to B in the middle of
+an iteration, and A's late attempt on a task B had already taken (see 6); durability
 with the real model (all correctness runs used the stub; the Bedrock check only showed the
 pipeline works); load beyond 5 tasks per run; clock skew. And 3 to 5 runs per cell show that the
 design held, not a failure rate.
@@ -161,7 +173,11 @@ failed for the opposite reason: in c-s1-r2, A was failed at 19:13:29 UTC, before
 were submitted at 19:19:00, so B ran all 5 from the start and there was nothing to take over.
 It still measured the setup C failover: the domain answered from B 2 min 06 s after the
 failure started.
-**Evidence:** `docs/duplicates.md`, `docs/setup-c-runs.md`, `docs/s2-s3.md`.
+In the grid: C-S1-3 attempt 1 (A never went down, the failure script was interrupted) and
+C-S3-2 (no failure) finished in A; C-S3-1 and C-S3-3 are invalid on paperwork or on the probe
+side. All four were audited anyway (0 duplicates, 0 stale, 20/20 correct) and are reported as
+supplementary.
+**Evidence:** `docs/duplicates.md`, `docs/setup-c-runs.md`, `docs/s2-s3.md`; Kamel's grid audits.
 
 ### 15. What does the warm standby cost?
 
