@@ -37,7 +37,9 @@ check both before a run.
     make test                          # all Python tests (in-memory + local)
     STATE_TEST_MOTO=1 make test        # also the DynamoDB tests on moto
     node --test tests/dashboard.test.cjs
-    make run                           # service on localhost:8000 (local queue, in-memory store)
+    TOOL_CLIENT=local make run         # service on localhost:8000 running the real agent (stub model,
+                                       # local tools, in-memory store); without TOOL_CLIENT a placeholder
+                                       # step finishes every task in one iteration
     make demo                          # one agent run with the stub model
 
 On Windows without make: `.\make.ps1 test | run | package | upload`.
