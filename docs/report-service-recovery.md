@@ -242,10 +242,19 @@ written.
    That is why the report counts a takeover only when `region ≠ previousRegion`
    (`docs/report.md`, rule 2).
 
-   The quiet period plays no part in a real takeover: when A dies mid-iteration its tasks hold
-   leases, and B waits for lease expiry plus the 30 s margin instead (`docs/demo.md`). A longer quiet
-   period, or a lower N / W × T, avoids the same-region case; a shorter one would race ordinary
-   redeliveries.
+   The same path also works across regions while A is still alive. In C-S3-3 (`s3-c-ffde9b1cf8fa`,
+   setup C), A was slowed to 40 s per iteration; v1-21 finished iteration 2 in A at 16:48:52, its
+   next message then waited in A's queue, and at 16:50:28 **B's** recovery job took the task over
+   (no lease held, no failure ID yet) and finished iterations 3–7 by 16:50:35, two minutes before A
+   was failed at 16:52:29. A never acted on v1-21 again. The 30 s cross-region margin does not apply
+   to this path, because the task held no lease: safety rests on the conditional claim and the
+   stale-message check, so A's late attempt would be rejected by design. That rejection was not
+   observed in this run, because A failed before it reached the queued message.
+
+   When A dies mid-iteration, the quiet period plays no part: those tasks hold leases, and B waits
+   for lease expiry plus the 30 s margin instead (`docs/demo.md`). A longer quiet period, or a lower
+   N / W × T, avoids both the same-region and the cross-region case; a shorter one would race
+   ordinary redeliveries.
 6. **Duplicate messages are normal.** Recovery can enqueue a task that also has a message in
    flight. The lease, the version check and the outbox key stop a second effect, but the losing
    delivery is logged as an ERROR (`LeaseHeld`), which looks alarming and is safe.
