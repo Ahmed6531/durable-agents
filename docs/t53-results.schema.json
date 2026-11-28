@@ -1,0 +1,689 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "T53 results for T55",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "status",
+    "frozenRelease",
+    "evidenceCutoff",
+    "counts",
+    "taskTotals",
+    "limitations",
+    "cells",
+    "slots",
+    "runs",
+    "sources",
+    "issues"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "t53.results.v1"
+    },
+    "status": {
+      "enum": [
+        "preliminary",
+        "final"
+      ]
+    },
+    "frozenRelease": {
+      "type": "string"
+    },
+    "evidenceCutoff": {
+      "type": "object",
+      "required": [
+        "liveControllerState",
+        "inputs"
+      ],
+      "properties": {
+        "liveControllerState": {
+          "const": "not_observed"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source",
+              "asOf",
+              "scope"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "asOf": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scope": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "counts": {
+      "$ref": "#/$defs/counts"
+    },
+    "taskTotals": {
+      "$ref": "#/$defs/taskTotals"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cells": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "$ref": "#/$defs/cell"
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "setup",
+          "scenario",
+          "credit",
+          "attempts"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "setup": {
+            "type": "string"
+          },
+          "scenario": {
+            "type": "string"
+          },
+          "credit": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "attempts": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/run"
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "required": [
+        "planned",
+        "credited",
+        "completed",
+        "validLive",
+        "pending",
+        "invalid",
+        "incomplete",
+        "attempts"
+      ],
+      "properties": {
+        "planned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "credited": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "validLive": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "incomplete": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "eligibleRuns",
+        "observedRuns",
+        "exactRuns",
+        "missingMeasurements",
+        "pendingRuns"
+      ],
+      "properties": {
+        "eligibleRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observedRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exactRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missingMeasurements": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pendingRuns": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "taskTotal": {
+      "type": "object",
+      "required": [
+        "numerator",
+        "denominator",
+        "percent",
+        "runIds"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "percent": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "runIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "taskTotals": {
+      "type": "object",
+      "required": [
+        "deadline",
+        "terminal"
+      ],
+      "properties": {
+        "deadline": {
+          "type": "object",
+          "required": [
+            "done",
+            "correct"
+          ],
+          "properties": {
+            "done": {
+              "$ref": "#/$defs/taskTotal"
+            },
+            "correct": {
+              "$ref": "#/$defs/taskTotal"
+            }
+          },
+          "additionalProperties": false
+        },
+        "terminal": {
+          "type": "object",
+          "required": [
+            "done",
+            "correct"
+          ],
+          "properties": {
+            "done": {
+              "$ref": "#/$defs/taskTotal"
+            },
+            "correct": {
+              "$ref": "#/$defs/taskTotal"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "stratum": {
+      "type": "object",
+      "required": [
+        "release",
+        "acceptedTasksPerRun",
+        "modelMode",
+        "classification",
+        "cohort",
+        "cohortId",
+        "median",
+        "minimum",
+        "maximum",
+        "n",
+        "runCount",
+        "runIds"
+      ],
+      "properties": {
+        "release": {
+          "type": "string"
+        },
+        "acceptedTasksPerRun": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "modelMode": {
+          "const": "stub"
+        },
+        "classification": {
+          "enum": [
+            "measured",
+            "inferred",
+            "bounded",
+            "partial",
+            "censored",
+            "upper_bound",
+            "censored_lower_bound",
+            "verified_lower_bound",
+            "snapshot_verified",
+            "audited_terminal",
+            "checker_terminal",
+            "audit_observed",
+            "estimate",
+            "billing",
+            "partial_estimate",
+            "partial_billing"
+          ]
+        },
+        "cohort": {
+          "type": "object"
+        },
+        "cohortId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}$"
+        },
+        "median": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "minimum": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "maximum": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "measurement": {
+      "type": "object",
+      "required": [
+        "unit",
+        "observationLevel",
+        "denominator",
+        "coverage",
+        "strata"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string"
+        },
+        "observationLevel": {
+          "enum": [
+            "run",
+            "failure_window",
+            "task_failure_window"
+          ]
+        },
+        "denominator": {
+          "type": "string"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "strata": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stratum"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "cell": {
+      "type": "object",
+      "required": [
+        "setup",
+        "scenario",
+        "applicable",
+        "counts",
+        "taskTotals",
+        "metrics"
+      ],
+      "properties": {
+        "setup": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "scenario": {
+          "enum": [
+            "S1",
+            "S2",
+            "S3"
+          ]
+        },
+        "applicable": {
+          "type": "boolean"
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "taskTotals": {
+          "$ref": "#/$defs/taskTotals"
+        },
+        "metrics": {
+          "type": "object",
+          "required": [
+            "failover_time_seconds",
+            "task_recovery_seconds",
+            "work_lost",
+            "completion_percent",
+            "duplicate_executions",
+            "divergence_percent",
+            "cost_per_task_usd"
+          ],
+          "properties": {
+            "failover_time_seconds": {
+              "type": "object",
+              "required": [
+                "seconds"
+              ],
+              "properties": {
+                "seconds": {
+                  "$ref": "#/$defs/measurement"
+                }
+              },
+              "additionalProperties": false
+            },
+            "task_recovery_seconds": {
+              "type": "object",
+              "required": [
+                "seconds"
+              ],
+              "properties": {
+                "seconds": {
+                  "$ref": "#/$defs/measurement"
+                }
+              },
+              "additionalProperties": false
+            },
+            "work_lost": {
+              "type": "object",
+              "required": [
+                "iterations",
+                "seconds"
+              ],
+              "properties": {
+                "iterations": {
+                  "$ref": "#/$defs/measurement"
+                },
+                "seconds": {
+                  "$ref": "#/$defs/measurement"
+                }
+              },
+              "additionalProperties": false
+            },
+            "completion_percent": {
+              "type": "object",
+              "required": [
+                "done_percent",
+                "correct_percent",
+                "terminal_done_percent",
+                "terminal_correct_percent"
+              ],
+              "properties": {
+                "done_percent": {
+                  "$ref": "#/$defs/measurement"
+                },
+                "correct_percent": {
+                  "$ref": "#/$defs/measurement"
+                },
+                "terminal_done_percent": {
+                  "$ref": "#/$defs/measurement"
+                },
+                "terminal_correct_percent": {
+                  "$ref": "#/$defs/measurement"
+                }
+              },
+              "additionalProperties": false
+            },
+            "duplicate_executions": {
+              "type": "object",
+              "required": [
+                "tool_attempts",
+                "outbox_records",
+                "side_effects",
+                "audited_money_duplicate_keys"
+              ],
+              "properties": {
+                "tool_attempts": {
+                  "$ref": "#/$defs/measurement"
+                },
+                "outbox_records": {
+                  "$ref": "#/$defs/measurement"
+                },
+                "side_effects": {
+                  "$ref": "#/$defs/measurement"
+                },
+                "audited_money_duplicate_keys": {
+                  "$ref": "#/$defs/measurement"
+                }
+              },
+              "additionalProperties": false
+            },
+            "divergence_percent": {
+              "type": "object",
+              "required": [
+                "percent"
+              ],
+              "properties": {
+                "percent": {
+                  "$ref": "#/$defs/measurement"
+                }
+              },
+              "additionalProperties": false
+            },
+            "cost_per_task_usd": {
+              "type": "object",
+              "required": [
+                "accepted_task",
+                "verified_correct_task"
+              ],
+              "properties": {
+                "accepted_task": {
+                  "$ref": "#/$defs/measurement"
+                },
+                "verified_correct_task": {
+                  "$ref": "#/$defs/measurement"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "runId",
+        "setup",
+        "scenario",
+        "status",
+        "metrics",
+        "sources",
+        "limitations",
+        "included"
+      ],
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "setup": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "scenario": {
+          "enum": [
+            "S1",
+            "S2",
+            "S3"
+          ]
+        },
+        "status": {
+          "enum": [
+            "credited",
+            "valid",
+            "invalid",
+            "incomplete",
+            "running",
+            "missing",
+            "pending",
+            "unsupported"
+          ]
+        },
+        "metrics": {
+          "type": "object"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "included": {
+          "type": "boolean"
+        },
+        "acceptedTasks": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

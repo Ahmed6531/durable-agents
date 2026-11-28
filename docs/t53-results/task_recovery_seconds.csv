@@ -1,0 +1,10 @@
+setup,scenario,component,unit,level,denominator,classification,release,cohort,tasksPerRun,median,conditions,minimum,maximum,n,runs,coverage,exactRuns,missing,pending,limitations
+A,S1,seconds,seconds,task_failure_window,task_failure_window,pending,,{},,,,,,0,0,0/0,0,0,5,Bounds and inference are separate; task samples cluster within runs.
+A,S2,seconds,seconds,task_failure_window,task_failure_window,not_applicable,,{},,,,,,0,0,0/0,0,0,0,Bounds and inference are separate; task samples cluster within runs.
+A,S3,seconds,seconds,task_failure_window,task_failure_window,pending,,{},,,,,,0,0,0/0,0,0,3,Bounds and inference are separate; task samples cluster within runs.
+B,S1,seconds,seconds,task_failure_window,task_failure_window,missing,unknown,{},5,,,,,0,0,0/5,0,5,0,Bounds and inference are separate; task samples cluster within runs.
+B,S2,seconds,seconds,task_failure_window,task_failure_window,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Bounds and inference are separate; task samples cluster within runs.
+B,S3,seconds,seconds,task_failure_window,task_failure_window,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Bounds and inference are separate; task samples cluster within runs.
+C,S1,seconds,seconds,task_failure_window,task_failure_window,upper_bound,2880363,"{""datasetHash"":null,""protocol"":null,""topology"":null}",5,139.340564,,126.81461,151.866518,10,2,2/2,0,0,3,Bounds and inference are separate; task samples cluster within runs.
+C,S2,seconds,seconds,task_failure_window,task_failure_window,pending,,{},,,,,,0,0,0/0,0,0,3,Bounds and inference are separate; task samples cluster within runs.
+C,S3,seconds,seconds,task_failure_window,task_failure_window,pending,,{},,,,,,0,0,0/0,0,0,3,Bounds and inference are separate; task samples cluster within runs.

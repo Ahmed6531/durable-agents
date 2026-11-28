@@ -1,0 +1,10 @@
+setup,scenario,component,unit,level,denominator,classification,release,cohort,tasksPerRun,median,conditions,minimum,maximum,n,runs,coverage,exactRuns,missing,pending,limitations
+A,S1,seconds,seconds,failure_window,failure_window,pending,,{},,,,,,0,0,0/0,0,0,5,Probe-defined; historical C/S1 probes unavailable.
+A,S2,seconds,seconds,failure_window,failure_window,not_applicable,,{},,,,,,0,0,0/0,0,0,0,Probe-defined; historical C/S1 probes unavailable.
+A,S3,seconds,seconds,failure_window,failure_window,pending,,{},,,,,,0,0,0/0,0,0,3,Probe-defined; historical C/S1 probes unavailable.
+B,S1,seconds,seconds,failure_window,failure_window,missing,unknown,{},5,,,,,0,0,0/5,0,5,0,Probe-defined; historical C/S1 probes unavailable.
+B,S2,seconds,seconds,failure_window,failure_window,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Probe-defined; historical C/S1 probes unavailable.
+B,S3,seconds,seconds,failure_window,failure_window,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Probe-defined; historical C/S1 probes unavailable.
+C,S1,seconds,seconds,failure_window,failure_window,missing,2880363,{},5,,,,,0,0,0/2,0,2,3,Probe-defined; historical C/S1 probes unavailable.
+C,S2,seconds,seconds,failure_window,failure_window,pending,,{},,,,,,0,0,0/0,0,0,3,Probe-defined; historical C/S1 probes unavailable.
+C,S3,seconds,seconds,failure_window,failure_window,pending,,{},,,,,,0,0,0/0,0,0,3,Probe-defined; historical C/S1 probes unavailable.

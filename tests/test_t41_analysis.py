@@ -13,6 +13,10 @@ from experiments.t41_analysis import ExportStore
 def packet():
     events=[dict(timestamp='2026-11-26T20:45:13+00:00',runId='r4',region='us-east-1',taskId=None,iteration=None,
                  eventType='failure_injected',details=dict(failureId='f4',affectedTaskIds=['r4-t'],affectedRegions=['us-east-1']))]
+    events += [dict(timestamp='2026-11-26T20:44:00+00:00',runId='r4',region='us-east-1',taskId='r4-t',iteration=2,
+                    eventType='iteration_started',details=dict(attemptId='original-a')),
+               dict(timestamp='2026-11-26T20:46:00+00:00',runId='r4',region='us-west-2',taskId='r4-t',iteration=2,
+                    eventType='task_resumed',details=dict(failureId='f4',previousRegion='us-east-1',resumeIteration=2))]
     snapshot=dict(runId='r4',taskIds=['r4-t'],scenario='S1',regions=dict(A='us-east-1',B='us-west-2'),
         observationEnd='2026-11-26T20:47:20+00:00',provenance=dict(source='explicit exported state/observation fixture'),
         auditCoverage=dict(iterations=True,side_effects=True),

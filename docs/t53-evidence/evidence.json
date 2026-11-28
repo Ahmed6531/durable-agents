@@ -1,0 +1,427 @@
+{
+  "version": 1,
+  "references": [
+    "../report-correctness-limits.md",
+    "../duplicates.md",
+    "../s2-s3.md",
+    "../t41-results/README.md",
+    "../t41-results/source-inventory.json",
+    "../t48-finalization.md",
+    "../metrics.md",
+    "../10-Day-Execution-Plan.md",
+    "../backlog.csv",
+    "../qa.md",
+    "../report-service-recovery.md",
+    "../cost.md"
+  ],
+  "t41Verified": "../t41-results/verified-results.json",
+  "runs": [
+    {
+      "runId": "s1-r2",
+      "slotId": "B-S1-1",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "release": null,
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ]
+    },
+    {
+      "runId": "s1-r3",
+      "slotId": "B-S1-2",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "release": null,
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ]
+    },
+    {
+      "runId": "s1-r4",
+      "slotId": "B-S1-3",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "release": null,
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ]
+    },
+    {
+      "runId": "s1-r5",
+      "slotId": "B-S1-4",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "release": null,
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ]
+    },
+    {
+      "runId": "s1-r6",
+      "slotId": "B-S1-5",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "release": null,
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ]
+    },
+    {
+      "runId": "s2-r1",
+      "slotId": "B-S2-1",
+      "setup": "B",
+      "scenario": "S2",
+      "status": "credited",
+      "release": "9b96fca",
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ]
+    },
+    {
+      "runId": "s2-r2",
+      "slotId": "B-S2-2",
+      "setup": "B",
+      "scenario": "S2",
+      "status": "credited",
+      "release": "9b96fca",
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ]
+    },
+    {
+      "runId": "s2-r3",
+      "slotId": "B-S2-3",
+      "setup": "B",
+      "scenario": "S2",
+      "status": "credited",
+      "release": "9b96fca",
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ]
+    },
+    {
+      "runId": "s3-r2",
+      "slotId": "B-S3-1",
+      "setup": "B",
+      "scenario": "S3",
+      "status": "credited",
+      "release": "9b96fca",
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ]
+    },
+    {
+      "runId": "s3-r3",
+      "slotId": "B-S3-2",
+      "setup": "B",
+      "scenario": "S3",
+      "status": "credited",
+      "release": "9b96fca",
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ]
+    },
+    {
+      "runId": "s3-r4",
+      "slotId": "B-S3-3",
+      "setup": "B",
+      "scenario": "S3",
+      "status": "credited",
+      "release": "9b96fca",
+      "modelMode": "stub",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ]
+    },
+    {
+      "runId": "c-s1-r4",
+      "slotId": "C-S1-1",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "credited",
+      "release": "2880363",
+      "modelMode": "stub",
+      "calculator": "../t41-results/calculator-metrics.json",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Verified original archives; no historical external probe.",
+        "Grouped DONE upper bounds, not exact per-task recovery. No full physical executor audit."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ]
+    },
+    {
+      "runId": "c-s1-r5",
+      "slotId": "C-S1-2",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "credited",
+      "release": "2880363",
+      "modelMode": "stub",
+      "calculator": "../t41-results/calculator-metrics.json",
+      "terminalEvidence": {
+        "accepted": 5,
+        "done": 5,
+        "correct": 5
+      },
+      "observedMoneyDuplicateKeys": 0,
+      "auditStatus": "partial",
+      "limitations": [
+        "Verified original archives; no historical external probe.",
+        "Grouped DONE upper bounds, not exact per-task recovery. No full physical executor audit."
+      ],
+      "moneyExecutions": 11,
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ]
+    },
+    {
+      "runId": "s1-c-1b96d537a292",
+      "slotId": "C-S1-3",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "invalid",
+      "release": "0936ca4",
+      "modelMode": "stub",
+      "limitations": [
+        "User Session 4 Prompt 1: Kamel declared invalid; A never went down; failure script interrupted. Retry must use a new runId."
+      ]
+    }
+  ],
+  "evidenceCutoff": {
+    "asOf": "2026-11-27",
+    "scope": "13 approved historical credits and the invalid C-S1-3 attempt s1-c-1b96d537a292, as supplied in Session 4 Prompt 1. This is not the current controller ledger. C-S1-4 s1-c-89ce141c4dc8 has a separate running probe; no final outcome is included."
+  }
+}

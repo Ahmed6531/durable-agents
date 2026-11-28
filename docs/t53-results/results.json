@@ -1,0 +1,4429 @@
+{
+  "cells": [
+    {
+      "applicable": true,
+      "counts": {
+        "attempts": 0,
+        "completed": 0,
+        "credited": 0,
+        "incomplete": 0,
+        "invalid": 0,
+        "pending": 5,
+        "planned": 5,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 5
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S1",
+      "setup": "A",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        }
+      }
+    },
+    {
+      "applicable": false,
+      "counts": {
+        "attempts": 0,
+        "completed": 0,
+        "credited": 0,
+        "incomplete": 0,
+        "invalid": 0,
+        "pending": 0,
+        "planned": 0,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S2",
+      "setup": "A",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        }
+      }
+    },
+    {
+      "applicable": true,
+      "counts": {
+        "attempts": 0,
+        "completed": 0,
+        "credited": 0,
+        "incomplete": 0,
+        "invalid": 0,
+        "pending": 3,
+        "planned": 3,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S3",
+      "setup": "A",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        }
+      }
+    },
+    {
+      "applicable": true,
+      "counts": {
+        "attempts": 0,
+        "completed": 5,
+        "credited": 5,
+        "incomplete": 0,
+        "invalid": 0,
+        "pending": 0,
+        "planned": 5,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 5,
+              "missingMeasurements": 0,
+              "observedRuns": 5,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audited_terminal",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 100.0,
+                "median": 100.0,
+                "minimum": 100.0,
+                "modelMode": "stub",
+                "n": 5,
+                "release": "unknown",
+                "runCount": 5,
+                "runIds": [
+                  "s1-r2",
+                  "s1-r3",
+                  "s1-r4",
+                  "s1-r5",
+                  "s1-r6"
+                ]
+              }
+            ],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 5,
+              "missingMeasurements": 0,
+              "observedRuns": 5,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audited_terminal",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 100.0,
+                "median": 100.0,
+                "minimum": 100.0,
+                "modelMode": "stub",
+                "n": 5,
+                "release": "unknown",
+                "runCount": 5,
+                "runIds": [
+                  "s1-r2",
+                  "s1-r3",
+                  "s1-r4",
+                  "s1-r5",
+                  "s1-r6"
+                ]
+              }
+            ],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 5,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audit_observed",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 0,
+                "median": 0,
+                "minimum": 0,
+                "modelMode": "stub",
+                "n": 5,
+                "release": "unknown",
+                "runCount": 5,
+                "runIds": [
+                  "s1-r2",
+                  "s1-r3",
+                  "s1-r4",
+                  "s1-r5",
+                  "s1-r6"
+                ]
+              }
+            ],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 5,
+              "exactRuns": 0,
+              "missingMeasurements": 5,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S1",
+      "setup": "B",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 25,
+            "numerator": 25,
+            "percent": 100.0,
+            "runIds": [
+              "s1-r2",
+              "s1-r3",
+              "s1-r4",
+              "s1-r5",
+              "s1-r6"
+            ]
+          },
+          "done": {
+            "denominator": 25,
+            "numerator": 25,
+            "percent": 100.0,
+            "runIds": [
+              "s1-r2",
+              "s1-r3",
+              "s1-r4",
+              "s1-r5",
+              "s1-r6"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "applicable": true,
+      "counts": {
+        "attempts": 0,
+        "completed": 3,
+        "credited": 3,
+        "incomplete": 0,
+        "invalid": 0,
+        "pending": 0,
+        "planned": 3,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 3,
+              "missingMeasurements": 0,
+              "observedRuns": 3,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audited_terminal",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 100.0,
+                "median": 100.0,
+                "minimum": 100.0,
+                "modelMode": "stub",
+                "n": 3,
+                "release": "9b96fca",
+                "runCount": 3,
+                "runIds": [
+                  "s2-r1",
+                  "s2-r2",
+                  "s2-r3"
+                ]
+              }
+            ],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 3,
+              "missingMeasurements": 0,
+              "observedRuns": 3,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audited_terminal",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 100.0,
+                "median": 100.0,
+                "minimum": 100.0,
+                "modelMode": "stub",
+                "n": 3,
+                "release": "9b96fca",
+                "runCount": 3,
+                "runIds": [
+                  "s2-r1",
+                  "s2-r2",
+                  "s2-r3"
+                ]
+              }
+            ],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 3,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audit_observed",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 0,
+                "median": 0,
+                "minimum": 0,
+                "modelMode": "stub",
+                "n": 3,
+                "release": "9b96fca",
+                "runCount": 3,
+                "runIds": [
+                  "s2-r1",
+                  "s2-r2",
+                  "s2-r3"
+                ]
+              }
+            ],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S2",
+      "setup": "B",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 15,
+            "numerator": 15,
+            "percent": 100.0,
+            "runIds": [
+              "s2-r1",
+              "s2-r2",
+              "s2-r3"
+            ]
+          },
+          "done": {
+            "denominator": 15,
+            "numerator": 15,
+            "percent": 100.0,
+            "runIds": [
+              "s2-r1",
+              "s2-r2",
+              "s2-r3"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "applicable": true,
+      "counts": {
+        "attempts": 0,
+        "completed": 3,
+        "credited": 3,
+        "incomplete": 0,
+        "invalid": 0,
+        "pending": 0,
+        "planned": 3,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 3,
+              "missingMeasurements": 0,
+              "observedRuns": 3,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audited_terminal",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 100.0,
+                "median": 100.0,
+                "minimum": 100.0,
+                "modelMode": "stub",
+                "n": 3,
+                "release": "9b96fca",
+                "runCount": 3,
+                "runIds": [
+                  "s3-r2",
+                  "s3-r3",
+                  "s3-r4"
+                ]
+              }
+            ],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 3,
+              "missingMeasurements": 0,
+              "observedRuns": 3,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audited_terminal",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 100.0,
+                "median": 100.0,
+                "minimum": 100.0,
+                "modelMode": "stub",
+                "n": 3,
+                "release": "9b96fca",
+                "runCount": 3,
+                "runIds": [
+                  "s3-r2",
+                  "s3-r3",
+                  "s3-r4"
+                ]
+              }
+            ],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 3,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audit_observed",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 0,
+                "median": 0,
+                "minimum": 0,
+                "modelMode": "stub",
+                "n": 3,
+                "release": "9b96fca",
+                "runCount": 3,
+                "runIds": [
+                  "s3-r2",
+                  "s3-r3",
+                  "s3-r4"
+                ]
+              }
+            ],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 3,
+              "exactRuns": 0,
+              "missingMeasurements": 3,
+              "observedRuns": 0,
+              "pendingRuns": 0
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S3",
+      "setup": "B",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 15,
+            "numerator": 15,
+            "percent": 100.0,
+            "runIds": [
+              "s3-r2",
+              "s3-r3",
+              "s3-r4"
+            ]
+          },
+          "done": {
+            "denominator": 15,
+            "numerator": 15,
+            "percent": 100.0,
+            "runIds": [
+              "s3-r2",
+              "s3-r3",
+              "s3-r4"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "applicable": true,
+      "counts": {
+        "attempts": 1,
+        "completed": 2,
+        "credited": 2,
+        "incomplete": 0,
+        "invalid": 1,
+        "pending": 3,
+        "planned": 5,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 2,
+              "missingMeasurements": 0,
+              "observedRuns": 2,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audited_terminal",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 100.0,
+                "median": 100.0,
+                "minimum": 100.0,
+                "modelMode": "stub",
+                "n": 2,
+                "release": "2880363",
+                "runCount": 2,
+                "runIds": [
+                  "c-s1-r4",
+                  "c-s1-r5"
+                ]
+              }
+            ],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 2,
+              "missingMeasurements": 0,
+              "observedRuns": 2,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audited_terminal",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 100.0,
+                "median": 100.0,
+                "minimum": 100.0,
+                "modelMode": "stub",
+                "n": 2,
+                "release": "2880363",
+                "runCount": 2,
+                "runIds": [
+                  "c-s1-r4",
+                  "c-s1-r5"
+                ]
+              }
+            ],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 2,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "audit_observed",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 0,
+                "median": 0.0,
+                "minimum": 0,
+                "modelMode": "stub",
+                "n": 2,
+                "release": "2880363",
+                "runCount": 2,
+                "runIds": [
+                  "c-s1-r4",
+                  "c-s1-r5"
+                ]
+              }
+            ],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 2,
+              "pendingRuns": 3
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [
+              {
+                "acceptedTasksPerRun": 5,
+                "classification": "upper_bound",
+                "cohort": {
+                  "datasetHash": null,
+                  "protocol": null,
+                  "topology": null
+                },
+                "cohortId": "7c43b032",
+                "maximum": 151.866518,
+                "median": 139.340564,
+                "minimum": 126.81461,
+                "modelMode": "stub",
+                "n": 10,
+                "release": "2880363",
+                "runCount": 2,
+                "runIds": [
+                  "c-s1-r4",
+                  "c-s1-r5"
+                ]
+              }
+            ],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 2,
+              "exactRuns": 0,
+              "missingMeasurements": 2,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S1",
+      "setup": "C",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 10,
+            "numerator": 10,
+            "percent": 100.0,
+            "runIds": [
+              "c-s1-r4",
+              "c-s1-r5"
+            ]
+          },
+          "done": {
+            "denominator": 10,
+            "numerator": 10,
+            "percent": 100.0,
+            "runIds": [
+              "c-s1-r4",
+              "c-s1-r5"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "applicable": true,
+      "counts": {
+        "attempts": 0,
+        "completed": 0,
+        "credited": 0,
+        "incomplete": 0,
+        "invalid": 0,
+        "pending": 3,
+        "planned": 3,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S2",
+      "setup": "C",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        }
+      }
+    },
+    {
+      "applicable": true,
+      "counts": {
+        "attempts": 0,
+        "completed": 0,
+        "credited": 0,
+        "incomplete": 0,
+        "invalid": 0,
+        "pending": 3,
+        "planned": 3,
+        "validLive": 0
+      },
+      "metrics": {
+        "completion_percent": {
+          "correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_correct_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          },
+          "terminal_done_percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent accepted tasks"
+          }
+        },
+        "cost_per_task_usd": {
+          "accepted_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "accepted tasks",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/accepted task"
+          },
+          "verified_correct_task": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "verified correct completions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "USD/verified correct task"
+          }
+        },
+        "divergence_percent": {
+          "percent": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "comparable resumed decisions",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "percent comparable decisions"
+          }
+        },
+        "duplicate_executions": {
+          "audited_money_duplicate_keys": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "outbox_records": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "side_effects": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          },
+          "tool_attempts": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "count/run"
+          }
+        },
+        "failover_time_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "failure_window",
+            "observationLevel": "failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "task_recovery_seconds": {
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "task_failure_window",
+            "observationLevel": "task_failure_window",
+            "strata": [],
+            "unit": "seconds"
+          }
+        },
+        "work_lost": {
+          "iterations": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "iterations/run"
+          },
+          "seconds": {
+            "coverage": {
+              "eligibleRuns": 0,
+              "exactRuns": 0,
+              "missingMeasurements": 0,
+              "observedRuns": 0,
+              "pendingRuns": 3
+            },
+            "denominator": "run",
+            "observationLevel": "run",
+            "strata": [],
+            "unit": "seconds/run"
+          }
+        }
+      },
+      "scenario": "S3",
+      "setup": "C",
+      "taskTotals": {
+        "deadline": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        },
+        "terminal": {
+          "correct": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          },
+          "done": {
+            "denominator": 0,
+            "numerator": 0,
+            "percent": null,
+            "runIds": []
+          }
+        }
+      }
+    }
+  ],
+  "counts": {
+    "attempts": 1,
+    "completed": 13,
+    "credited": 13,
+    "incomplete": 0,
+    "invalid": 1,
+    "pending": 17,
+    "planned": 30,
+    "validLive": 0
+  },
+  "evidenceCutoff": {
+    "inputs": [
+      {
+        "asOf": "2026-11-27",
+        "scope": "13 approved historical credits and the invalid C-S1-3 attempt s1-c-1b96d537a292, as supplied in Session 4 Prompt 1. This is not the current controller ledger. C-S1-4 s1-c-89ce141c4dc8 has a separate running probe; no final outcome is included.",
+        "source": "docs/t53-evidence/evidence.json#614a76c0bd41"
+      }
+    ],
+    "liveControllerState": "not_observed"
+  },
+  "frozenRelease": "0936ca4",
+  "issues": [
+    "17 experiment slots pending; no numeric results substituted",
+    "completion_percent/correct_percent: 13 completed slots lack observations; see per-class coverage",
+    "cost_per_task_usd/accepted_task: 13 completed slots lack observations; see per-class coverage",
+    "divergence_percent/percent: 13 completed slots lack observations; see per-class coverage",
+    "duplicate_executions/side_effects: 13 completed slots lack observations; see per-class coverage",
+    "failover_time_seconds/seconds: 13 completed slots lack observations; see per-class coverage",
+    "s1-c-1b96d537a292: invalid attempt excluded: User Session 4 Prompt 1: Kamel declared invalid; A never went down; failure script interrupted. Retry must use a new runId.",
+    "task_recovery_seconds/seconds: 11 completed slots lack observations; see per-class coverage",
+    "work_lost/iterations: 13 completed slots lack observations; see per-class coverage"
+  ],
+  "limitations": [
+    "Preliminary evidence; final grid import, independent validation and T53 acceptance pending.",
+    "Credits are completed planning slots, not complete metric coverage. Pending measurements are null.",
+    "Statistics are separated by release, workload, model and evidence class; unknown releases are not assumed equal.",
+    "A/S1 uses four tickets (excludes v1-38); A/S3 and B/C use five. Absolute work totals differ in workload/capacity.",
+    "Recovery bounds are not exact durations; historical takeover inference is not measured task recovery.",
+    "Historical terminal correctness does not establish completion by a runner deadline.",
+    "Zero observed money duplicates and equal final replicas do not prove physical exactly-once execution or no transient divergence.",
+    "Cost allocations are estimates unless explicitly supported as billing; partial estimates exclude unallocated services."
+  ],
+  "runs": [
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ],
+      "auditStatus": "partial",
+      "calculatorValidity": false,
+      "included": true,
+      "limitations": [
+        "Grouped DONE upper bounds, not exact per-task recovery. No full physical executor audit.",
+        "Verified original archives; no historical external probe."
+      ],
+      "metrics": {
+        "completion_percent": {
+          "reason": null,
+          "status": "complete",
+          "value": {
+            "accepted": 5,
+            "correct": 5,
+            "correct_percent": 100.0,
+            "done": 5,
+            "done_percent": 100.0,
+            "failed": 0,
+            "incorrect": 0,
+            "unfinished": 0,
+            "unverified": 0
+          }
+        },
+        "cost_per_task_usd": {
+          "reason": "missing or incomplete cost allocation",
+          "status": "unknown",
+          "value": {
+            "accepted_task": null,
+            "source": null,
+            "total_usd": null,
+            "verified_correct_task": null
+          }
+        },
+        "divergence_percent": {
+          "comparable": 0,
+          "divergent": 0,
+          "reason": "no comparable decisions",
+          "status": "unknown",
+          "uncomparable": 0,
+          "value": null
+        },
+        "duplicate_executions": {
+          "reason": "unknown counts require complete per-kind auditCoverage",
+          "status": "partial",
+          "value": {
+            "outbox_records": null,
+            "side_effects": null,
+            "tool_attempts": null
+          }
+        },
+        "failover_time_seconds": {
+          "reason": null,
+          "status": "unknown",
+          "value": {
+            "fail-use1-1795725900": {
+              "lower_bound_seconds": null,
+              "reason": "missing B region, failed probe or later B success",
+              "status": "unknown",
+              "value": null
+            }
+          }
+        },
+        "task_recovery_seconds": {
+          "lower_bounds": {
+            "fail-use1-1795725900": {}
+          },
+          "reason": "DONE is known only from a grouped external observation; exact task_done time unavailable",
+          "status": "bounded",
+          "upper_bounds": {
+            "fail-use1-1795725900": {
+              "c-s1-r4-v1-21": 126.81461,
+              "c-s1-r4-v1-23": 126.81461,
+              "c-s1-r4-v1-29": 126.81461,
+              "c-s1-r4-v1-31": 126.81461,
+              "c-s1-r4-v1-38": 126.81461
+            }
+          },
+          "value": {
+            "fail-use1-1795725900": {
+              "c-s1-r4-v1-21": null,
+              "c-s1-r4-v1-23": null,
+              "c-s1-r4-v1-29": null,
+              "c-s1-r4-v1-31": null,
+              "c-s1-r4-v1-38": null
+            }
+          }
+        },
+        "work_lost": {
+          "reason": "incomplete iteration audit/durations",
+          "status": "partial",
+          "value": {
+            "iterations": null,
+            "seconds": null
+          }
+        }
+      },
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795725900/c-s1-r4-v1-21",
+          "metric": "task_recovery_seconds",
+          "value": 126.81461
+        },
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795725900/c-s1-r4-v1-23",
+          "metric": "task_recovery_seconds",
+          "value": 126.81461
+        },
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795725900/c-s1-r4-v1-29",
+          "metric": "task_recovery_seconds",
+          "value": 126.81461
+        },
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795725900/c-s1-r4-v1-31",
+          "metric": "task_recovery_seconds",
+          "value": 126.81461
+        },
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795725900/c-s1-r4-v1-38",
+          "metric": "task_recovery_seconds",
+          "value": 126.81461
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": "2880363",
+      "runId": "c-s1-r4",
+      "scenario": "S1",
+      "setup": "C",
+      "slotId": "C-S1-1",
+      "sourceKind": "external_snapshot_analysis",
+      "sources": [
+        "docs/t41-results/calculator-metrics.json#ecf4c36b1e19",
+        "docs/t41-results/verified-results.json#9a4c813ad0c6",
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "t41Evidence": {
+        "acceptedTaskIds": [
+          "c-s1-r4-v1-21",
+          "c-s1-r4-v1-23",
+          "c-s1-r4-v1-29",
+          "c-s1-r4-v1-31",
+          "c-s1-r4-v1-38"
+        ],
+        "archiveSha256": "62bf58ddd97284470f3b7015ccec3b7b1f9e1e6cb7cc3cbaca0d24ac6276a58e",
+        "counts": {
+          "checkpoint": 5,
+          "effect": 31,
+          "intent": 36,
+          "outbox": 11,
+          "task": 5
+        },
+        "doneCorrect": 5,
+        "failureId": "fail-use1-1795725900",
+        "missingToolCompletionKeys": [],
+        "operatorRecoveryUpperSeconds": "126.81461",
+        "redoSeconds": "0.126",
+        "regionalRecords": 88,
+        "supplementalReplay": [
+          {
+            "iteration": 3,
+            "redoMs": 52,
+            "taskId": "c-s1-r4-v1-31"
+          },
+          {
+            "iteration": 2,
+            "redoMs": 74,
+            "taskId": "c-s1-r4-v1-38"
+          }
+        ]
+      },
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ],
+      "auditStatus": "partial",
+      "calculatorValidity": false,
+      "included": true,
+      "limitations": [
+        "Grouped DONE upper bounds, not exact per-task recovery. No full physical executor audit.",
+        "Verified original archives; no historical external probe."
+      ],
+      "metrics": {
+        "completion_percent": {
+          "reason": null,
+          "status": "complete",
+          "value": {
+            "accepted": 5,
+            "correct": 5,
+            "correct_percent": 100.0,
+            "done": 5,
+            "done_percent": 100.0,
+            "failed": 0,
+            "incorrect": 0,
+            "unfinished": 0,
+            "unverified": 0
+          }
+        },
+        "cost_per_task_usd": {
+          "reason": "missing or incomplete cost allocation",
+          "status": "unknown",
+          "value": {
+            "accepted_task": null,
+            "source": null,
+            "total_usd": null,
+            "verified_correct_task": null
+          }
+        },
+        "divergence_percent": {
+          "comparable": 0,
+          "divergent": 0,
+          "reason": "no comparable decisions",
+          "status": "unknown",
+          "uncomparable": 0,
+          "value": null
+        },
+        "duplicate_executions": {
+          "reason": "unknown counts require complete per-kind auditCoverage",
+          "status": "partial",
+          "value": {
+            "outbox_records": null,
+            "side_effects": null,
+            "tool_attempts": null
+          }
+        },
+        "failover_time_seconds": {
+          "reason": null,
+          "status": "unknown",
+          "value": {
+            "fail-use1-1795728900": {
+              "lower_bound_seconds": null,
+              "reason": "missing B region, failed probe or later B success",
+              "status": "unknown",
+              "value": null
+            }
+          }
+        },
+        "task_recovery_seconds": {
+          "lower_bounds": {
+            "fail-use1-1795728900": {}
+          },
+          "reason": "DONE is known only from a grouped external observation; exact task_done time unavailable",
+          "status": "bounded",
+          "upper_bounds": {
+            "fail-use1-1795728900": {
+              "c-s1-r5-v1-21": 151.866518,
+              "c-s1-r5-v1-23": 151.866518,
+              "c-s1-r5-v1-29": 151.866518,
+              "c-s1-r5-v1-31": 151.866518,
+              "c-s1-r5-v1-38": 151.866518
+            }
+          },
+          "value": {
+            "fail-use1-1795728900": {
+              "c-s1-r5-v1-21": null,
+              "c-s1-r5-v1-23": null,
+              "c-s1-r5-v1-29": null,
+              "c-s1-r5-v1-31": null,
+              "c-s1-r5-v1-38": null
+            }
+          }
+        },
+        "work_lost": {
+          "reason": "incomplete iteration audit/durations",
+          "status": "partial",
+          "value": {
+            "iterations": null,
+            "seconds": null
+          }
+        }
+      },
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795728900/c-s1-r5-v1-21",
+          "metric": "task_recovery_seconds",
+          "value": 151.866518
+        },
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795728900/c-s1-r5-v1-23",
+          "metric": "task_recovery_seconds",
+          "value": 151.866518
+        },
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795728900/c-s1-r5-v1-29",
+          "metric": "task_recovery_seconds",
+          "value": 151.866518
+        },
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795728900/c-s1-r5-v1-31",
+          "metric": "task_recovery_seconds",
+          "value": 151.866518
+        },
+        {
+          "classification": "upper_bound",
+          "component": "seconds",
+          "identity": "fail-use1-1795728900/c-s1-r5-v1-38",
+          "metric": "task_recovery_seconds",
+          "value": 151.866518
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": "2880363",
+      "runId": "c-s1-r5",
+      "scenario": "S1",
+      "setup": "C",
+      "slotId": "C-S1-2",
+      "sourceKind": "external_snapshot_analysis",
+      "sources": [
+        "docs/t41-results/calculator-metrics.json#ecf4c36b1e19",
+        "docs/t41-results/verified-results.json#9a4c813ad0c6",
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "t41Evidence": {
+        "acceptedTaskIds": [
+          "c-s1-r5-v1-21",
+          "c-s1-r5-v1-23",
+          "c-s1-r5-v1-29",
+          "c-s1-r5-v1-31",
+          "c-s1-r5-v1-38"
+        ],
+        "archiveSha256": "68423181ce9024f1f658f3addd3671cd0f1b96faddf0475167d8afbce3910852",
+        "counts": {
+          "checkpoint": 5,
+          "effect": 31,
+          "intent": 36,
+          "outbox": 11,
+          "task": 5
+        },
+        "doneCorrect": 5,
+        "failureId": "fail-use1-1795728900",
+        "missingToolCompletionKeys": [
+          "c-s1-r5-v1-23#3#lookup_payment",
+          "c-s1-r5-v1-31#3#lookup_payment"
+        ],
+        "operatorRecoveryUpperSeconds": "151.866518",
+        "redoSeconds": "0.0",
+        "regionalRecords": 88,
+        "supplementalReplay": []
+      },
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": null,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditStatus": "missing",
+      "included": false,
+      "limitations": [
+        "User Session 4 Prompt 1: Kamel declared invalid; A never went down; failure script interrupted. Retry must use a new runId."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "observations": [],
+      "release": "0936ca4",
+      "runId": "s1-c-1b96d537a292",
+      "scenario": "S1",
+      "setup": "C",
+      "slotId": "C-S1-3",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "invalid"
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": null,
+      "runId": "s1-r2",
+      "scenario": "S1",
+      "setup": "B",
+      "slotId": "B-S1-1",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": null,
+      "runId": "s1-r3",
+      "scenario": "S1",
+      "setup": "B",
+      "slotId": "B-S1-2",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": null,
+      "runId": "s1-r4",
+      "scenario": "S1",
+      "setup": "B",
+      "slotId": "B-S1-3",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": null,
+      "runId": "s1-r5",
+      "scenario": "S1",
+      "setup": "B",
+      "slotId": "B-S1-4",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "B/S1 audited C1/C2/C6 only; C3/C4 history not covered.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": null,
+      "runId": "s1-r6",
+      "scenario": "S1",
+      "setup": "B",
+      "slotId": "B-S1-5",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": "9b96fca",
+      "runId": "s2-r1",
+      "scenario": "S2",
+      "setup": "B",
+      "slotId": "B-S2-1",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": "9b96fca",
+      "runId": "s2-r2",
+      "scenario": "S2",
+      "setup": "B",
+      "slotId": "B-S2-2",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": "9b96fca",
+      "runId": "s2-r3",
+      "scenario": "S2",
+      "setup": "B",
+      "slotId": "B-S2-3",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": "9b96fca",
+      "runId": "s3-r2",
+      "scenario": "S3",
+      "setup": "B",
+      "slotId": "B-S3-1",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": "9b96fca",
+      "runId": "s3-r3",
+      "scenario": "S3",
+      "setup": "B",
+      "slotId": "B-S3-2",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    },
+    {
+      "acceptedTasks": 5,
+      "auditCoverage": {
+        "outbox_records": "unknown",
+        "side_effects": "unknown",
+        "tool_attempts": "unknown"
+      },
+      "auditScope": [
+        "C1: observed money executions (blind spot retained)",
+        "C2: no skipped iterations",
+        "C5: dataset outcome correctness",
+        "C6: final replica agreement",
+        "C3: checkpoint version history",
+        "C4: ownership/stale-action history"
+      ],
+      "auditStatus": "partial",
+      "included": true,
+      "limitations": [
+        "Historical A capacity 1; S3 slow phase 90 s differs from frozen 180 s grid.",
+        "Historical recovery/takeover inferred; no task_resumed producer. No numeric recovery duration supplied.",
+        "Money audit has lost-log/replication blind spot; not complete executor coverage.",
+        "Ram: terminal outcomes verified against s1-long5; 11 B runs total 55/55. No runner deadline proof."
+      ],
+      "metrics": {},
+      "modelMode": "stub",
+      "moneyExecutions": 11,
+      "observations": [
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_done_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audited_terminal",
+          "component": "terminal_correct_percent",
+          "identity": "run",
+          "metric": "completion_percent",
+          "value": 100.0
+        },
+        {
+          "classification": "audit_observed",
+          "component": "audited_money_duplicate_keys",
+          "identity": "run",
+          "metric": "duplicate_executions",
+          "value": 0
+        }
+      ],
+      "observedMoneyDuplicateKeys": 0,
+      "release": "9b96fca",
+      "runId": "s3-r4",
+      "scenario": "S3",
+      "setup": "B",
+      "slotId": "B-S3-3",
+      "sources": [
+        "docs/t53-evidence/evidence.json#614a76c0bd41"
+      ],
+      "status": "credited",
+      "terminalEvidence": {
+        "accepted": 5,
+        "correct": 5,
+        "done": 5
+      }
+    }
+  ],
+  "schemaVersion": "t53.results.v1",
+  "slots": [
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "A-S1-1",
+      "scenario": "S1",
+      "setup": "A"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "A-S1-2",
+      "scenario": "S1",
+      "setup": "A"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "A-S1-3",
+      "scenario": "S1",
+      "setup": "A"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "A-S1-4",
+      "scenario": "S1",
+      "setup": "A"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "A-S1-5",
+      "scenario": "S1",
+      "setup": "A"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "A-S3-1",
+      "scenario": "S3",
+      "setup": "A"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "A-S3-2",
+      "scenario": "S3",
+      "setup": "A"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "A-S3-3",
+      "scenario": "S3",
+      "setup": "A"
+    },
+    {
+      "attempts": [
+        "s1-r2"
+      ],
+      "credit": {
+        "appVersion": null,
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/duplicates.md; PR #107",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical outcome/audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit blind spot; not complete executor coverage",
+          "recovery": "inferred, not directly measured",
+          "workLost": "unknown"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s1-r2",
+        "slotId": "B-S1-1"
+      },
+      "id": "B-S1-1",
+      "scenario": "S1",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s1-r3"
+      ],
+      "credit": {
+        "appVersion": null,
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/duplicates.md; PR #107",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical outcome/audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit blind spot; not complete executor coverage",
+          "recovery": "inferred, not directly measured",
+          "workLost": "unknown"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s1-r3",
+        "slotId": "B-S1-2"
+      },
+      "id": "B-S1-2",
+      "scenario": "S1",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s1-r4"
+      ],
+      "credit": {
+        "appVersion": null,
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/duplicates.md; PR #107",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical outcome/audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit blind spot; not complete executor coverage",
+          "recovery": "inferred, not directly measured",
+          "workLost": "unknown"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s1-r4",
+        "slotId": "B-S1-3"
+      },
+      "id": "B-S1-3",
+      "scenario": "S1",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s1-r5"
+      ],
+      "credit": {
+        "appVersion": null,
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/duplicates.md; PR #107",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical outcome/audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit blind spot; not complete executor coverage",
+          "recovery": "inferred, not directly measured",
+          "workLost": "unknown"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s1-r5",
+        "slotId": "B-S1-4"
+      },
+      "id": "B-S1-4",
+      "scenario": "S1",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s1-r6"
+      ],
+      "credit": {
+        "appVersion": null,
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/duplicates.md; PR #107",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical outcome/audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit blind spot; not complete executor coverage",
+          "recovery": "inferred, not directly measured",
+          "workLost": "unknown"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s1-r6",
+        "slotId": "B-S1-5"
+      },
+      "id": "B-S1-5",
+      "scenario": "S1",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s2-r1"
+      ],
+      "credit": {
+        "appVersion": "9b96fca",
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/s2-s3.md; PR #110",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit limitations retained",
+          "recovery": "historical inference; no task_resumed producer"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s2-r1",
+        "slotId": "B-S2-1"
+      },
+      "id": "B-S2-1",
+      "scenario": "S2",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s2-r2"
+      ],
+      "credit": {
+        "appVersion": "9b96fca",
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/s2-s3.md; PR #110",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit limitations retained",
+          "recovery": "historical inference; no task_resumed producer"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s2-r2",
+        "slotId": "B-S2-2"
+      },
+      "id": "B-S2-2",
+      "scenario": "S2",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s2-r3"
+      ],
+      "credit": {
+        "appVersion": "9b96fca",
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/s2-s3.md; PR #110",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit limitations retained",
+          "recovery": "historical inference; no task_resumed producer"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s2-r3",
+        "slotId": "B-S2-3"
+      },
+      "id": "B-S2-3",
+      "scenario": "S2",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s3-r2"
+      ],
+      "credit": {
+        "appVersion": "9b96fca",
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/s2-s3.md; PR #110",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit limitations retained",
+          "recovery": "historical inference; no task_resumed producer"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s3-r2",
+        "slotId": "B-S3-1"
+      },
+      "id": "B-S3-1",
+      "scenario": "S3",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s3-r3"
+      ],
+      "credit": {
+        "appVersion": "9b96fca",
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/s2-s3.md; PR #110",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit limitations retained",
+          "recovery": "historical inference; no task_resumed producer"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s3-r3",
+        "slotId": "B-S3-2"
+      },
+      "id": "B-S3-2",
+      "scenario": "S3",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "s3-r4"
+      ],
+      "credit": {
+        "appVersion": "9b96fca",
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/s2-s3.md; PR #110",
+        "metricCoverage": {
+          "correctness": "freeze-approved historical audit credit",
+          "failover": "unknown",
+          "physicalDuplicates": "audit limitations retained",
+          "recovery": "historical inference; no task_resumed producer"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "s3-r4",
+        "slotId": "B-S3-3"
+      },
+      "id": "B-S3-3",
+      "scenario": "S3",
+      "setup": "B"
+    },
+    {
+      "attempts": [
+        "c-s1-r4"
+      ],
+      "credit": {
+        "appVersion": "2880363",
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/t41-results/",
+        "failureId": "fail-use1-1795725900",
+        "metricCoverage": {
+          "correctness": "verified 5/5",
+          "failover": "unknown; no historical probe",
+          "physicalDuplicates": "unknown",
+          "recovery": "operator-observation upper bounds only",
+          "workLost": "unknown"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "c-s1-r4",
+        "slotId": "C-S1-1"
+      },
+      "id": "C-S1-1",
+      "scenario": "S1",
+      "setup": "C"
+    },
+    {
+      "attempts": [
+        "c-s1-r5"
+      ],
+      "credit": {
+        "appVersion": "2880363",
+        "approvedBy": "Ahmed",
+        "decision": "credited",
+        "evidence": "docs/t41-results/",
+        "failureId": "fail-use1-1795728900",
+        "metricCoverage": {
+          "correctness": "verified 5/5",
+          "failover": "unknown; no historical probe",
+          "physicalDuplicates": "unknown",
+          "recovery": "operator-observation upper bounds only",
+          "workLost": "unknown"
+        },
+        "reason": "Freeze-approved historical credit; correctness is not complete metric coverage.",
+        "reference": "docs/t48-finalization.md#confirmed-freeze-policy",
+        "runId": "c-s1-r5",
+        "slotId": "C-S1-2"
+      },
+      "id": "C-S1-2",
+      "scenario": "S1",
+      "setup": "C"
+    },
+    {
+      "attempts": [
+        "s1-c-1b96d537a292"
+      ],
+      "credit": null,
+      "id": "C-S1-3",
+      "scenario": "S1",
+      "setup": "C"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "C-S1-4",
+      "scenario": "S1",
+      "setup": "C"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "C-S1-5",
+      "scenario": "S1",
+      "setup": "C"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "C-S2-1",
+      "scenario": "S2",
+      "setup": "C"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "C-S2-2",
+      "scenario": "S2",
+      "setup": "C"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "C-S2-3",
+      "scenario": "S2",
+      "setup": "C"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "C-S3-1",
+      "scenario": "S3",
+      "setup": "C"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "C-S3-2",
+      "scenario": "S3",
+      "setup": "C"
+    },
+    {
+      "attempts": [],
+      "credit": null,
+      "id": "C-S3-3",
+      "scenario": "S3",
+      "setup": "C"
+    }
+  ],
+  "sources": {
+    "approved-grid": {
+      "path": "experiments/t47-grid.yaml",
+      "sha256": "5893d04a31f6c9318d28281b6c8ceb1bcd21de465e64c1acb2b0c4a30e1f8070"
+    },
+    "docs/10-Day-Execution-Plan.md#6bbf28ace1e7": {
+      "path": "docs/10-Day-Execution-Plan.md",
+      "sha256": "6bbf28ace1e7e5788744d8fd719f8bb8c668dc784a3a22c561a5e6b5c16ac76a"
+    },
+    "docs/backlog.csv#be5f9f958961": {
+      "path": "docs/backlog.csv",
+      "sha256": "be5f9f9589616946904eba0e8939433a7e9ebd990d352e69c544b06ab1baba48"
+    },
+    "docs/cost.md#c8c23e8c8b5d": {
+      "path": "docs/cost.md",
+      "sha256": "c8c23e8c8b5d3ab350c233bf946ec36a5932e43b691fa53b96f35aa6a3f6cc04"
+    },
+    "docs/duplicates.md#7634e7e397c4": {
+      "path": "docs/duplicates.md",
+      "sha256": "7634e7e397c47976647374123e21beb8f563d4ecd20b211c57611765682bf201"
+    },
+    "docs/metrics.md#c989d7b7da10": {
+      "path": "docs/metrics.md",
+      "sha256": "c989d7b7da10536267137e1fab03fe4d6ef30ff4c57a7d379bd866577e3b4ec1"
+    },
+    "docs/qa.md#9d7b859da576": {
+      "path": "docs/qa.md",
+      "sha256": "9d7b859da5766f2692a56381ab84c09b57c5d45fc9c193db215470535f45687a"
+    },
+    "docs/report-correctness-limits.md#e12e1547007f": {
+      "path": "docs/report-correctness-limits.md",
+      "sha256": "e12e1547007f250809aa0d2ad2595b2b36a330d0581967817b53550f08d0c905"
+    },
+    "docs/report-service-recovery.md#79f3885e3ac9": {
+      "path": "docs/report-service-recovery.md",
+      "sha256": "79f3885e3ac90eeb47c1cd75200532a9b3df32debea12faffe783b9b932b572e"
+    },
+    "docs/s2-s3.md#348e01b0333c": {
+      "path": "docs/s2-s3.md",
+      "sha256": "348e01b0333c5aa95ac92f7105803197f223982a1db8aaa31028bf8a7ea014ae"
+    },
+    "docs/t41-results/README.md#fa777c828fe0": {
+      "path": "docs/t41-results/README.md",
+      "sha256": "fa777c828fe0f5ca222ababa034d3f233a6ff1b77df2e74bb6de7eb5112c2f3b"
+    },
+    "docs/t41-results/calculator-metrics.json#ecf4c36b1e19": {
+      "path": "docs/t41-results/calculator-metrics.json",
+      "sha256": "ecf4c36b1e19e737dcad798dee6e8526e6ac055c87c8cdfd3980370373a00a73"
+    },
+    "docs/t41-results/source-inventory.json#6f7f8e637ef9": {
+      "path": "docs/t41-results/source-inventory.json",
+      "sha256": "6f7f8e637ef9a3be1befa664d799f1625a1c827cd6acae648450803269bbdd2c"
+    },
+    "docs/t41-results/verified-results.json#9a4c813ad0c6": {
+      "path": "docs/t41-results/verified-results.json",
+      "sha256": "9a4c813ad0c6b07fbd17fb6889b0cd6c4afc9f37c4451fd69c40f709855b1a2a"
+    },
+    "docs/t48-finalization.md#baa495a32241": {
+      "path": "docs/t48-finalization.md",
+      "sha256": "baa495a32241b011f5ecc588c29fd67a97049396b952b5da7a01d8c6cbfce4b8"
+    },
+    "docs/t53-evidence/evidence.json#614a76c0bd41": {
+      "path": "docs/t53-evidence/evidence.json",
+      "sha256": "614a76c0bd41461c27e8f72acc40341d41f94c0dc355e4b6b853e0535c7114b4"
+    }
+  },
+  "status": "preliminary",
+  "taskTotals": {
+    "deadline": {
+      "correct": {
+        "denominator": 0,
+        "numerator": 0,
+        "percent": null,
+        "runIds": []
+      },
+      "done": {
+        "denominator": 0,
+        "numerator": 0,
+        "percent": null,
+        "runIds": []
+      }
+    },
+    "terminal": {
+      "correct": {
+        "denominator": 65,
+        "numerator": 65,
+        "percent": 100.0,
+        "runIds": [
+          "c-s1-r4",
+          "c-s1-r5",
+          "s1-r2",
+          "s1-r3",
+          "s1-r4",
+          "s1-r5",
+          "s1-r6",
+          "s2-r1",
+          "s2-r2",
+          "s2-r3",
+          "s3-r2",
+          "s3-r3",
+          "s3-r4"
+        ]
+      },
+      "done": {
+        "denominator": 65,
+        "numerator": 65,
+        "percent": 100.0,
+        "runIds": [
+          "c-s1-r4",
+          "c-s1-r5",
+          "s1-r2",
+          "s1-r3",
+          "s1-r4",
+          "s1-r5",
+          "s1-r6",
+          "s2-r1",
+          "s2-r2",
+          "s2-r3",
+          "s3-r2",
+          "s3-r3",
+          "s3-r4"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+setup,scenario,component,unit,level,denominator,classification,release,cohort,tasksPerRun,median,conditions,minimum,maximum,n,runs,coverage,exactRuns,missing,pending,limitations
+A,S1,accepted_task,USD/accepted task,run,accepted tasks,pending,,{},,,,,,0,0,0/0,0,0,5,Estimates are not billing; partial allocations are not full cost.
+A,S1,verified_correct_task,USD/verified correct task,run,verified correct completions,pending,,{},,,,,,0,0,0/0,0,0,5,Estimates are not billing; partial allocations are not full cost.
+A,S2,accepted_task,USD/accepted task,run,accepted tasks,not_applicable,,{},,,,,,0,0,0/0,0,0,0,Estimates are not billing; partial allocations are not full cost.
+A,S2,verified_correct_task,USD/verified correct task,run,verified correct completions,not_applicable,,{},,,,,,0,0,0/0,0,0,0,Estimates are not billing; partial allocations are not full cost.
+A,S3,accepted_task,USD/accepted task,run,accepted tasks,pending,,{},,,,,,0,0,0/0,0,0,3,Estimates are not billing; partial allocations are not full cost.
+A,S3,verified_correct_task,USD/verified correct task,run,verified correct completions,pending,,{},,,,,,0,0,0/0,0,0,3,Estimates are not billing; partial allocations are not full cost.
+B,S1,accepted_task,USD/accepted task,run,accepted tasks,missing,unknown,{},5,,,,,0,0,0/5,0,5,0,Estimates are not billing; partial allocations are not full cost.
+B,S1,verified_correct_task,USD/verified correct task,run,verified correct completions,missing,unknown,{},5,,,,,0,0,0/5,0,5,0,Estimates are not billing; partial allocations are not full cost.
+B,S2,accepted_task,USD/accepted task,run,accepted tasks,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Estimates are not billing; partial allocations are not full cost.
+B,S2,verified_correct_task,USD/verified correct task,run,verified correct completions,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Estimates are not billing; partial allocations are not full cost.
+B,S3,accepted_task,USD/accepted task,run,accepted tasks,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Estimates are not billing; partial allocations are not full cost.
+B,S3,verified_correct_task,USD/verified correct task,run,verified correct completions,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Estimates are not billing; partial allocations are not full cost.
+C,S1,accepted_task,USD/accepted task,run,accepted tasks,missing,2880363,{},5,,,,,0,0,0/2,0,2,3,Estimates are not billing; partial allocations are not full cost.
+C,S1,verified_correct_task,USD/verified correct task,run,verified correct completions,missing,2880363,{},5,,,,,0,0,0/2,0,2,3,Estimates are not billing; partial allocations are not full cost.
+C,S2,accepted_task,USD/accepted task,run,accepted tasks,pending,,{},,,,,,0,0,0/0,0,0,3,Estimates are not billing; partial allocations are not full cost.
+C,S2,verified_correct_task,USD/verified correct task,run,verified correct completions,pending,,{},,,,,,0,0,0/0,0,0,3,Estimates are not billing; partial allocations are not full cost.
+C,S3,accepted_task,USD/accepted task,run,accepted tasks,pending,,{},,,,,,0,0,0/0,0,0,3,Estimates are not billing; partial allocations are not full cost.
+C,S3,verified_correct_task,USD/verified correct task,run,verified correct completions,pending,,{},,,,,,0,0,0/0,0,0,3,Estimates are not billing; partial allocations are not full cost.
