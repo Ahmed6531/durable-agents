@@ -144,8 +144,9 @@ constructed duplicates before being trusted.
 
 No claim of that. The design gives at-most-once per idempotency key inside one region, and
 across regions it relies on the margin. What we show is 0 duplicates in 143 money executions in
-these runs before the grid, and 0 in 55 more in the 5 counted grid runs (198 in all), with the
-one case the audit cannot see named as a limit.
+the takeover runs before the grid, and 0 in 88 more in the 8 audited grid runs where B took over
+(231 in all, counted and supplementary runs alike; which runs count as grid slots is in the T53
+tables), with the one case the audit cannot see named as a limit.
 **Evidence:** report limits 3 and 7.
 
 ### 12. What about clock skew?
@@ -173,10 +174,11 @@ failed for the opposite reason: in c-s1-r2, A was failed at 19:13:29 UTC, before
 were submitted at 19:19:00, so B ran all 5 from the start and there was nothing to take over.
 It still measured the setup C failover: the domain answered from B 2 min 06 s after the
 failure started.
-In the grid: C-S1-3 attempt 1 (A never went down, the failure script was interrupted) and
-C-S3-2 (no failure) finished in A; C-S3-1 and C-S3-3 are invalid on paperwork or on the probe
-side. All four have correct outcomes (20/20), and the three audited so far show 0 duplicates and
-0 stale actions (C-S3-2's audit follows the grid); they are reported as supplementary.
+In the grid, by run ID: `s1-c-1b96d537a292`, `s1-c-948d3b6cca38`, `s1-c-85d0fed7d181` and
+`s3-c-130969feaf73` had no failure and finished in A; `s1-c-89ce141c4dc8`, `s1-c-42650706339e`,
+`s3-c-ad59d42b54ae` and `s3-c-ffde9b1cf8fa` had clean takeovers by B but are invalid on the
+controller's paperwork or probe. They are kept and reported as supplementary; every one audited
+so far has 0 duplicates, 0 stale actions and all outcomes correct.
 **Evidence:** `docs/duplicates.md`, `docs/setup-c-runs.md`, `docs/s2-s3.md`; Kamel's grid audits.
 
 ### 15. What does the warm standby cost?
