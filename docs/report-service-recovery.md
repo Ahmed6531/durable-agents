@@ -251,11 +251,15 @@ written.
    stale-message check, so A's late attempt would be rejected by design. That rejection was not
    observed in this run, because A failed before it reached the queued message.
 
-   How often: across the 12 setup C runs (60 tasks, Nov 26–28), 44 resumes were failover
-   takeovers and 3 came through the quiet-period path, all the same task (v1-21) after waits of
-   93–96 s, just past the 90 s: one same-region resume (C-S1-3 attempt 1) and two early takeovers by
-   B (C-S3-3 and the C-S1-3 retry, which never failed A). Runs c-s1-r4, c-s1-r5, C-S1-4, C-S1-5 and
-   C-S2-1 to C-S2-3 had none. Counted from `task_resumed` in both regions' service logs.
+   How often: across the 18 setup C runs (90 tasks, Nov 26–28, including invalid and incomplete
+   attempts), 69 resumes were failover takeovers and 4 came through the quiet-period path. Three
+   were v1-21's next message after waits of 93–96 s, just past the 90 s: one same-region resume
+   (C-S1-3 attempt 1) and two early takeovers by B (C-S3-3 and a C-S1-3 retry that never failed A).
+   The fourth was v1-38's first message in the C-S1-5 retry (`s1-c-00dc4858b00e`): still NEW about
+   100 s after submission, A's own recovery job re-enqueued it at 18:03:54 through the NEW-task path,
+   just before A was failed; B then took the task over normally. Every other run had none. Counted
+   from `task_resumed` and `recovery_started` in both regions' service logs; a resume in region A is
+   never counted as a takeover.
 
    When A dies mid-iteration, the quiet period plays no part: those tasks hold leases, and B waits
    for lease expiry plus the 30 s margin instead (`docs/demo.md`). A longer quiet period, or a lower
