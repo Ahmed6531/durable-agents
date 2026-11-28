@@ -108,3 +108,6 @@ Details: [infra/README.md](infra/README.md).
 ## Rules
 One owner per issue. Interfaces live in [docs/contracts.md](docs/contracts.md); a contract change
 needs a PR approved by both sides. `main` always deploys; merge commits only.
+
+## License
+MIT, see [LICENSE](LICENSE).
