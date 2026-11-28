@@ -66,7 +66,7 @@ if [ "$NEW" = 0 ] && [ "$RUN" = 0 ]; then pass "nothing in flight (NEW 0, RUNNIN
 ROWS=$(aws dynamodb scan --region us-east-1 --table-name agent_state --select COUNT \
   --filter-expression 'begins_with(PK, :t) OR begins_with(PK, :o)' \
   --expression-attribute-values "{\":t\":{\"S\":\"TASK#$PREFIX\"},\":o\":{\"S\":\"OUTBOX#$PREFIX\"}}" \
-  --query Count --output text 2>/dev/null)
+  --query Count --output text 2>/dev/null | tr -s '\t ' '\n' | awk '{n+=$1} END{print n+0}')
 if [ "$ROWS" = 0 ]; then pass "no leftover $PREFIX rows"; else
   fail "$ROWS leftover $PREFIX rows" "after the audit and metrics are done: Kamel: bash scripts/reset_state.sh C $PREFIX"; fi
 
