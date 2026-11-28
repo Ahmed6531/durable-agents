@@ -58,7 +58,7 @@
         region: typeof task.ownerRegion === "string" && task.ownerRegion ? task.ownerRegion : null,
         outcome: task.actualOutcome === undefined || task.actualOutcome === null ? "Unavailable" :
           JSON.stringify(task.actualOutcome) + (task.outcomeEvidenceComplete === true ? "" : " (unverified)"),
-        error: task.error};
+        error: task.error, correctness: "Unknown (no expected-outcome checker)", recovery: "Unknown (no calculator evidence)"};
     });
     const counts = Object.fromEntries(statuses.map(key => [key, count(status.counts?.[key])]));
     counts.total = Object.values(counts).every(v => v !== null) ? Object.values(counts).reduce((a, b) => a + b, 0) : null;
@@ -66,7 +66,7 @@
       region: typeof status.region === "string" && status.region ? status.region :
         typeof health?.region === "string" ? health.region : null,
       simulation: status.simulation === true || payload?.simulation === true,
-      outboxCount: count(outbox?.count), outboxDuplicates: duplicateRows(outbox)};
+      outboxCount: count(outbox?.count), outboxDuplicates: duplicateRows(outbox), outboxItems: outbox?.items ?? []};
   }
   async function load(request, ids) {
     const warnings = [];
@@ -84,7 +84,7 @@
     }
     const [status, outbox, health, ...tasks] = await Promise.all([
       get("/status", b => object(b.counts) && statuses.every(k => count(b.counts[k]) !== null)),
-      get("/outbox", b => count(b.count) !== null && Array.isArray(b.items) && b.count === b.items.length),
+      get("/outbox", b => count(b.count) !== null && Array.isArray(b.items) && b.count === b.items.length && b.items.every(object)),
       get("/region-health", b => typeof b.ok === "boolean" && typeof b.worker?.running === "boolean" && typeof b.recovery?.running === "boolean", true),
       ...ids.map(id => get("/tasks/" + encodeURIComponent(id), b => b.taskId === id && typeof b.status === "string"))
     ]);
@@ -118,7 +118,7 @@
     }
     return value;
   }
-  const api = {normalize, mock, taskIds, manifest, load, batchSummary, metricSummary};
+  const api = {duplicateRows, normalize, mock, taskIds, manifest, load, batchSummary, metricSummary};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DashboardData = api;
 })(globalThis);

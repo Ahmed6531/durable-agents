@@ -81,12 +81,24 @@ class Handler(BaseHTTPRequestHandler):
         files = {'/': ('index.html', 'text/html; charset=utf-8'),
                  '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
                  '/data.js': ('data.js', 'text/javascript; charset=utf-8'),
+                 '/evidence.js': ('evidence.js', 'text/javascript; charset=utf-8'),
+                 '/presentation.js': ('presentation.js', 'text/javascript; charset=utf-8'),
+                 '/replay.json': ('replay.json', 'application/json'),
+                 '/results.json': ('../docs/t53-results/results.json', 'application/json'),
+                 '/results.schema.json': ('../docs/t53-results.schema.json', 'application/json'),
                  '/style.css': ('style.css', 'text/css; charset=utf-8')}
+        for chart in ('failover_time_seconds', 'work_lost', 'duplicate_executions', 'cost_per_task_usd'):
+            files[f'/charts/{chart}.png'] = (f'../docs/t53-results/{chart}.png', 'image/png')
         name, content_type = files.get(self.path.split('?')[0], (None, None))
         if name is None:
             self.reply(404, b'{"error":"Not found"}')
         else:
-            self.reply(200, (ROOT / name).read_bytes(), content_type)
+            try:
+                body = (ROOT / name).read_bytes()
+            except OSError:
+                self.reply(404, b'{"error":"Saved dashboard asset unavailable"}')
+                return
+            self.reply(200, body, content_type)
 
 
 def main():

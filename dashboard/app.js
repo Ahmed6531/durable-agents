@@ -1,9 +1,10 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let timer, controller, generation = 0, manifestGeneration = 0;
-let regionHistory = [];
+let regionHistory = [], lastKnown;
 function clearData() {
   $("tasks").replaceChildren(); $("counts").replaceChildren();
+  lastKnown = null;
   for (const id of ["region", "updated", "service-health", "recovery-health"]) $(id).textContent = "—";
   $("outbox-box").hidden = true; $("task-caption").textContent = "No current data";
   $('outbox-duplicates').textContent = 'Unknown';
@@ -20,7 +21,7 @@ function render(data) {
     item.textContent = `${entry.timestamp} · ${entry.region}`;
     $('region-timeline').append(item);
   }
-  $("updated").textContent = new Date().toLocaleTimeString();
+  $("updated").textContent = data.stale ? `STALE · ${data.observedAt || "last known"}` : new Date().toLocaleTimeString();
   $("mode-badge").textContent = $("mode").value === "mock" ? "Synthetic mock data" : data.simulation ? "HTTP API · local simulation" : "HTTP API";
   $("counts").replaceChildren();
   for (const [key, label] of [["total", "Total"], ["NEW", "Pending"], ["RUNNING", "Running"], ["DONE", "Completed"], ["FAILED", "Failed"]]) {
@@ -31,11 +32,20 @@ function render(data) {
   $("tasks").replaceChildren();
   for (const task of data.tasks) {
     const row = document.createElement("tr");
-    for (const value of [task.taskId, task.status, task.iteration ?? "—", task.region ?? "—", task.error || task.outcome]) {
-      const cell = document.createElement("td"); cell.textContent = value;
-      if (value === task.status) cell.className = `state ${task.status}`;
+    const correctness=task.correctness?.startsWith('Verified correct')?'Verified correct':task.correctness?.startsWith('Verified incorrect')?'Verified incorrect':'Unknown';
+    const recovery={verified_cross_region:'Verified A → B',same_region:'Same-region recovery',unknown:'Unverified'}[task.recovery]||'Unknown';
+    const values=[task.taskId,task.status,task.iteration??"—",task.region??"—",task.error||task.outcome,correctness,recovery,task.checkpoint??"Unavailable"];
+    values.forEach((value,column)=>{
+      const cell=document.createElement('td');
+      if(column===4&&value&&value!=='Unavailable') {
+        const details=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('pre');
+        let label='Outcome / error details';
+        try {label=JSON.parse(value).finalAction||'Outcome details';} catch {label=task.error?'Stale / error details':'Outcome details';}
+        summary.textContent=label;body.textContent=value;details.append(summary,body);cell.append(details);
+      } else cell.textContent=value;
+      if(column===1)cell.className=`state ${task.status}`;
       row.append(cell);
-    }
+    });
     $("tasks").append(row);
   }
   $("task-caption").textContent = `${data.tasks.length} monitored · ${data.tasks.filter(t => t.status !== "Unknown").length} available`;
@@ -46,6 +56,9 @@ function render(data) {
   const state = value => value === true ? "running" : value === false ? "stopped" : "unknown";
   $("service-health").textContent = health ? `${health.ok ? "Healthy" : "Degraded"} · worker ${state(health.worker?.running)}` : "Unavailable";
   $("recovery-health").textContent = recovery ? `${state(recovery.running)} · last scan ${recovery.lastScanOk === true ? "OK" : recovery.lastScanOk === false ? "failed" : "unknown"} · recovered ${recovery.totalRecovered ?? "unknown"}${recovery.lastError ? ` · ${recovery.lastError}` : ""}` : "Unavailable";
+  if (data.stale && (!data.staleFields || data.staleFields.includes("health"))) {$("service-health").textContent="STALE · "+$("service-health").textContent;$("recovery-health").textContent="STALE · "+$("recovery-health").textContent;}
+  globalThis.DashboardDemo?.observation(data);
+  $("counts-title") && ($("counts-title").textContent = $("mode").value === "replay" ? "Recorded task subset (last known)" : "Global task counts (table view)");
   $("notice").className = data.warnings.length ? "error" : "";
   $("notice").textContent = data.warnings.join("; ") || (data.tasks.length ? "Up to date" : "Global status loaded. Add task IDs or a manifest to monitor individual tasks.");
 }
@@ -53,7 +66,8 @@ async function refresh() {
   const current = ++generation;
   clearTimeout(timer); controller?.abort(); controller = new AbortController();
   const activeController = controller;
-  clearData(); $("notice").className = ""; $("notice").textContent = "Loading…";
+  if ($("mode").value === "replay") return;
+  $("notice").className = ""; $("notice").textContent = "Loading…";
   const timeout = setTimeout(() => activeController.abort(), 4000);
   try {
     let data;
@@ -66,14 +80,32 @@ async function refresh() {
       }, ids);
     }
     if (current !== generation) return;
+    if (lastKnown && $("mode").value === "api") {
+      data.staleFields=[];
+      if (data.counts.total === null && lastKnown.counts.total !== null) {data.counts=lastKnown.counts;data.staleFields.push('counts');}
+      if (!data.region && lastKnown.region) {data.region=lastKnown.region;data.staleFields.push('region');}
+      if (!data.health && lastKnown.health) {data.health=lastKnown.health;data.staleFields.push('health');}
+      if (data.outboxCount === null && lastKnown.outboxCount !== null) {data.outboxCount=lastKnown.outboxCount;data.outboxDuplicates=lastKnown.outboxDuplicates;data.outboxItems=lastKnown.outboxItems;data.staleFields.push('outbox');}
+      data.tasks=data.tasks.map(task=>{
+        const previous=lastKnown.tasks.find(p=>p.taskId===task.taskId);
+        if(task.status!=='Unknown'||!previous||previous.status==='Unknown')return task;
+        data.staleFields.push(task.taskId);
+        return {...previous,error:'STALE · last known: '+lastKnown.observedAt+' · '+previous.outcome};
+      });
+      data.stale=data.staleFields.length>0;
+      if(data.stale)data.warnings.push(`STALE ${data.staleFields.join(', ')} retained from ${lastKnown.observedAt}; other endpoints are current`);
+    }
+    data.observedAt=data.stale?lastKnown.observedAt:new Date().toISOString();
+    lastKnown=data;
     render(data);
   } catch (error) {
     if (current !== generation) return;
-    clearData(); $("mode-badge").textContent = $("mode").value === "mock" ? "Synthetic mock data" : "HTTP API · unavailable";
+    if (lastKnown) {lastKnown.stale=true;lastKnown.staleFields=null;render(lastKnown);}
+    else clearData(); $("mode-badge").textContent = $("mode").value === "mock" ? "Synthetic mock data" : "HTTP API · unavailable";
     $("notice").className = "error"; $("notice").textContent = `Could not refresh: ${error.message}`;
   } finally {
     clearTimeout(timeout);
-    if (current === generation && Number($("interval").value)) timer = setTimeout(refresh, Number($("interval").value));
+    if (current === generation && $("mode").value !== "replay" && Number($("interval").value)) timer = setTimeout(refresh, Number($("interval").value));
   }
 }
 $("manifest").addEventListener("change", async () => {
@@ -93,9 +125,9 @@ $("manifest").addEventListener("change", async () => {
   }
 });
 $("controls").addEventListener("submit", event => {event.preventDefault(); refresh();});
-$('mode').addEventListener('change', () => {regionHistory = []; clearData(); refresh();});
-$('interval').addEventListener('change', () => {clearData(); refresh();});
-window.addEventListener("pagehide", () => {clearTimeout(timer); controller?.abort();});
+$('mode').addEventListener('change', () => {manifestGeneration++; regionHistory = []; clearData(); refresh(); globalThis.DashboardDemo?.mode();});
+$('interval').addEventListener('change', () => {refresh();});
+window.addEventListener("pagehide", () => {generation++; manifestGeneration++; clearTimeout(timer); controller?.abort();});
 refresh();
 
 let batchGeneration = 0;
