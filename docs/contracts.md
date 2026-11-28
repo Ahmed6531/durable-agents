@@ -63,7 +63,9 @@ DynamoStore reads `STATE_TABLE` (default `agent_state`) and `AWS_REGION` (defaul
   claim_lease(task_id, owner, region) will. claim_lease's signature and Lease are unchanged.
 - find_stale_new(older_than_ms) (T36): NEW tasks not updated for at least older_than_ms, from
   the status index (sort key updatedAt). Discovery only; the recovery job still claims first.
-- Owner calls check_lease before every tool call; if False it stops without calling the tool.
+- Owner checks its lease before every tool call (`TaskSession.call_tool` → `assert_lease`, which
+  raises `LeaseHeld` if the lease is lost or expired) and stops without calling the tool.
+  `check_lease` is the store-level equivalent (returns a bool; used by tests).
 - A takeover bumps leaseEpoch. Margin must stay larger than clock skew (chrony on instances).
 - Limit: conditional writes are atomic only in the region that receives them; Global Tables replicate asynchronously, so cross-region safety depends on the margin exceeding replication lag (docs/replication.md, T26). Region B may redo one iteration, never skip one (tests/test_failover_stale_read.py).
 

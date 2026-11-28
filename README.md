@@ -37,10 +37,40 @@ check both before a run.
     make test                          # all Python tests (in-memory + local)
     STATE_TEST_MOTO=1 make test        # also the DynamoDB tests on moto
     node --test tests/dashboard.test.cjs
-    make run                           # service on localhost:8000 (local queue, in-memory store)
+    TOOL_CLIENT=local make run         # service on localhost:8000 running the real agent (stub model,
+                                       # local tools, in-memory store); without TOOL_CLIENT a placeholder
+                                       # step finishes every task in one iteration
     make demo                          # one agent run with the stub model
 
 On Windows without make: `.\make.ps1 test | run | package | upload`.
+
+## Configuration
+Environment variables read by the service. On EC2, `deploy/bootstrap.sh` writes the "EC2" ones into
+`/etc/agent.env` from Terraform; on a laptop the defaults give an in-memory store and a local queue.
+
+| Variable | Default | Set by / purpose |
+|---|---|---|
+| `REGION`, `AWS_REGION` | `local` | EC2: the instance's region |
+| `INSTANCE_ID`, `APP_VERSION` | `laptop`, `dev` | EC2; shown in `/region-health` |
+| `SETUP` | `B` | EC2, from `experiment_setup`: `A`, `B` or `C` |
+| `MODEL_MODE`, `BEDROCK_MODEL_ID` | `stub`, Nova Lite | EC2, from `model_mode`; the Bedrock model ID ([docs/bedrock.md](docs/bedrock.md)) |
+| `TOOL_CLIENT` | unset (placeholder step) | EC2: `lambda`; laptop: `local` runs the real agent with local tools |
+| `QUEUE_URL` | unset (local queue) | EC2: the region's SQS queue |
+| `STATE_BACKEND` | `memory` on a laptop, `dynamo` on EC2 | `memory` or `dynamo` |
+| `STATE_TABLE` (`TABLE_NAME`) | `agent_state` | EC2 sets both to the same table; `STATE_TABLE` wins |
+| `STATE_STATUS_INDEX` | `status-index` | The GSI the recovery job queries |
+| `DYNAMODB_ENDPOINT` | unset | DynamoDB Local for tests |
+| `STATE_CROSS_REGION_MARGIN_MS` | `30000` | Cross-region takeover margin ([docs/failover.md](docs/failover.md)) |
+| `RECOVERY_ENABLED` | `1` | `0` turns the recovery job off |
+| `RECOVERY_INTERVAL_SECONDS` | `30` | Time between recovery scans |
+| `RECOVERY_QUIET_MS` | `90000` | How long a task between iterations is left alone (report limit 5) |
+| `RUN_ID`, `EVENT_LOG_PATH` | `local`, unset | Event `runId`; optional local JSONL copy of the events |
+| `MODEL_SEED`, `CRASH_POINT` | `0`, unset | Stub model seed; a fixed crash point for tests (on EC2 the crash point comes from SSM) |
+| `PLACEHOLDER_STEPS`, `PLACEHOLDER_STEP_SECONDS` | `1`, `0.2` | Only the placeholder step used without `TOOL_CLIENT` |
+| `LOG_LEVEL` | `INFO` | Service log level |
+
+Experiment knobs live in SSM, not in the environment: `/agents/crash-point`, `/agents/slow-down-ms`
+and `/agents/failure-id` ([infra/README.md](infra/README.md)).
 
 ## API
 | Endpoint | Purpose |
