@@ -1,6 +1,6 @@
 # Prefix reset decision — 29 November 2026
 
-Safe to reset with documented evidence limitations, exact task-ID prefixes only (including each trailing hyphen):
+Safe to clear task and outbox rows with documented evidence limitations, exact task-ID prefixes only (including each trailing hyphen):
 
 - `c-s1-r4-` (C-S1-1 historical credit)
 - `c-s1-r5-` (C-S1-2 historical credit)
@@ -23,3 +23,5 @@ Safe to reset with documented evidence limitations, exact task-ID prefixes only 
 For the 15 new runs, accepted-task, client, manual failure and A-restoration, both regional worker, probe, outcome, two-region table and audit evidence is retained; offline outcome and audit checks were rerun. The two historical C/S1 runs have both replica exports, worker and failure/restoration logs and independently verified outcomes/audits, but no retained probe or original client runner events. Their earlier preservation-only reset verdicts were reviewed and 481 files in the historical verification packets matched their recorded hashes. Resetting rows cannot recreate their absent probe measurements. This does not prove physical exactly-once execution or complete transient replication history. Confirm the reset command matches these exact run IDs and no broader prefix.
 
 Historical Setup B, invalid and supplementary attempts are not cleared by this list; assess separately. Full teardown remains conditional on preserving all required table and CloudWatch evidence.
+
+This is a preservation decision for the listed rows, not clearance for unrelated queue or infrastructure changes. `reset_state.sh` also purges all four queues and changes regional settings and instance counts; those broader effects require separate operational coordination.
