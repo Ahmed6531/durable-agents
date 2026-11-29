@@ -4,6 +4,20 @@ A payment-operations ReAct agent that saves every step to a DynamoDB Global Tabl
 If region A (us-east-1) dies mid-task, region B (us-west-2) rebuilds the work from the
 table, not from A's queue, and finishes each task without repeating a payment.
 
+## Results
+- **Report:** [docs/report-v1.md](docs/report-v1.md) (assembly order and rules: [docs/report.md](docs/report.md)).
+- **Grid:** setups A, B and C under scenarios S1–S3, from three ledgers: `t48-grid-001`
+  (C-S1/S2 and the setup B credits), `t48-grid-002-a` (setup A) and `t48-grid-003-c-s3` (C-S3 retries).
+  The ledgers and run folders are not in the repository (`results/` is gitignored); they are in
+  the submission's export zips: `t48-grid-001.zip`, and `grid-export-full.zip` for the other two.
+  Run logs: [docs/setup-c-runs.md](docs/setup-c-runs.md), [docs/s2-s3.md](docs/s2-s3.md).
+- **Tables and charts:** [docs/t53-final-results/](docs/t53-final-results/README.md) (median, min,
+  max and count per metric, setup and scenario, and five charts), from one command:
+  `python -m experiments.aggregate --input docs/t53-evidence --input docs/t53-final-evidence --output results/t53-final-reproduced`
+  ([docs/t53-final-evidence/](docs/t53-final-evidence/README.md), review: [docs/t53-final-review.md](docs/t53-final-review.md)).
+  Metric definitions: [docs/metrics.md](docs/metrics.md).
+- **Demo:** [docs/demo.md](docs/demo.md). Cost: [docs/cost.md](docs/cost.md).
+
 ## How it works
 - **Service** (`service/`): FastAPI on EC2 behind an ALB per region, Route 53 failover on
   `durable-agents.click`. A worker takes one `{taskId, iteration}` message from its region's
@@ -42,7 +56,9 @@ check both before a run.
                                        # step finishes every task in one iteration
     make demo                          # one agent run with the stub model
 
-On Windows without make: `.\make.ps1 test | run | package | upload`.
+The tests run on macOS and Linux. On Windows, use WSL: `experiments/batch.py` locks the grid
+with `fcntl` (POSIX only), so its tests cannot load there, and the Ctrl-C and subprocess tests
+of the runner and probe also fail. `.\make.ps1 run | package | upload` still works on Windows.
 
 ## Configuration
 Environment variables read by the service. On EC2, `deploy/bootstrap.sh` writes the "EC2" ones into
