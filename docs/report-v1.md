@@ -22,7 +22,8 @@ setup A 6/8 valid (A-S3-2/3 cut for time), across three ledgers (§5.6, §6).
 
 **Results.**
 - **Correctness held in every run.** Every audited grid run: 0 duplicate money executions,
-  0 stale actions, 0 versions backward, every task taken over in region B and every outcome
+  0 stale actions, 0 versions backward, every task A had started taken over in region B (4 setup B
+  S2/S3 tasks had not started in A and were run by B from the start, §7.3) and every outcome
   correct (§7). Over the 13 takeover runs before the grid and the 26 exported grid runs:
   **422 money executions, 0 duplicates.**
   Setup A restarts from iteration 0 as designed and still pays once, through the idempotency key.
@@ -519,7 +520,7 @@ task recovery is failure confirmation to the runner's first observation of DONE.
 | A / S3 (cold, no checkpoint) | 52.5, 1 | 136.9 [80.5, 138.5], 4 / 1 | 0.0076 | 100 % |
 | B / S1–S3 (cold) | missing: freeze-credit runs had no probe | missing | 0.0023–0.0029 | — |
 
-- **Duplicates: 0 in every cell** (`duplicate_executions.md`, audit-observed for all 30 slots).
+- **Duplicates: 0 in every cell** (`duplicate_executions.md`, audit-observed for the 28 completed or credited slots; A-S3-2/3 were cut).
 - C/S1 failover has 3 runs: the two credited runs (`c-s1-r4`/`r5`, release 2880363) predate the
   probe; their recovery times are listed separately as upper bounds (139.3 [126.8, 151.9]).
 - Cost per task is a partial infrastructure estimate, not billing (`cost_per_task_usd.md`).
