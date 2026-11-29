@@ -1,0 +1,271 @@
+[
+ {
+  "runId": "c-s1-r4-",
+  "setup": "C",
+  "start": "2026-11-26T20:43:00Z",
+  "end": "2026-11-26T20:53:10Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again after restore (Kamel's fail/restore logs)",
+  "slot": "C-S1-1"
+ },
+ {
+  "runId": "c-s1-r5-",
+  "setup": "C",
+  "start": "2026-11-26T21:33:00Z",
+  "end": "2026-11-26T21:39:37Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again after restore (Kamel's fail/restore logs)",
+  "slot": "C-S1-2"
+ },
+ {
+  "runId": "s1-c-f4b4a623d936",
+  "slot": "C-S1-3",
+  "setup": "C",
+  "start": "2026-11-28T17:21:23Z",
+  "end": "2026-11-28T17:28:27Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s1-c-3d43bd9f15e0",
+  "slot": "C-S1-4",
+  "setup": "C",
+  "start": "2026-11-28T17:47:18Z",
+  "end": "2026-11-28T17:56:45Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s1-c-45445618f151",
+  "slot": "C-S1-5",
+  "setup": "C",
+  "start": "2026-11-28T18:26:31Z",
+  "end": "2026-11-28T18:35:33Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s2-c-684908badc98",
+  "slot": "C-S2-1",
+  "setup": "C",
+  "start": "2026-11-27T20:20:02Z",
+  "end": "2026-11-27T20:26:35Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s2-c-670bce91b1e4",
+  "slot": "C-S2-2",
+  "setup": "C",
+  "start": "2026-11-27T20:41:02Z",
+  "end": "2026-11-27T20:47:03Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s2-c-5434fa0660df",
+  "slot": "C-S2-3",
+  "setup": "C",
+  "start": "2026-11-28T15:57:00Z",
+  "end": "2026-11-28T16:03:25Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s3-c-0169a718dbf1",
+  "slot": "C-S3-1",
+  "setup": "C",
+  "start": "2026-11-28T21:02:53Z",
+  "end": "2026-11-28T21:11:39Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s3-c-ee5b060d3d5c",
+  "slot": "C-S3-2",
+  "setup": "C",
+  "start": "2026-11-28T20:38:49Z",
+  "end": "2026-11-28T20:48:06Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s3-c-2fb74d001552",
+  "slot": "C-S3-3",
+  "setup": "C",
+  "start": "2026-11-28T20:50:37Z",
+  "end": "2026-11-28T21:00:38Z",
+  "tasks": 5,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s1-a-f5217ab2e963",
+  "slot": "A-S1-1",
+  "setup": "A4",
+  "start": "2026-11-28T22:59:35Z",
+  "end": "2026-11-28T23:05:25Z",
+  "tasks": 4,
+  "bUpMinutes": 4.8,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s1-a-699ec7f9de68",
+  "slot": "A-S1-2",
+  "setup": "A4",
+  "start": "2026-11-28T21:48:28Z",
+  "end": "2026-11-28T21:54:44Z",
+  "tasks": 4,
+  "bUpMinutes": 5.1,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s1-a-281922e061fa",
+  "slot": "A-S1-3",
+  "setup": "A4",
+  "start": "2026-11-28T21:58:20Z",
+  "end": "2026-11-28T22:04:30Z",
+  "tasks": 4,
+  "bUpMinutes": 5.1,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s1-a-1a8474da622c",
+  "slot": "A-S1-4",
+  "setup": "A4",
+  "start": "2026-11-28T22:07:57Z",
+  "end": "2026-11-28T22:13:47Z",
+  "tasks": 4,
+  "bUpMinutes": 4.8,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s1-a-ed6bc1a8c847",
+  "slot": "A-S1-5",
+  "setup": "A4",
+  "start": "2026-11-28T22:17:34Z",
+  "end": "2026-11-28T22:23:16Z",
+  "tasks": 4,
+  "bUpMinutes": 4.8,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s3-a-ed8205c32d34",
+  "slot": "A-S3-1",
+  "setup": "A4",
+  "start": "2026-11-28T22:39:52Z",
+  "end": "2026-11-28T22:48:25Z",
+  "tasks": 4,
+  "bUpMinutes": 13.1,
+  "note": "submit to region A healthy again (Kamel's restore line)"
+ },
+ {
+  "runId": "s1-r2-",
+  "slot": "B-S1-1",
+  "setup": "B",
+  "start": "2026-11-24T18:11:25Z",
+  "end": "2026-11-24T18:16:04Z",
+  "tasks": 5,
+  "bUpMinutes": 4.7,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s1-r3-",
+  "slot": "B-S1-2",
+  "setup": "B",
+  "start": "2026-11-24T18:17:46Z",
+  "end": "2026-11-24T18:22:17Z",
+  "tasks": 5,
+  "bUpMinutes": 4.5,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s1-r4-",
+  "slot": "B-S1-3",
+  "setup": "B",
+  "start": "2026-11-24T18:23:16Z",
+  "end": "2026-11-24T18:28:14Z",
+  "tasks": 5,
+  "bUpMinutes": 5.0,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s1-r5-",
+  "slot": "B-S1-4",
+  "setup": "B",
+  "start": "2026-11-24T18:28:54Z",
+  "end": "2026-11-24T18:33:38Z",
+  "tasks": 5,
+  "bUpMinutes": 4.7,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s1-r6-",
+  "slot": "B-S1-5",
+  "setup": "B",
+  "start": "2026-11-24T18:34:20Z",
+  "end": "2026-11-24T18:39:24Z",
+  "tasks": 5,
+  "bUpMinutes": 5.1,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s2-r1-",
+  "slot": "B-S2-1",
+  "setup": "B",
+  "start": "2026-11-25T17:20:49Z",
+  "end": "2026-11-25T17:25:24Z",
+  "tasks": 5,
+  "bUpMinutes": 4.6,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s2-r2-",
+  "slot": "B-S2-2",
+  "setup": "B",
+  "start": "2026-11-25T17:26:13Z",
+  "end": "2026-11-25T17:31:12Z",
+  "tasks": 5,
+  "bUpMinutes": 5.0,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s2-r3-",
+  "slot": "B-S2-3",
+  "setup": "B",
+  "start": "2026-11-25T17:32:01Z",
+  "end": "2026-11-25T17:36:55Z",
+  "tasks": 5,
+  "bUpMinutes": 4.9,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s3-r2-",
+  "slot": "B-S3-1",
+  "setup": "B",
+  "start": "2026-11-25T17:41:59Z",
+  "end": "2026-11-25T17:47:55Z",
+  "tasks": 5,
+  "bUpMinutes": 5.9,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s3-r3-",
+  "slot": "B-S3-2",
+  "setup": "B",
+  "start": "2026-11-25T17:48:43Z",
+  "end": "2026-11-25T17:54:26Z",
+  "tasks": 5,
+  "bUpMinutes": 5.7,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ },
+ {
+  "runId": "s3-r4-",
+  "slot": "B-S3-3",
+  "setup": "B",
+  "start": "2026-11-25T17:55:10Z",
+  "end": "2026-11-25T18:01:04Z",
+  "tasks": 5,
+  "bUpMinutes": 5.9,
+  "note": "end = last DONE + 108 s; B up whole run (upper bound)"
+ }
+]

@@ -1,0 +1,347 @@
+{
+ "generatedAt": "2026-11-29T12:53:14+00:00",
+ "period": {
+  "start": "2026-11-20",
+  "endExclusive": "2026-11-29",
+  "estimatedDays": [
+   "2026-11-20",
+   "2026-11-21",
+   "2026-11-22",
+   "2026-11-23",
+   "2026-11-24",
+   "2026-11-25",
+   "2026-11-26",
+   "2026-11-27",
+   "2026-11-28"
+  ],
+  "note": "Cost Explorer marks the current month as estimated until it closes, and lags up to a day, so the last day is partial"
+ },
+ "source": "Cost Explorer get_cost_and_usage, RECORD_TYPE=Usage, gross before credits",
+ "total": 14.57,
+ "byService": {
+  "Amazon Elastic Load Balancing": 6.73,
+  "Amazon Elastic Compute Cloud - Compute": 3.365,
+  "Amazon Virtual Private Cloud": 3.12,
+  "Amazon Route 53": 0.837,
+  "Amazon DynamoDB": 0.177,
+  "AWS Cost Explorer": 0.16,
+  "EC2 - Other": 0.154,
+  "Amazon Bedrock": 0.022
+ },
+ "byDay": {
+  "2026-11-20": 0.01,
+  "2026-11-21": 0.0,
+  "2026-11-22": 0.623,
+  "2026-11-23": 2.672,
+  "2026-11-24": 2.231,
+  "2026-11-25": 2.045,
+  "2026-11-26": 2.034,
+  "2026-11-27": 3.384,
+  "2026-11-28": 1.568
+ },
+ "excluded": {
+  "usageTypes": [
+   "EUW2-EBS:VolumeUsage.gp3",
+   "USW2-BoxUsage:t3.micro"
+  ],
+  "cost": 0.174
+ },
+ "unitRates": {
+  "albHour": {
+   "cost": 6.57,
+   "quantity": 292.0,
+   "rate": 0.022500000000000003
+  },
+  "lcu": {
+   "cost": 0.16,
+   "quantity": 20.002,
+   "rate": 0.007999999962884537
+  },
+  "lcuPerAlbHour": 0.00055,
+  "t3smallHour": {
+   "cost": 3.3645,
+   "quantity": 161.755,
+   "rate": 0.0208
+  },
+  "publicIpv4Hour": {
+   "cost": 3.1179,
+   "quantity": 623.578,
+   "rate": 0.005
+  },
+  "ebsGp3GbMonth": {
+   "cost": 0.1499,
+   "quantity": 1.873,
+   "rate": 0.08000000012169757
+  }
+ },
+ "alwaysOnUsdPerHour": 0.0661,
+ "perInstanceUsdPerHour": 0.0267,
+ "perSetup": {
+  "A": {
+   "instances": {
+    "A": 2,
+    "B": 0
+   },
+   "usdPerHour": 0.1194,
+   "usdPerDay": 2.87
+  },
+  "B": {
+   "instances": {
+    "A": 2,
+    "B": 0
+   },
+   "usdPerHour": 0.1194,
+   "usdPerDay": 2.87
+  },
+  "C": {
+   "instances": {
+    "A": 2,
+    "B": 1
+   },
+   "usdPerHour": 0.1461,
+   "usdPerDay": 3.51
+  },
+  "night": {
+   "instances": {
+    "A": 0,
+    "B": 0
+   },
+   "usdPerHour": 0.0661,
+   "usdPerDay": 1.59
+  },
+  "A4": {
+   "instances": {
+    "A": 4,
+    "B": 0
+   },
+   "usdPerHour": 0.1728,
+   "usdPerDay": 4.15
+  }
+ },
+ "runs": [
+  {
+   "runId": "c-s1-r4-",
+   "setup": "C",
+   "minutes": 10.2,
+   "tasks": 5,
+   "runUsd": 0.0248,
+   "perTaskUsd": 0.00495
+  },
+  {
+   "runId": "c-s1-r5-",
+   "setup": "C",
+   "minutes": 6.6,
+   "tasks": 5,
+   "runUsd": 0.0161,
+   "perTaskUsd": 0.00322
+  },
+  {
+   "runId": "s1-c-f4b4a623d936",
+   "setup": "C",
+   "minutes": 7.1,
+   "tasks": 5,
+   "runUsd": 0.0172,
+   "perTaskUsd": 0.00344
+  },
+  {
+   "runId": "s1-c-3d43bd9f15e0",
+   "setup": "C",
+   "minutes": 9.4,
+   "tasks": 5,
+   "runUsd": 0.023,
+   "perTaskUsd": 0.0046
+  },
+  {
+   "runId": "s1-c-45445618f151",
+   "setup": "C",
+   "minutes": 9.0,
+   "tasks": 5,
+   "runUsd": 0.022,
+   "perTaskUsd": 0.0044
+  },
+  {
+   "runId": "s2-c-684908badc98",
+   "setup": "C",
+   "minutes": 6.5,
+   "tasks": 5,
+   "runUsd": 0.0159,
+   "perTaskUsd": 0.00319
+  },
+  {
+   "runId": "s2-c-670bce91b1e4",
+   "setup": "C",
+   "minutes": 6.0,
+   "tasks": 5,
+   "runUsd": 0.0147,
+   "perTaskUsd": 0.00293
+  },
+  {
+   "runId": "s2-c-5434fa0660df",
+   "setup": "C",
+   "minutes": 6.4,
+   "tasks": 5,
+   "runUsd": 0.0156,
+   "perTaskUsd": 0.00312
+  },
+  {
+   "runId": "s3-c-0169a718dbf1",
+   "setup": "C",
+   "minutes": 8.8,
+   "tasks": 5,
+   "runUsd": 0.0213,
+   "perTaskUsd": 0.00427
+  },
+  {
+   "runId": "s3-c-ee5b060d3d5c",
+   "setup": "C",
+   "minutes": 9.3,
+   "tasks": 5,
+   "runUsd": 0.0226,
+   "perTaskUsd": 0.00452
+  },
+  {
+   "runId": "s3-c-2fb74d001552",
+   "setup": "C",
+   "minutes": 10.0,
+   "tasks": 5,
+   "runUsd": 0.0244,
+   "perTaskUsd": 0.00488
+  },
+  {
+   "runId": "s1-a-f5217ab2e963",
+   "setup": "A4",
+   "minutes": 5.8,
+   "tasks": 4,
+   "runUsd": 0.0189,
+   "perTaskUsd": 0.00473
+  },
+  {
+   "runId": "s1-a-699ec7f9de68",
+   "setup": "A4",
+   "minutes": 6.3,
+   "tasks": 4,
+   "runUsd": 0.0203,
+   "perTaskUsd": 0.00508
+  },
+  {
+   "runId": "s1-a-281922e061fa",
+   "setup": "A4",
+   "minutes": 6.2,
+   "tasks": 4,
+   "runUsd": 0.02,
+   "perTaskUsd": 0.00501
+  },
+  {
+   "runId": "s1-a-1a8474da622c",
+   "setup": "A4",
+   "minutes": 5.8,
+   "tasks": 4,
+   "runUsd": 0.0189,
+   "perTaskUsd": 0.00473
+  },
+  {
+   "runId": "s1-a-ed6bc1a8c847",
+   "setup": "A4",
+   "minutes": 5.7,
+   "tasks": 4,
+   "runUsd": 0.0186,
+   "perTaskUsd": 0.00464
+  },
+  {
+   "runId": "s3-a-ed8205c32d34",
+   "setup": "A4",
+   "minutes": 8.5,
+   "tasks": 4,
+   "runUsd": 0.0305,
+   "perTaskUsd": 0.00761
+  },
+  {
+   "runId": "s1-r2-",
+   "setup": "B",
+   "minutes": 4.7,
+   "tasks": 5,
+   "runUsd": 0.0113,
+   "perTaskUsd": 0.00227
+  },
+  {
+   "runId": "s1-r3-",
+   "setup": "B",
+   "minutes": 4.5,
+   "tasks": 5,
+   "runUsd": 0.011,
+   "perTaskUsd": 0.0022
+  },
+  {
+   "runId": "s1-r4-",
+   "setup": "B",
+   "minutes": 5.0,
+   "tasks": 5,
+   "runUsd": 0.0121,
+   "perTaskUsd": 0.00242
+  },
+  {
+   "runId": "s1-r5-",
+   "setup": "B",
+   "minutes": 4.7,
+   "tasks": 5,
+   "runUsd": 0.0115,
+   "perTaskUsd": 0.0023
+  },
+  {
+   "runId": "s1-r6-",
+   "setup": "B",
+   "minutes": 5.1,
+   "tasks": 5,
+   "runUsd": 0.0124,
+   "perTaskUsd": 0.00247
+  },
+  {
+   "runId": "s2-r1-",
+   "setup": "B",
+   "minutes": 4.6,
+   "tasks": 5,
+   "runUsd": 0.0112,
+   "perTaskUsd": 0.00223
+  },
+  {
+   "runId": "s2-r2-",
+   "setup": "B",
+   "minutes": 5.0,
+   "tasks": 5,
+   "runUsd": 0.0121,
+   "perTaskUsd": 0.00243
+  },
+  {
+   "runId": "s2-r3-",
+   "setup": "B",
+   "minutes": 4.9,
+   "tasks": 5,
+   "runUsd": 0.0119,
+   "perTaskUsd": 0.00239
+  },
+  {
+   "runId": "s3-r2-",
+   "setup": "B",
+   "minutes": 5.9,
+   "tasks": 5,
+   "runUsd": 0.0144,
+   "perTaskUsd": 0.00289
+  },
+  {
+   "runId": "s3-r3-",
+   "setup": "B",
+   "minutes": 5.7,
+   "tasks": 5,
+   "runUsd": 0.0139,
+   "perTaskUsd": 0.00278
+  },
+  {
+   "runId": "s3-r4-",
+   "setup": "B",
+   "minutes": 5.9,
+   "tasks": 5,
+   "runUsd": 0.0144,
+   "perTaskUsd": 0.00287
+  }
+ ]
+}
