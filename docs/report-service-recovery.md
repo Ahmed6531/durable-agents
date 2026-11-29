@@ -2,7 +2,7 @@
 
 Draft for the report (T57 assembles). Every number comes from a file in this repository or
 from the run exports named below. The final per-setup tables (median, min, max) are
-Mohamed's T53 output and go where marked.
+Mohamed's T53 output, in Section 6 (Results) of the assembled report.
 
 ---
 
@@ -62,7 +62,7 @@ the existing task (200) instead of an error, so a client whose first request rea
 before A died can retry on B (#106).
 
 ### 1.6 Release and deployment
-`make package` builds `releases/app-<git sha>.zip` from the runtime code only, byte for byte
+`make package` builds `build/app-<git sha>.zip` from the runtime code only, byte for byte
 reproducible (a clean clone rebuilds the same SHA-256). `make upload` puts the same zip in the
 artifact bucket of each region and never overwrites a version, because each region boots only
 from its own bucket. A release is a PR that changes `app_version`; Kamel applies it and rolls
@@ -189,7 +189,8 @@ written.
 
   Resuming takes longer than the domain switch because B waits for A's lease to expire, then
   the 30 s cross-region margin, then its next 30 s recovery scan (Section 2 and limit 5).
-- **[T53: final failover time, recovery time and work lost per setup and scenario go here.]**
+- Final failover time, recovery time and work lost per setup and scenario: Section 6 (Results),
+  from the T53 tables (`docs/t53-results/`), which cover the whole grid.
 
 ---
 
@@ -242,10 +243,40 @@ written.
    That is why the report counts a takeover only when `region ≠ previousRegion`
    (`docs/report.md`, rule 2).
 
-   The quiet period plays no part in a real takeover: when A dies mid-iteration its tasks hold
-   leases, and B waits for lease expiry plus the 30 s margin instead (`docs/demo.md`). A longer quiet
-   period, or a lower N / W × T, avoids the same-region case; a shorter one would race ordinary
-   redeliveries.
+   The same path also works across regions while A is still alive. In the counted C-S3-1 run
+   (`s3-c-0169a718dbf1`, setup C), A's last action on v1-29 was at 21:03:34Z; after 92 s with no
+   action, **B's** recovery job took the task over at 21:05:06Z, 181 s before `failure_injected`
+   (21:08:07Z), while A was still active on other tasks until 21:08:15Z. A never acted on v1-29
+   again. The earlier, supplementary C-S3-3 attempt (`s3-c-ffde9b1cf8fa`) shows the same thing:
+   A was slowed to 40 s per iteration; v1-21 finished iteration 2 in A at 16:48:52Z, its next
+   message waited in A's queue, and at 16:50:28Z B's recovery job took the task over (no lease
+   held, no failure ID yet) and finished iterations 3–7 by 16:50:35Z, about two minutes before
+   `failure_injected` (16:52:41Z). A never acted on v1-21 again. The 30 s cross-region margin does
+   not apply to this path, because the task held no lease: safety rests on the conditional claim
+   and the stale-message check, so A's late attempt would be rejected by design. That rejection was
+   not observed in either run, because A never reached the queued message again.
+
+   How often: across the 19 setup C grid runs in Kamel's exports plus `c-s1-r4` and `c-s1-r5`
+   (Nov 26–28, including invalid and incomplete attempts), 73 resumes were normal failover
+   takeovers and 7 came through the quiet-period path, in 6 runs:
+   - **3 early takeovers by B:** v1-29 in C-S3-1 (counted, above), v1-21 in the C-S3-3 first
+     attempt (supplementary, above), and v1-21 in a C-S1-3 retry that never failed A
+     (`s1-c-948d3b6cca38`).
+   - **4 same-region resumes in A:** v1-31 twice in C-S3-2 (counted, `s3-c-ee5b060d3d5c`, at
+     20:41:31Z and 20:43:35Z); v1-21 in C-S1-3 attempt 1 (`s1-c-1b96d537a292`, no failure); and
+     v1-38 in the C-S1-5 retry (`s1-c-00dc4858b00e`, supplementary), still NEW about 100 s after
+     submission, so A's own recovery job re-enqueued it through the NEW-task path and A resumed it
+     at 18:04:19Z, just before A was failed; B then took the task over normally.
+
+   The counted runs with one are C-S3-1 and C-S3-2. All 7 resumes: 0 duplicates, 0 stale actions.
+   Counted from `task_resumed` in both regions' worker events (`worker-a/b.jsonl`), with each run's
+   own `failure_injected` from the re-exported controller logs (`kamel-logs/manual-events.jsonl`,
+   Nov 29); a resume in region A is never counted as a takeover.
+
+   When A dies mid-iteration, the quiet period plays no part: those tasks hold leases, and B waits
+   for lease expiry plus the 30 s margin instead (`docs/demo.md`). A longer quiet period, or a lower
+   N / W × T, avoids both the same-region and the cross-region case; a shorter one would race
+   ordinary redeliveries.
 6. **Duplicate messages are normal.** Recovery can enqueue a task that also has a message in
    flight. The lease, the version check and the outbox key stop a second effect, but the losing
    delivery is logged as an ERROR (`LeaseHeld`), which looks alarming and is safe.
