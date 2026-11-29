@@ -8,6 +8,8 @@ table, not from A's queue, and finishes each task without repeating a payment.
 - **Report:** [docs/report-v1.md](docs/report-v1.md) (assembly order and rules: [docs/report.md](docs/report.md)).
 - **Grid:** setups A, B and C under scenarios S1–S3, from three ledgers: `t48-grid-001`
   (C-S1/S2 and the setup B credits), `t48-grid-002-a` (setup A) and `t48-grid-003-c-s3` (C-S3 retries).
+  The ledgers and run folders are not in the repository (`results/` is gitignored); they are in
+  the submission's export zips: `t48-grid-001.zip`, and `grid-export-full.zip` for the other two.
   Run logs: [docs/setup-c-runs.md](docs/setup-c-runs.md), [docs/s2-s3.md](docs/s2-s3.md).
 - **Tables and charts:** one command (`make results`); median, min, max and count per metric,
   setup and scenario. Metric definitions: [docs/metrics.md](docs/metrics.md).
