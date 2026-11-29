@@ -88,18 +88,29 @@ test('API rendering, periodic refresh, partial failures and mock isolation',asyn
   assert(app.get('recovery-health').textContent.includes('recovered 2'));
   assert.equal(app.get('outbox').textContent,1);
   fail=true;await [...app.scheduled.values()].find(t=>t.ms===1000).fn();await settle();
-  assert(app.get('notice').textContent.includes('HTTP 500'));
+  assert.equal(app.get('notice').textContent,'API degraded');
+  assert(app.get('connection-details').textContent.includes('HTTP 500'));
   assert.equal(app.get('tasks').children[0].children[1].textContent,'DONE');
   assert.equal(app.get('region').textContent,'us-east-1');
-  assert(app.get('notice').textContent.includes('STALE'));
+  assert(app.get('connection-details').textContent.includes('STALE'));
   assert.equal(app.get('app-version').textContent,'STALE · 0936ca4');
   fail=false;await vm.runInContext('refresh()',app.context);
   assert.equal(app.get('service-health').textContent,'Healthy · worker running');
   assert.equal(app.get('app-version').textContent,'0936ca4');
-  assert(!app.get('notice').textContent.includes('STALE'));
+  assert.equal(app.get('notice').textContent,'Connected');
+  assert(!app.get('connection-details').textContent.includes('STALE'));
   const before=calls;app.get('mode').value='mock';await app.get('mode').listeners.change();await settle();
   assert.equal(app.get('tasks').children.length,4);assert.equal(calls,before);
   assert.equal(app.get('mode-badge').textContent,'Synthetic mock data');
+});
+test('automatic refresh retains connection status while requests are pending',async()=>{
+  let pause=false,release;const gate=new Promise(resolve=>{release=resolve;});
+  const app=browser(async url=>{if(pause) await gate;const result=routes[url.slice(4)];return {status:result.status,json:async()=>result.body};});
+  await settle();assert.equal(app.get('notice').textContent,'Connected');
+  pause=true;const pending=vm.runInContext('refresh()',app.context);
+  assert.equal(app.get('notice').textContent,'Connected');
+  release();await pending;
+  assert.equal(app.get('notice').textContent,'Connected');
 });
 test('manifest selection updates task IDs, rejects bad files without replacing selection',async()=>{
   const app=browser(async url=>({status:200,json:async()=>routes[url.slice(4)].body}));await settle();
@@ -129,14 +140,14 @@ test('slow manifest reads cannot overwrite a newer selection or its errors',asyn
 });
 test('malformed JSON and unreachable API have visible endpoint errors',async()=>{
   for(const fetch of [async()=>{throw new Error('connection refused');},async()=>({status:200,json:async()=>{throw new SyntaxError('bad JSON');}})]){
-    const app=browser(fetch);await settle();assert(app.get('notice').textContent.includes('/status:'));
+    const app=browser(fetch);await settle();assert.equal(app.get('notice').textContent,'API unavailable');assert(app.get('connection-details').textContent.includes('/status:'));
     assert.equal(app.get('region').textContent,'Unavailable');
   }
 });
 test('timeout reports failure without stale health or counts',async()=>{
   const app=browser(async(url,options)=>new Promise((resolve,reject)=>{options.signal.addEventListener('abort',()=>{const e=new Error('aborted');e.name='AbortError';reject(e);});}));
   [...app.scheduled.values()].find(t=>t.ms===4000).fn();await settle();
-  assert(app.get('notice').textContent.includes('request timed out'));
+  assert.equal(app.get('notice').textContent,'API unavailable');assert(app.get('connection-details').textContent.includes('request timed out'));
   assert.equal(app.get('service-health').textContent,'Unavailable');
   assert.equal(app.get('counts').children[0].children[1].textContent,'—');
 });
