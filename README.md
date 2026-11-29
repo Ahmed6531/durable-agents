@@ -11,8 +11,11 @@ table, not from A's queue, and finishes each task without repeating a payment.
   The ledgers and run folders are not in the repository (`results/` is gitignored); they are in
   the submission's export zips: `t48-grid-001.zip`, and `grid-export-full.zip` for the other two.
   Run logs: [docs/setup-c-runs.md](docs/setup-c-runs.md), [docs/s2-s3.md](docs/s2-s3.md).
-- **Tables and charts:** one command (`make results`); median, min, max and count per metric,
-  setup and scenario. Metric definitions: [docs/metrics.md](docs/metrics.md).
+- **Tables and charts:** [docs/t53-final-results/](docs/t53-final-results/README.md) (median, min,
+  max and count per metric, setup and scenario, and five charts), from one command:
+  `python -m experiments.aggregate --input docs/t53-evidence --input docs/t53-final-evidence --output results/t53-final-reproduced`
+  ([docs/t53-final-evidence/](docs/t53-final-evidence/README.md), review: [docs/t53-final-review.md](docs/t53-final-review.md)).
+  Metric definitions: [docs/metrics.md](docs/metrics.md).
 - **Demo:** [docs/demo.md](docs/demo.md). Cost: [docs/cost.md](docs/cost.md).
 
 ## How it works
