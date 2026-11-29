@@ -550,7 +550,29 @@ Five long tickets per run (`data/s1-long5.jsonl`), stub model.
 | B / S3 (40 s per iteration for 90 s, then fail) | s3-r2 … s3-r4 | 12 / 15 ¹ | 33 | 0 | 0 | 0 | 0 | `docs/s2-s3.md` |
 | C / S1 (A slowed 20 s) | c-s1-r4, c-s1-r5 | 10 / 10 | 22 | 0 | 0 | 0 | 0 | `docs/setup-c-runs.md` |
 | **Total** | **13** | **61 / 65** | **143** | **0** | **0** | **0** | **0** | |
-| Grid (T48), C → B → A | [T50 audits go here] | | | | | | | |
+
+**Grid (T48, v1.0 `0936ca4`), counted runs**, from the three ledgers and Ram's check of the
+exports (raw worker events and both regions' table rows, independent of the audit script):
+
+- **Setup C**, 9 grid runs: C/S1 `s1-c-f4b4a623d936`, `s1-c-3d43bd9f15e0`, `s1-c-45445618f151`
+  (with the credits `c-s1-r4`/`r5` on 2880363); C/S2 `s2-c-684908badc98`, `s2-c-670bce91b1e4`,
+  `s2-c-5434fa0660df`; C/S3 `s3-c-0169a718dbf1`, `s3-c-ee5b060d3d5c`, `s3-c-2fb74d001552`.
+  45/45 tasks taken over by B, 99 money executions, 0 duplicates, 0 skips, 0 stale actions,
+  0 checkpoint versions backward, 45/45 outcomes correct.
+- **Setup A**, 6 runs with 4 tickets each: A/S1 `s1-a-f5217ab2e963`, `s1-a-1a8474da622c`,
+  `s1-a-281922e061fa`, `s1-a-699ec7f9de68`, `s1-a-ed6bc1a8c847`; A/S3 `s3-a-ed8205c32d34`.
+  24/24 tasks restarted in B from iteration 0 and finished, 60 money executions, 0 duplicates,
+  0 stale actions. The audit's skipped iterations are expected: setup A records no intents. On
+  restart B called the refund A had already paid 24 times (once per task); the payment Lambda
+  returned the stored result every time (`replayed: true`), so no refund was paid twice.
+- **Setup B**: the 11 freeze credits above.
+- **Supplementary** (audited, not counted): with a takeover by B, `s1-c-89ce141c4dc8`,
+  `s1-c-42650706339e`, `s1-c-00dc4858b00e`, `s3-c-ad59d42b54ae`, `s3-c-ffde9b1cf8fa`,
+  `s3-c-eefe4fcedd84`; no failure, finished in A, `s1-c-1b96d537a292`, `s1-c-948d3b6cca38`,
+  `s1-c-85d0fed7d181`, `s3-c-130969feaf73`, `s1-a-6b93daf9d8ff`.
+- **All 26 exported grid runs** (counted and supplementary): 279 money keys, 0 duplicates, every
+  outbox result identical in both regions. With the 143 before the grid: **422 money
+  executions, 0 duplicates.**
 
 Not in the totals: **demo 1** (Nov 27, setup C, `demo-` prefix, failure
 `fail-use1-1795799730`). Its table rows were reset before the audit, so it was audited from
@@ -782,9 +804,18 @@ Limits not covered elsewhere:
 8. **What was not tested.**
    - A network partition where A stays alive but cannot replicate to B. Every failure here
      stopped A's instances.
-   - Two regions active on one task at the same time in setup B: with a cold standby, A's
-     instances are gone before B boots. Setup C (warm B) S3 runs in the grid are the test for
-     that; until they are audited this is untested.
+   - Two regions active on one task at the same time. In the counted C/S3 runs A was slowed for
+     3 min before the failure. In C-S3-1 (`s3-c-0169a718dbf1`) B's recovery took v1-29 at
+     21:05:06Z, 181 s before `failure_injected` (21:08:07Z), while A was still working on other
+     tasks (until 21:08:15Z). v1-29 had been quiet for 92 s (its next message waiting in A's
+     slowed queue) and held no lease, so the 30 s cross-region margin did not apply. A never
+     acted on v1-29 again; 0 duplicates. The same happened in the supplementary
+     `s3-c-ffde9b1cf8fa` (v1-21). In C-S3-2 (`s3-c-ee5b060d3d5c`) A's own recovery resumed v1-31
+     twice inside A before the failure; in the supplementary `s3-c-ad59d42b54ae` A's two
+     instances rejected each other's expired-lease writes 9 times (`LeaseHeld`), 0 stale.
+     **Not observed:** A's late attempt on a task B had taken (rejected by design: conditional
+     claim), and A losing a lease to B in the middle of an iteration. These early takeovers are
+     excluded from the recovery-time medians (their times are negative).
    - Durability with the real model. All correctness runs used the stub; the Bedrock check
      (#46) only showed the pipeline works with Nova Lite (its 0/5 outcomes are a model
      limitation, not a durability result).
@@ -796,6 +827,15 @@ Limits not covered elsewhere:
     setup C S1 runs on 2880363 and the grid on v1.0 (`0936ca4`), with 2 instances in A (4 for
     setup A). The app changes between them only add the `task_resumed` event; the freeze review
     (Nov 27) counted the setup B runs for correctness.
+11. **Setup A is safe only because the stub repeats itself.** A restart produces the same
+    idempotency keys (`taskId#iteration#tool`) because the stub model picks the same tool at the
+    same iteration. A real model could choose differently on the redo, giving a new key and a
+    second refund. Setups B and C avoid this by replaying the recorded intent (Appendix A, Q7).
+12. **"A confirmed down" is not the instant A stops.** A's workers log their last actions 8–14 s
+    after `failure_injected` (the ALB is blocked first, the instances terminate a few seconds
+    later): `s3-c-eefe4fcedd84` +12 s, `s3-c-ee5b060d3d5c` +14 s, `s3-c-2fb74d001552` +10 s,
+    `s3-c-0169a718dbf1` +8 s. Harmless (0 stale actions), but recovery times measured from
+    `failure_injected` include those seconds.
 
 ## 10. Reproduction
 
