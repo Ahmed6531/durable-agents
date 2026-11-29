@@ -235,7 +235,7 @@ can continue any task from there.
 |---|---|---|
 | API | `service/app.py` | FastAPI on port 8000 behind each region's ALB. `POST /tasks`, `GET /tasks/{id}`, `GET /status`, `GET /outbox`, `GET /health` (ALB and Route 53), `GET /region-health` (probe: version, setup, worker and recovery state) |
 | Worker | `service/worker.py` | Takes one message `{taskId, iteration}` from its region's SQS queue, claims the task's lease, runs exactly one agent iteration, then enqueues the next iteration |
-| Recovery job | `service/recovery.py` | Every 30 s, finds abandoned tasks in the table and enqueues them into its own region's queue (section 4.2 onwards) |
+| Recovery job | `service/recovery.py` | Every 30 s, finds abandoned tasks in the table and enqueues them into its own region's queue (§4.7–4.9) |
 | Session | `service/state_runtime.py` | The lease and checkpoint version of one delivery; every tool call and checkpoint goes through it |
 | Agent step | `agent/loop.py` | One ReAct iteration: model decision, intent record, tool call with an idempotency key, effect record, checkpoint |
 
@@ -253,7 +253,7 @@ can continue any task from there.
    after the final answer.
 
 One message per iteration keeps every step short and makes the queue the only place a
-"next step" lives. That is exactly what is lost when a region dies (section 4.2 onwards).
+"next step" lives. That is exactly what is lost when a region dies (§4.7–4.9).
 
 ### 4.4 Idempotent tool calls
 Every tool call carries the key `taskId#iteration#tool`. The key is built by code, never by
@@ -277,7 +277,7 @@ the existing task (200) instead of an error, so a client whose first request rea
 before A died can retry on B (#106).
 
 ### 4.6 Release and deployment
-`make package` builds `releases/app-<git sha>.zip` from the runtime code only, byte for byte
+`make package` builds `build/app-<git sha>.zip` from the runtime code only, byte for byte
 reproducible (a clean clone rebuilds the same SHA-256). `make upload` puts the same zip in the
 artifact bucket of each region and never overwrites a version, because each region boots only
 from its own bucket. A release is a PR that changes `app_version`; Kamel applies it and rolls
@@ -397,7 +397,7 @@ written.
   | c-s1-r5 | 62 s | 88.4–148.7 s | 21:37:44 |
 
   Resuming takes longer than the domain switch because B waits for A's lease to expire, then
-  the 30 s cross-region margin, then its next 30 s recovery scan (section 4.2 and section 9, limit 5).
+  the 30 s cross-region margin, then its next 30 s recovery scan (§4.7–4.9 and §9.1, limit 5).
 
 ## 5. Method
 
