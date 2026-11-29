@@ -1,0 +1,763 @@
+{
+  "version": 1,
+  "runs": [
+    {
+      "runId": "s1-a-f5217ab2e963",
+      "slotId": "A-S1-1",
+      "setup": "A",
+      "scenario": "S1",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+      "topology": {
+        "A": 4,
+        "B": 0,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s1-a-f5217ab2e963-v1-21",
+        "s1-a-f5217ab2e963-v1-23",
+        "s1-a-f5217ab2e963-v1-29",
+        "s1-a-f5217ab2e963-v1-31"
+      ],
+      "calculator": "runs/s1-a-f5217ab2e963/metrics.json",
+      "outcomes": "runs/s1-a-f5217ab2e963/outcomes.jsonl",
+      "audit": "runs/s1-a-f5217ab2e963/audit.json",
+      "cost": "runs/s1-a-f5217ab2e963/cost.json"
+    },
+    {
+      "runId": "s1-a-699ec7f9de68",
+      "slotId": "A-S1-2",
+      "setup": "A",
+      "scenario": "S1",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+      "topology": {
+        "A": 4,
+        "B": 0,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s1-a-699ec7f9de68-v1-21",
+        "s1-a-699ec7f9de68-v1-23",
+        "s1-a-699ec7f9de68-v1-29",
+        "s1-a-699ec7f9de68-v1-31"
+      ],
+      "calculator": "runs/s1-a-699ec7f9de68/metrics.json",
+      "outcomes": "runs/s1-a-699ec7f9de68/outcomes.jsonl",
+      "audit": "runs/s1-a-699ec7f9de68/audit.json",
+      "cost": "runs/s1-a-699ec7f9de68/cost.json"
+    },
+    {
+      "runId": "s1-a-281922e061fa",
+      "slotId": "A-S1-3",
+      "setup": "A",
+      "scenario": "S1",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+      "topology": {
+        "A": 4,
+        "B": 0,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s1-a-281922e061fa-v1-21",
+        "s1-a-281922e061fa-v1-23",
+        "s1-a-281922e061fa-v1-29",
+        "s1-a-281922e061fa-v1-31"
+      ],
+      "calculator": "runs/s1-a-281922e061fa/metrics.json",
+      "outcomes": "runs/s1-a-281922e061fa/outcomes.jsonl",
+      "audit": "runs/s1-a-281922e061fa/audit.json",
+      "cost": "runs/s1-a-281922e061fa/cost.json"
+    },
+    {
+      "runId": "s1-a-1a8474da622c",
+      "slotId": "A-S1-4",
+      "setup": "A",
+      "scenario": "S1",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+      "topology": {
+        "A": 4,
+        "B": 0,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s1-a-1a8474da622c-v1-21",
+        "s1-a-1a8474da622c-v1-23",
+        "s1-a-1a8474da622c-v1-29",
+        "s1-a-1a8474da622c-v1-31"
+      ],
+      "calculator": "runs/s1-a-1a8474da622c/metrics.json",
+      "outcomes": "runs/s1-a-1a8474da622c/outcomes.jsonl",
+      "audit": "runs/s1-a-1a8474da622c/audit.json",
+      "cost": "runs/s1-a-1a8474da622c/cost.json"
+    },
+    {
+      "runId": "s1-a-ed6bc1a8c847",
+      "slotId": "A-S1-5",
+      "setup": "A",
+      "scenario": "S1",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+      "topology": {
+        "A": 4,
+        "B": 0,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s1-a-ed6bc1a8c847-v1-21",
+        "s1-a-ed6bc1a8c847-v1-23",
+        "s1-a-ed6bc1a8c847-v1-29",
+        "s1-a-ed6bc1a8c847-v1-31"
+      ],
+      "calculator": "runs/s1-a-ed6bc1a8c847/metrics.json",
+      "outcomes": "runs/s1-a-ed6bc1a8c847/outcomes.jsonl",
+      "audit": "runs/s1-a-ed6bc1a8c847/audit.json",
+      "cost": "runs/s1-a-ed6bc1a8c847/cost.json"
+    },
+    {
+      "runId": "s3-a-ed8205c32d34",
+      "slotId": "A-S3-1",
+      "setup": "A",
+      "scenario": "S3",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+      "topology": {
+        "A": 4,
+        "B": 0,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 180,
+        "slow_ms": 40000
+      },
+      "taskIds": [
+        "s3-a-ed8205c32d34-v1-21",
+        "s3-a-ed8205c32d34-v1-23",
+        "s3-a-ed8205c32d34-v1-29",
+        "s3-a-ed8205c32d34-v1-31"
+      ],
+      "calculator": "runs/s3-a-ed8205c32d34/metrics.json",
+      "outcomes": "runs/s3-a-ed8205c32d34/outcomes.jsonl",
+      "audit": "runs/s3-a-ed8205c32d34/audit.json",
+      "cost": "runs/s3-a-ed8205c32d34/cost.json"
+    },
+    {
+      "runId": "s1-c-f4b4a623d936",
+      "slotId": "C-S1-3",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s1-c-f4b4a623d936-v1-21",
+        "s1-c-f4b4a623d936-v1-23",
+        "s1-c-f4b4a623d936-v1-29",
+        "s1-c-f4b4a623d936-v1-31",
+        "s1-c-f4b4a623d936-v1-38"
+      ],
+      "calculator": "runs/s1-c-f4b4a623d936/metrics.json",
+      "outcomes": "runs/s1-c-f4b4a623d936/outcomes.jsonl",
+      "audit": "runs/s1-c-f4b4a623d936/audit.json",
+      "cost": "runs/s1-c-f4b4a623d936/cost.json"
+    },
+    {
+      "runId": "s1-c-3d43bd9f15e0",
+      "slotId": "C-S1-4",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s1-c-3d43bd9f15e0-v1-21",
+        "s1-c-3d43bd9f15e0-v1-23",
+        "s1-c-3d43bd9f15e0-v1-29",
+        "s1-c-3d43bd9f15e0-v1-31",
+        "s1-c-3d43bd9f15e0-v1-38"
+      ],
+      "calculator": "runs/s1-c-3d43bd9f15e0/metrics.json",
+      "outcomes": "runs/s1-c-3d43bd9f15e0/outcomes.jsonl",
+      "audit": "runs/s1-c-3d43bd9f15e0/audit.json",
+      "cost": "runs/s1-c-3d43bd9f15e0/cost.json"
+    },
+    {
+      "runId": "s1-c-45445618f151",
+      "slotId": "C-S1-5",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s1-c-45445618f151-v1-21",
+        "s1-c-45445618f151-v1-23",
+        "s1-c-45445618f151-v1-29",
+        "s1-c-45445618f151-v1-31",
+        "s1-c-45445618f151-v1-38"
+      ],
+      "calculator": "runs/s1-c-45445618f151/metrics.json",
+      "outcomes": "runs/s1-c-45445618f151/outcomes.jsonl",
+      "audit": "runs/s1-c-45445618f151/audit.json",
+      "cost": "runs/s1-c-45445618f151/cost.json"
+    },
+    {
+      "runId": "s2-c-684908badc98",
+      "slotId": "C-S2-1",
+      "setup": "C",
+      "scenario": "S2",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_checkpoint",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s2-c-684908badc98-v1-21",
+        "s2-c-684908badc98-v1-23",
+        "s2-c-684908badc98-v1-29",
+        "s2-c-684908badc98-v1-31",
+        "s2-c-684908badc98-v1-38"
+      ],
+      "calculator": "runs/s2-c-684908badc98/metrics.json",
+      "outcomes": "runs/s2-c-684908badc98/outcomes.jsonl",
+      "audit": "runs/s2-c-684908badc98/audit.json",
+      "cost": "runs/s2-c-684908badc98/cost.json"
+    },
+    {
+      "runId": "s2-c-670bce91b1e4",
+      "slotId": "C-S2-2",
+      "setup": "C",
+      "scenario": "S2",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_checkpoint",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s2-c-670bce91b1e4-v1-21",
+        "s2-c-670bce91b1e4-v1-23",
+        "s2-c-670bce91b1e4-v1-29",
+        "s2-c-670bce91b1e4-v1-31",
+        "s2-c-670bce91b1e4-v1-38"
+      ],
+      "calculator": "runs/s2-c-670bce91b1e4/metrics.json",
+      "outcomes": "runs/s2-c-670bce91b1e4/outcomes.jsonl",
+      "audit": "runs/s2-c-670bce91b1e4/audit.json",
+      "cost": "runs/s2-c-670bce91b1e4/cost.json"
+    },
+    {
+      "runId": "s2-c-5434fa0660df",
+      "slotId": "C-S2-3",
+      "setup": "C",
+      "scenario": "S2",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_checkpoint",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 0
+      },
+      "taskIds": [
+        "s2-c-5434fa0660df-v1-21",
+        "s2-c-5434fa0660df-v1-23",
+        "s2-c-5434fa0660df-v1-29",
+        "s2-c-5434fa0660df-v1-31",
+        "s2-c-5434fa0660df-v1-38"
+      ],
+      "calculator": "runs/s2-c-5434fa0660df/metrics.json",
+      "outcomes": "runs/s2-c-5434fa0660df/outcomes.jsonl",
+      "audit": "runs/s2-c-5434fa0660df/audit.json",
+      "cost": "runs/s2-c-5434fa0660df/cost.json"
+    },
+    {
+      "runId": "s3-c-0169a718dbf1",
+      "slotId": "C-S3-1",
+      "setup": "C",
+      "scenario": "S3",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 180,
+        "slow_ms": 40000
+      },
+      "taskIds": [
+        "s3-c-0169a718dbf1-v1-21",
+        "s3-c-0169a718dbf1-v1-23",
+        "s3-c-0169a718dbf1-v1-29",
+        "s3-c-0169a718dbf1-v1-31",
+        "s3-c-0169a718dbf1-v1-38"
+      ],
+      "calculator": "runs/s3-c-0169a718dbf1/metrics.json",
+      "outcomes": "runs/s3-c-0169a718dbf1/outcomes.jsonl",
+      "audit": "runs/s3-c-0169a718dbf1/audit.json",
+      "cost": "runs/s3-c-0169a718dbf1/cost.json"
+    },
+    {
+      "runId": "s3-c-ee5b060d3d5c",
+      "slotId": "C-S3-2",
+      "setup": "C",
+      "scenario": "S3",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 180,
+        "slow_ms": 40000
+      },
+      "taskIds": [
+        "s3-c-ee5b060d3d5c-v1-21",
+        "s3-c-ee5b060d3d5c-v1-23",
+        "s3-c-ee5b060d3d5c-v1-29",
+        "s3-c-ee5b060d3d5c-v1-31",
+        "s3-c-ee5b060d3d5c-v1-38"
+      ],
+      "calculator": "runs/s3-c-ee5b060d3d5c/metrics.json",
+      "outcomes": "runs/s3-c-ee5b060d3d5c/outcomes.jsonl",
+      "audit": "runs/s3-c-ee5b060d3d5c/audit.json",
+      "cost": "runs/s3-c-ee5b060d3d5c/cost.json"
+    },
+    {
+      "runId": "s3-c-2fb74d001552",
+      "slotId": "C-S3-3",
+      "setup": "C",
+      "scenario": "S3",
+      "status": "valid",
+      "modelMode": "stub",
+      "release": "0936ca4",
+      "datasetHash": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+      "topology": {
+        "A": 2,
+        "B": 1,
+        "maxInstances": 4
+      },
+      "protocol": {
+        "trigger": "after_seconds",
+        "after_seconds": 0,
+        "crash_point": null,
+        "iteration": 2,
+        "s1_slow_ms": 20000,
+        "slow_seconds": 180,
+        "slow_ms": 40000
+      },
+      "taskIds": [
+        "s3-c-2fb74d001552-v1-21",
+        "s3-c-2fb74d001552-v1-23",
+        "s3-c-2fb74d001552-v1-29",
+        "s3-c-2fb74d001552-v1-31",
+        "s3-c-2fb74d001552-v1-38"
+      ],
+      "calculator": "runs/s3-c-2fb74d001552/metrics.json",
+      "outcomes": "runs/s3-c-2fb74d001552/outcomes.jsonl",
+      "audit": "runs/s3-c-2fb74d001552/audit.json",
+      "cost": "runs/s3-c-2fb74d001552/cost.json"
+    },
+    {
+      "runId": "s1-c-1b96d537a292",
+      "slotId": "C-S1-3",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s1-c-948d3b6cca38",
+      "slotId": "C-S1-3",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s1-c-89ce141c4dc8",
+      "slotId": "C-S1-4",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s1-c-85d0fed7d181",
+      "slotId": "C-S1-4",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s1-c-42650706339e",
+      "slotId": "C-S1-5",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s1-c-00dc4858b00e",
+      "slotId": "C-S1-5",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s3-c-ad59d42b54ae",
+      "slotId": "C-S3-1",
+      "setup": "C",
+      "scenario": "S3",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s3-c-130969feaf73",
+      "slotId": "C-S3-2",
+      "setup": "C",
+      "scenario": "S3",
+      "status": "incomplete",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s3-c-ffde9b1cf8fa",
+      "slotId": "C-S3-3",
+      "setup": "C",
+      "scenario": "S3",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s1-a-6b93daf9d8ff",
+      "slotId": "A-S1-1",
+      "setup": "A",
+      "scenario": "S1",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "s3-c-eefe4fcedd84",
+      "slotId": "C-S3-1",
+      "setup": "C",
+      "scenario": "S3",
+      "status": "invalid",
+      "modelMode": "stub",
+      "limitations": [
+        "Excluded by controller ledger; original attempt and reasons are retained in the archived ledger."
+      ]
+    },
+    {
+      "runId": "c-s1-r4",
+      "slotId": "C-S1-1",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/c-s1-r4/cost.json"
+    },
+    {
+      "runId": "c-s1-r5",
+      "slotId": "C-S1-2",
+      "setup": "C",
+      "scenario": "S1",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/c-s1-r5/cost.json"
+    },
+    {
+      "runId": "s1-r2",
+      "slotId": "B-S1-1",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s1-r2/cost.json"
+    },
+    {
+      "runId": "s1-r3",
+      "slotId": "B-S1-2",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s1-r3/cost.json"
+    },
+    {
+      "runId": "s1-r4",
+      "slotId": "B-S1-3",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s1-r4/cost.json"
+    },
+    {
+      "runId": "s1-r5",
+      "slotId": "B-S1-4",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s1-r5/cost.json"
+    },
+    {
+      "runId": "s1-r6",
+      "slotId": "B-S1-5",
+      "setup": "B",
+      "scenario": "S1",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s1-r6/cost.json"
+    },
+    {
+      "runId": "s2-r1",
+      "slotId": "B-S2-1",
+      "setup": "B",
+      "scenario": "S2",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s2-r1/cost.json"
+    },
+    {
+      "runId": "s2-r2",
+      "slotId": "B-S2-2",
+      "setup": "B",
+      "scenario": "S2",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s2-r2/cost.json"
+    },
+    {
+      "runId": "s2-r3",
+      "slotId": "B-S2-3",
+      "setup": "B",
+      "scenario": "S2",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s2-r3/cost.json"
+    },
+    {
+      "runId": "s3-r2",
+      "slotId": "B-S3-1",
+      "setup": "B",
+      "scenario": "S3",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s3-r2/cost.json"
+    },
+    {
+      "runId": "s3-r3",
+      "slotId": "B-S3-2",
+      "setup": "B",
+      "scenario": "S3",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s3-r3/cost.json"
+    },
+    {
+      "runId": "s3-r4",
+      "slotId": "B-S3-3",
+      "setup": "B",
+      "scenario": "S3",
+      "status": "credited",
+      "modelMode": "stub",
+      "cost": "runs/s3-r4/cost.json"
+    }
+  ],
+  "evidenceCutoff": {
+    "asOf": "2026-11-29",
+    "scope": "Report \u00a76 slot map reconciled against three controller ledgers. Derived calculator, checker and audit outputs; raw exports remain private."
+  },
+  "omittedSlots": {
+    "A-S3-2": "Cut by team agreement; no longer scheduled.",
+    "A-S3-3": "Cut by team agreement; no longer scheduled."
+  },
+  "resultStatus": "final",
+  "references": [
+    "provenance.json"
+  ]
+}

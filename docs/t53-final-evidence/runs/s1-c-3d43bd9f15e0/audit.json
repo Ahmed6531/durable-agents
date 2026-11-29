@@ -1,0 +1,106 @@
+{
+  "tasks": 5,
+  "replicas": [
+    "us-east-1",
+    "us-west-2"
+  ],
+  "unfinished": [],
+  "skippedIterations": [],
+  "missingRecords": [],
+  "replicaDivergence": [],
+  "perTask": {
+    "s1-c-3d43bd9f15e0-v1-21": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 8,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s1-c-3d43bd9f15e0-v1-23": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 8,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s1-c-3d43bd9f15e0-v1-29": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 1,
+      "iterations": 7,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s1-c-3d43bd9f15e0-v1-31": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 7,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s1-c-3d43bd9f15e0-v1-38": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 6,
+      "problems": {},
+      "replicaDivergence": {}
+    }
+  },
+  "moneyExecutions": 11,
+  "moneyKeys": 11,
+  "duplicates": 0,
+  "duplicateKeys": {},
+  "duplicateDetail": {},
+  "unloggedExecutions": {
+    "s1-c-3d43bd9f15e0-v1-31#2#issue_refund": "us-east-1"
+  },
+  "repeatedReads": {},
+  "checkpointVersionsBackward": {},
+  "takeovers": {
+    "s1-c-3d43bd9f15e0-v1-21": [
+      {
+        "ts": 1795888289.932696,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 4
+      }
+    ],
+    "s1-c-3d43bd9f15e0-v1-23": [
+      {
+        "ts": 1795888320.177332,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 4
+      }
+    ],
+    "s1-c-3d43bd9f15e0-v1-29": [
+      {
+        "ts": 1795888293.524545,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 2
+      }
+    ],
+    "s1-c-3d43bd9f15e0-v1-31": [
+      {
+        "ts": 1795888319.998987,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 3
+      }
+    ],
+    "s1-c-3d43bd9f15e0-v1-38": [
+      {
+        "ts": 1795888259.885241,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 3
+      }
+    ]
+  },
+  "staleActions": {}
+}

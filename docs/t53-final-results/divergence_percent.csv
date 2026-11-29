@@ -1,0 +1,11 @@
+setup,scenario,component,unit,level,denominator,classification,release,cohort,tasksPerRun,median,conditions,minimum,maximum,n,runs,coverage,exactRuns,missing,pending,limitations
+A,S1,percent,percent comparable decisions,run,comparable resumed decisions,missing,0936ca4,{},4,,,,,0,0,0/5,0,5,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+A,S2,percent,percent comparable decisions,run,comparable resumed decisions,not_applicable,,{},,,,,,0,0,0/0,0,0,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+A,S3,percent,percent comparable decisions,run,comparable resumed decisions,missing,0936ca4,{},4,,,,,0,0,0/1,0,1,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+B,S1,percent,percent comparable decisions,run,comparable resumed decisions,missing,unknown,{},5,,,,,0,0,0/5,0,5,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+B,S2,percent,percent comparable decisions,run,comparable resumed decisions,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+B,S3,percent,percent comparable decisions,run,comparable resumed decisions,missing,9b96fca,{},5,,,,,0,0,0/3,0,3,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+C,S1,percent,percent comparable decisions,run,comparable resumed decisions,missing,0936ca4,{},5,,,,,0,0,0/5,0,5,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+C,S1,percent,percent comparable decisions,run,comparable resumed decisions,missing,2880363,{},5,,,,,0,0,0/5,0,5,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+C,S2,percent,percent comparable decisions,run,comparable resumed decisions,missing,0936ca4,{},5,,,,,0,0,0/3,0,3,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.
+C,S3,percent,percent comparable decisions,run,comparable resumed decisions,missing,0936ca4,{},5,,,,,0,0,0/3,0,3,0,Comparable resumed model decisions only; snapshots cannot establish transient agreement.

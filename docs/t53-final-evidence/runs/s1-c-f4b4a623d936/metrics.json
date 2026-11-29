@@ -1,0 +1,98 @@
+{
+  "runs": {
+    "s1-c-f4b4a623d936": {
+      "valid": true,
+      "invalidReason": null,
+      "metrics": {
+        "completion_percent": {
+          "value": {
+            "done_percent": 100.0,
+            "correct_percent": 100.0,
+            "accepted": 5,
+            "done": 5,
+            "correct": 5,
+            "incorrect": 0,
+            "unverified": 0,
+            "failed": 0,
+            "unfinished": 0
+          },
+          "status": "complete",
+          "reason": null
+        },
+        "failover_time_seconds": {
+          "value": {
+            "fail-use1-1795886607": {
+              "value": 91.013694,
+              "status": "complete",
+              "reason": null
+            }
+          },
+          "status": "complete",
+          "reason": null
+        },
+        "task_recovery_seconds": {
+          "value": {
+            "fail-use1-1795886607": {
+              "s1-c-f4b4a623d936-v1-21": 142.106683,
+              "s1-c-f4b4a623d936-v1-23": 118.03253,
+              "s1-c-f4b4a623d936-v1-29": 114.293718,
+              "s1-c-f4b4a623d936-v1-31": 114.760841,
+              "s1-c-f4b4a623d936-v1-38": 87.851185
+            }
+          },
+          "status": "complete",
+          "reason": null,
+          "lower_bounds": {
+            "fail-use1-1795886607": {}
+          },
+          "upper_bounds": {
+            "fail-use1-1795886607": {}
+          },
+          "regional_takeovers": {
+            "fail-use1-1795886607": 5
+          },
+          "unverified_tasks": {
+            "fail-use1-1795886607": []
+          }
+        },
+        "work_lost": {
+          "value": {
+            "iterations": null,
+            "seconds": null
+          },
+          "status": "partial",
+          "reason": "incomplete iteration audit/durations"
+        },
+        "duplicate_executions": {
+          "value": {
+            "tool_attempts": null,
+            "outbox_records": null,
+            "side_effects": null
+          },
+          "status": "partial",
+          "reason": "unknown counts require complete per-kind auditCoverage"
+        },
+        "divergence_percent": {
+          "value": null,
+          "status": "unknown",
+          "reason": "no comparable decisions",
+          "comparable": 0,
+          "divergent": 0,
+          "uncomparable": 0
+        },
+        "cost_per_task_usd": {
+          "value": {
+            "accepted_task": null,
+            "verified_correct_task": null,
+            "total_usd": null,
+            "source": null
+          },
+          "status": "unknown",
+          "reason": "missing or incomplete cost allocation"
+        }
+      },
+      "sourceKind": "runner_events"
+    }
+  },
+  "issues": []
+}

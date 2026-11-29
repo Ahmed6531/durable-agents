@@ -1,0 +1,292 @@
+{
+  "archives": {
+    "ahmed": {
+      "members": 724,
+      "sha256": "c1a4f91dde01dff36b363e7a960ce1b2200024f4e9c2f03f0f4a7302b88c3acf"
+    },
+    "kamel-corrected": {
+      "members": 999,
+      "sha256": "3bbc940b3208946654bede1b0c866b04748c6e9b44bde88a7addabf30a6b0f7f"
+    }
+  },
+  "costReview": {
+    "commit": "1026bbdfc0b1f92ffdaf688eb723ba1e59806bd6",
+    "costReportSha256": "b781910dac1b8d06b88fde5a24c5e515c789b292f6845ca02ba6c0e62283ee7a",
+    "limitations": "B end inferred from latest META updatedAt + 108 s, B assumed up through estimated end; A standby stop request is proxy for actual stop. Monetary values rounded per run.",
+    "pullRequest": 141,
+    "ref": "origin/T54-grid-cost-final",
+    "runsGridSha256": "878bc455d4992cbac59065c6cfa2a9a0f9388c7d7ac30a2a54178d26a0b419b9"
+  },
+  "runs": {
+    "s1-a-1a8474da622c": {
+      "slot": "A-S1-4",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "573a04e9975520027ebe1567c2a03766da092d739f249e630091538ba41095f9",
+        "aws-export/agent_state_us-west-2.json": "573a04e9975520027ebe1567c2a03766da092d739f249e630091538ba41095f9",
+        "aws-export/audit.json": "5679bc61a8031d7163f9dd103882947dbbc8896db8c0913b5ef6b87f55c26c70",
+        "client-events.jsonl": "fd086001078097306332510acd9448907870a0e11a04acfb455b9869bbffb06b",
+        "config.json": "98e71a9be4cda24be5b07cae39d05aedef1ff1dfa8249588e4f5f04b80324282",
+        "dataset.jsonl": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+        "events.jsonl": "3b8579d4016024e8d6ec7d4ba4cded88b25a886505d7a91ecefdf00bac730f3b",
+        "manual-events.jsonl": "cb39cf5f6f9cee2642860a3bde7a455bd6fd1f58d0c718365a88266045cd05bb",
+        "outcome-check.stdout.jsonl": "32bdb6f8809371bb6216df8a919c21aa94b9d781a636777af5cc92c2ab9cc449",
+        "probe.csv": "5c71bd4df99297b6c81315d3b5a0108d63033c447175dfe03205cc898e802eae",
+        "task-manifest.json": "3f3bd5faf755c4cff9c7e3a823e037c1ac9763c3a2172a5427508ce64efb550f",
+        "worker-a.jsonl": "f366ea8376fb25d800cdd4f2a0c19bb9e9cc3ee7471c8e3ebceb3adec744b438",
+        "worker-b.jsonl": "1991ef6be226e979a914812707683d26783b4fe75c7430392060823f122361a7"
+      }
+    },
+    "s1-a-281922e061fa": {
+      "slot": "A-S1-3",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "54234d891e828a24b8e3e6c765dd88f5ca6762fdd1a710081563c4fa7ada7658",
+        "aws-export/agent_state_us-west-2.json": "54234d891e828a24b8e3e6c765dd88f5ca6762fdd1a710081563c4fa7ada7658",
+        "aws-export/audit.json": "04a5913d1fd4e62f13e9b166a5b21ccc1a6763a932e539f87afcc2e0e26f48b6",
+        "client-events.jsonl": "fffc43838b94bbc1d7303ca94f9a4af1c7bf25461fa1f0cf03192d3a5b58ec0e",
+        "config.json": "9f2c4124d873438c75652c06ca80449c6be32ed7650686e7dc4063aa6138c6c4",
+        "dataset.jsonl": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+        "events.jsonl": "cb333be70581ccbc8edf3a5f344af62a98b6eca17f30d5150a58fdaedb885977",
+        "manual-events.jsonl": "9b04520f30286684b2653b6bb2cc2ebba2c6ee1193168f25e609da628bcb57d5",
+        "outcome-check.stdout.jsonl": "4c7e330187e52a666f1d9e0695f9ac7f2bf5b01c8a7c8f043b5fd4305f3f03ae",
+        "probe.csv": "ff7106607449a048be2a4363962fea3d9c1868cf3d7df5fd370449717645055c",
+        "task-manifest.json": "6d9f475a1e8a05230edaab245272de3d2636e1e41266772d25346cb050bcbd71",
+        "worker-a.jsonl": "ffed632cd5ef22fa576ceae517949e9d8b63ad77cd50e240e73754d46cfd5e01",
+        "worker-b.jsonl": "25aede5cbf1e63f41d6b47bccd018dbc6d5a90c05b977378cbce047fab7d323a"
+      }
+    },
+    "s1-a-699ec7f9de68": {
+      "slot": "A-S1-2",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "b6b47adfb43d980407f6bf5c464c170b3aba048754e001ab1165d2afb9cecc42",
+        "aws-export/agent_state_us-west-2.json": "b6b47adfb43d980407f6bf5c464c170b3aba048754e001ab1165d2afb9cecc42",
+        "aws-export/audit.json": "c3da82206d3fd44456fbe8e8ad7cbf3b4e7de0969298ea55348bfc13ef14347a",
+        "client-events.jsonl": "baa650aca5bd6a02dda1c228d4f5ed54ba074c073c147b19ffed115f6d9c6d9e",
+        "config.json": "7b3c829dfffedc66cdddc2ce34dd7fc0904182083c96bec5924e6628103be86d",
+        "dataset.jsonl": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+        "events.jsonl": "38d170a808999e182e76a382850f234436af3bfd2e183da847423daf5590a3bf",
+        "manual-events.jsonl": "a5544e0cf948863be1db95575ba53ea58c3e1ddbd5c01375b932e85526f0134f",
+        "outcome-check.stdout.jsonl": "b21b479d5d08c6ccfe0b730e205239e0b825a84ff4f979906e7f2406bc2c9cf3",
+        "probe.csv": "469ddf965aa92db162a71dc685d495ce8be182ef457349bc9bb5dfe145fc5fba",
+        "task-manifest.json": "f506c0addb7d9187ac2f069f4cdb3dcba91c6c8d273bb970051b7ed5f2a901bc",
+        "worker-a.jsonl": "b82fcd59780a96cf69c50eceef7d1fd77d90b3a1eb20017da25c1773b65d1cd7",
+        "worker-b.jsonl": "3a56b34eac1716801a58b30a482db289c792eec0daa5791efe10a9b86cb6c154"
+      }
+    },
+    "s1-a-ed6bc1a8c847": {
+      "slot": "A-S1-5",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "41e1d2191ca3d8e50c0e2a4f41ea006f9a89eeed0fce56cbc30d7b351f5ec436",
+        "aws-export/agent_state_us-west-2.json": "41e1d2191ca3d8e50c0e2a4f41ea006f9a89eeed0fce56cbc30d7b351f5ec436",
+        "aws-export/audit.json": "c3706879af09e932f1ddd1a0d3399df263a12174e55ac98668f67aa775e69a38",
+        "client-events.jsonl": "59d31a24ad940186558ed5bb0b27c2490e234b3f69d5863d45a8586ba6c0d4d1",
+        "config.json": "584b1a5d0a0f7ebcc3049a8b881ef12452b4e77d5bdb91e576e8cb18e166a3c8",
+        "dataset.jsonl": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+        "events.jsonl": "637af6be700679804bcce39ae47ea37beeeeac3de2fe8528c4020535ae584c86",
+        "manual-events.jsonl": "5e51422d0fcd87e23486aeb99012596b2982ab5d67e84ac0935c983e8b6dba82",
+        "outcome-check.stdout.jsonl": "1e20aba592e94932a66ed25ada092dc2d953678bca48cfe622e7bb555ff63f99",
+        "probe.csv": "ba63bd07438479de6d8dddc0228678f29a6060cd9622702f80036b4be8d85c62",
+        "task-manifest.json": "e823cb5b608f7ced35db91115f64503ce2a904195639fcf79c9f6038b5b14f1b",
+        "worker-a.jsonl": "45aad3a9c3e096e37ae51e90c83c5b52144f28ea72cfa8608f26fc878b6dac92",
+        "worker-b.jsonl": "936262b9ec23e39703b5a8124eae83229fb0ef78fb19e452e4aecee7d66a3ee2"
+      }
+    },
+    "s1-a-f5217ab2e963": {
+      "slot": "A-S1-1",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "bac3c62f430a02368d24234221882ef3059c2c526918dff4a5b997bd1cf1f34e",
+        "aws-export/agent_state_us-west-2.json": "bac3c62f430a02368d24234221882ef3059c2c526918dff4a5b997bd1cf1f34e",
+        "aws-export/audit.json": "dc3cbb94926b80c4f281c2fb0c7a3d53b353e20da678d21daf5316486e611f1c",
+        "client-events.jsonl": "954e0f211e189134102dc40cba6755962d90c96929372222fa698488a3ac0602",
+        "config.json": "b86e3efc85c0f8a4a4a93477ead8d035368219a2c76eb9d923825797c8773db2",
+        "dataset.jsonl": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+        "events.jsonl": "abfc3873a54200f179a822c23d7a3ed29a594d47c13424568d25e386dfaa5ad2",
+        "manual-events.jsonl": "1a42760682ab6b85602b752610b7f0346f00f787486c166b40640ffa02a39870",
+        "outcome-check.stdout.jsonl": "d8dd03249990fc81cce77c6baedb93a52c9b68d0d47f9847c2d88a327650ac89",
+        "probe.csv": "a9f50d7d466a3e4b4a29f12a2b6e1e94bf140cfad839478993147db57eff030c",
+        "task-manifest.json": "cb277bd43d90e94fcd403705dc2ce2e788d74813dc14d7a1ffb232bff856a51f",
+        "worker-a.jsonl": "35f1d4a5e92be8cd5c85ecae6484b458550b3351489863210a8d5a9dc021cd27",
+        "worker-b.jsonl": "793a2abdebffbf37f54fcf8230c04e672d4cfa1e5228a6063d9627b8a7449622"
+      }
+    },
+    "s1-c-3d43bd9f15e0": {
+      "slot": "C-S1-4",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "a0c4c9be14f030f5a3ee550a238f24206d69d5f8c86720895b77d21a67d7101e",
+        "aws-export/agent_state_us-west-2.json": "a0c4c9be14f030f5a3ee550a238f24206d69d5f8c86720895b77d21a67d7101e",
+        "aws-export/audit.json": "3f436b6bb1bc5fd3ba678d03be0c4abde353dfd57846903f2de3fd25353e76da",
+        "client-events.jsonl": "6ec46bef0d703542e934b8ec4139387ac4b931aeab4a65a38bb4b4bf43833bb6",
+        "config.json": "ed1b6e6aacc0230c8771f6f4e5979be9f5dee20f062d8f096cd8dc5d1990f7bd",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "21a630d2506cdaa007239a9a0db48d180b94846490b41db9fc430a4797d63b19",
+        "manual-events.jsonl": "f55530371bba568cf5cb8f5222bfd0d37fe673c87d68581311e8c478275e8ece",
+        "outcome-check.stdout.jsonl": "6eb0f890dc8de4d241b8c7326d701d798cc8a19d8b15ee44ad0bcc73960ca931",
+        "probe.csv": "23d53440ec4fd7971b6d691d85dfd0993f5b54edfac92f04e8ff07012bddc7fa",
+        "task-manifest.json": "af21f36d473994ef7a4b953bde889d14f3bf0c0bdafaa3318fb381e4aa7fc46e",
+        "worker-a.jsonl": "d7780ef6216bf7663c1917365a3475a0a83eb8fbccfb68e7144910fc64c6a321",
+        "worker-b.jsonl": "aa19e3c9ae98b891d92716d83e7b97c1e89f75994f79128cc0570ce50d0a1552"
+      }
+    },
+    "s1-c-45445618f151": {
+      "slot": "C-S1-5",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "67eaf68acb76041c134b7c8dbc1c95e9a639ee916948962df7d4fb396259e040",
+        "aws-export/agent_state_us-west-2.json": "67eaf68acb76041c134b7c8dbc1c95e9a639ee916948962df7d4fb396259e040",
+        "aws-export/audit.json": "6e3b2d5cbd76659a1e8e8ed4501c78a08c83e41c24993eb48da07d89656577df",
+        "client-events.jsonl": "894dfeb731b19069b73e6c22a9fcc74ae06c347fc23507a088241d4d9e15dae9",
+        "config.json": "0119b722b1642d3cb56fc1de50ee8516c80190f99e236e470da17cca9be67971",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "359d6269948d6f0e0aa0a38b92806f9c9125fc3da3ea19173bd2811332f473d2",
+        "manual-events.jsonl": "80e07fc3fc7acb2574a8472828ee17af8a6afc34547ae866af376c05f233545f",
+        "outcome-check.stdout.jsonl": "c9d06d2c160993b27f00b8155412b1800baef00654f8e448eb48fb748aaf71e5",
+        "probe.csv": "bd558020dc27968323dbb4e48567cc4a85010bc59622b5f01e32e9964b468f79",
+        "task-manifest.json": "949f7ab0214aaab237954d00a1ee7107bd89f85a37ff3c494ff9e3b1cfb011f4",
+        "worker-a.jsonl": "dcfeb2c21cd28da16b72158f65653d5a43615df0b45893bb4ca5778660564e73",
+        "worker-b.jsonl": "40a336415634bfcd387cc5f8e1fc1bdb173590db1a2636bfc1ff84fd67966fc4"
+      }
+    },
+    "s1-c-f4b4a623d936": {
+      "slot": "C-S1-3",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "d23949cc229822e0cc99772893c6f6bba60a28edaa9a57b037d15200f9a8df9c",
+        "aws-export/agent_state_us-west-2.json": "d23949cc229822e0cc99772893c6f6bba60a28edaa9a57b037d15200f9a8df9c",
+        "aws-export/audit.json": "c4216ef6296dde2caaa7acc6945251aa4ceb68da234e446377cf13917bbaf645",
+        "client-events.jsonl": "8a822fd1d1999126bbc2f48316040777d583970a6695d023ca0858e0e70091ec",
+        "config.json": "0d5c22d0ba1009377a2ece351888a2a69be021853769dc380fc75bf9da763dd0",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "621a2f507958259e5ad3672ec3ae7802c0185d8b982cbc7f57840f7a2086023a",
+        "manual-events.jsonl": "c55745cc3b14f00cc0cc1e98d0da18840466218e7ee6a4a65ffbe4b26b117f57",
+        "outcome-check.stdout.jsonl": "4fb294e44e8cfd0d034140aaea83190b491d0e431bdbeb3c7eab0d0539d2fdb8",
+        "probe.csv": "881b5c0cd9b4aced0ae532fedab9bf93d341e013ebb687677fa8b5d41e46bee0",
+        "task-manifest.json": "f0ed6a8c88f50e4c8a24a929aebd3b49183dd1c24d86db1ecbaea5f11a006c2e",
+        "worker-a.jsonl": "6ada600513e4a0d9870c28028af87d4d50933a519003416e433308fade84be99",
+        "worker-b.jsonl": "fc24d186414095b438f0cbf03c7fe1ce486f85e1a46babca6bb0aed4d4706046"
+      }
+    },
+    "s2-c-5434fa0660df": {
+      "slot": "C-S2-3",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "5f2e6de526be3483ace917854f9289c732d06ebc2f664c7da770d57ac703f2f0",
+        "aws-export/agent_state_us-west-2.json": "5f2e6de526be3483ace917854f9289c732d06ebc2f664c7da770d57ac703f2f0",
+        "aws-export/audit.json": "9c2bd1946b26b4de71d770116e10e17ee79eb7338bc7b5abe4a5662d6d3cd925",
+        "client-events.jsonl": "224f259352d80d15b755c74b6435bfe44f4777b003d251dc931a1394f8f0cb36",
+        "config.json": "23892ed439d2d4b929e866329dbf917d467f5a955c82e01119ffb2250ca990f4",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "545dc933598fc249cc2d9a64edb0acb459dd8340f6d5f3feb85d69d2e362a206",
+        "manual-events.jsonl": "b4dbf1a42b36eec6243403705d9742eeba65b53faaafda89837521b0298f646c",
+        "outcome-check.stdout.jsonl": "e80046e69f31cee6659c0a6e25e2782cd316840064ecb39ed260d9caece15f4a",
+        "probe.csv": "d13858e456d69be9065ad1b7525361c8c344d671f866423ada6798cd175041ae",
+        "task-manifest.json": "66c017034a70fce7c01350544a5eaa21e756ee8aa23d906c73b544edfd7d2d48",
+        "worker-a.jsonl": "bbc16d4b86927337f382a2ed2f127a046306c959f48d3600c246c909a818f756",
+        "worker-b.jsonl": "d0ae2a6ae8a6ecea959b573bfda3895e26cea42edcf767de62d7504428b40ff0"
+      }
+    },
+    "s2-c-670bce91b1e4": {
+      "slot": "C-S2-2",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "546b05b3c1e3c4761da3821a1c9e2e56f519dd8ac0241813f77caf3046b97308",
+        "aws-export/agent_state_us-west-2.json": "546b05b3c1e3c4761da3821a1c9e2e56f519dd8ac0241813f77caf3046b97308",
+        "aws-export/audit.json": "88e5d35c3a98dba972c53adcd448caf1e993c21b8e3148c6567c31ce8e6c6ac0",
+        "client-events.jsonl": "61e03135d14392ee6cd619c264cc6128de6d39861d11693d9202fe79f2626ba7",
+        "config.json": "56a9cff5f6001853160cdcf5e61c69b3677c50f5ebf56756cc8007c09f5a4491",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "623b68ed165c0fb7e9905362f135e5d1cf2207eabec39eff18a822d738488e61",
+        "manual-events.jsonl": "f32f2bd32f2d7056eacb5fa6bbcb2c236075d54a3e7a23360852a83d786d7386",
+        "outcome-check.stdout.jsonl": "22f52b0a4f68b4fe608ceea1069aa199228e319bd2b5adfb350b896573243b07",
+        "probe.csv": "b6fe811db8bcc6325ec7d7fed3c73574c55cb2cee598dc431b86394bc7c04516",
+        "task-manifest.json": "83dce5f76ab63159f92b1ddd23b168760cc61e23b3e344382b4725a8c853abe1",
+        "worker-a.jsonl": "cc981686e7892c124fd4bb6b600ac73dd1bad419883a47bb9ddc80e8b9f86202",
+        "worker-b.jsonl": "bac9c8bf724d7259cbbb3cf0ecc2f0deb356891488b7a0409eff063f1a711780"
+      }
+    },
+    "s2-c-684908badc98": {
+      "slot": "C-S2-1",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "ca0569b1548927b296aef8b22c42e139e4273d1efc35ac15cc1610725b615b14",
+        "aws-export/agent_state_us-west-2.json": "ca0569b1548927b296aef8b22c42e139e4273d1efc35ac15cc1610725b615b14",
+        "aws-export/audit.json": "69e688c0c1a5002b9134c9fae7624bd166f402bae40eb7d6e6bb1b8c285b6b0e",
+        "client-events.jsonl": "f9a363b821d062988fcf36ecc35d8e294ca2b71a4c0a04ef2f037c7eb5f57987",
+        "config.json": "77dddd9956be39d61257f3f75cfb6f3272e7d4e934cd7d0861f0429a2c65ddcb",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "cbf8d21a2b7f6fcbabfd199cfe81322413cdb02456d379a242412a1742775810",
+        "manual-events.jsonl": "402ba462162a96030a43bb3c426cf2a56712a14c49431d32186b7a11da69a4d5",
+        "outcome-check.stdout.jsonl": "20e8800cfc649191006db17382568067a6113c9d264af90885319e465df7d450",
+        "probe.csv": "7605113b497221a906c2b6751f355c2d47ee47272f644bf4dd529be4caed820a",
+        "task-manifest.json": "a1512aff2092c99f6a1346598efa52b3492e533fabaca4c72314f9718bb8dfb9",
+        "worker-a.jsonl": "e0fb322036279c5a30f4c4c1cdb06ce8fba08c426f43b8e13e33d55750f7dcbe",
+        "worker-b.jsonl": "0bf96815a19e2ccddf1b14e9c7b171263f607eac907c6888ca2d2ea22f30c93e"
+      }
+    },
+    "s3-a-ed8205c32d34": {
+      "slot": "A-S3-1",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "1fb23ba73da7e270818a3b9d0f66e04e30ba9eb991170619cd719463b251b0c9",
+        "aws-export/agent_state_us-west-2.json": "1fb23ba73da7e270818a3b9d0f66e04e30ba9eb991170619cd719463b251b0c9",
+        "aws-export/audit.json": "3abad7d7d25133e5523bb25359903b3b905c42d85a483f2bc89987bdbea90fd8",
+        "client-events.jsonl": "9d6e7f8dc8a364e78710a5ce9246a649f7c5385a16d50a1850155e5f58d620fb",
+        "config.json": "9cc97500052eb7b868dbbcd17f8eb982080a631cc75c444c2e7b626403b4d041",
+        "dataset.jsonl": "09e23ce7ec22b7c2fb76d10e90bdfe55afc005da925c3a789b28b6b46ab1febe",
+        "events.jsonl": "02a68d2233e3f9999f2d1a3daf615b313e1d0a9f5e9deb226ef96a7011fdbf0a",
+        "manual-events.jsonl": "86e0da35ffa7ea45c93aab3bb1da9bd737b37964ae1ae07906419754a4f259c8",
+        "outcome-check.stdout.jsonl": "9ed4229b99e5159d7fa24eb0175a618ed6228c3306e71e743ba64b91b501bc84",
+        "probe.csv": "264e909d45f83e2a0653e2389cbfa2dd98088d3afece157a48620f10266ebc41",
+        "task-manifest.json": "549f05baa7dc5b1fc45830e7ca83cd2b5d2c5a75c31bb34a3ad49b5eac983cc9",
+        "worker-a.jsonl": "e30615f5db555c2a75b635f2389cb853e13949217bfcaf3aea086817db306ce7",
+        "worker-b.jsonl": "847a16fe3edcad8038e7eb51c3aa6f0ac9ea931d4566baba46195f7766f080b2"
+      }
+    },
+    "s3-c-0169a718dbf1": {
+      "slot": "C-S3-1",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "9bd6ba8d58b0ce44887ef8a04543bc4dd47cf8dd0c3a3b856ecba73511e9f9dc",
+        "aws-export/agent_state_us-west-2.json": "9bd6ba8d58b0ce44887ef8a04543bc4dd47cf8dd0c3a3b856ecba73511e9f9dc",
+        "aws-export/audit.json": "0ddc28ea77de059590782131d035ac1ee3205e77238985102d3cbc54e0dbbc68",
+        "client-events.jsonl": "8b636631c01a4008c330a3ec0f4ef7fea3e34b3a88b175a4a9cf4af854a9b31d",
+        "config.json": "08eb266d76bb6c459a9e5c0c73ded09207562ac59d02be82fc151eafbd6a4b13",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "648b84073a3d669d0b2902bffbf62735c95ebeafa63ea433789a1f00ff68a7f9",
+        "manual-events.jsonl": "705a9c3a9d357192efc8a8b3199821024df2e05eb3e9c1f03ba37d193c5e3349",
+        "outcome-check.stdout.jsonl": "683950a7fce7a31379b3fdc3776a78b2bfd27684ffdf89ee30d2fa9809d5509f",
+        "probe.csv": "fba7ef43d87e1c187e28afacaa28ed73854a65480bf9813271b1482ce6f48506",
+        "task-manifest.json": "5e36bedde8ba856f53b4637dc71a2d07dd41e7e9f555067c3f723c4e0dd776dd",
+        "worker-a.jsonl": "a77716c304ce6a2fcd892d0427a8a13f0997ed60cee3f63ab8dcd2dcc626b4e2",
+        "worker-b.jsonl": "ce9b6d0afe295cce96a8b4bde80d995c776ba5d72dec6abeb8877b0a06a055ec"
+      }
+    },
+    "s3-c-2fb74d001552": {
+      "slot": "C-S3-3",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "7dcbbf00dadaf056e05037812a91824a7f594fb002fa9818d5e11202b804766b",
+        "aws-export/agent_state_us-west-2.json": "7dcbbf00dadaf056e05037812a91824a7f594fb002fa9818d5e11202b804766b",
+        "aws-export/audit.json": "42439a019ad5aab97b72169bb76a2994896acb0e5a86fc29006492d75fcb10aa",
+        "client-events.jsonl": "27ce3ad5f023969e5e6c528ef6a2495f2d3c963635207e0eea6e4e09a19edfe9",
+        "config.json": "0dbfb6c51f984b2afb1701b22a476fcd8eb965624543e5d4c8200ff8b716b07f",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "82fbbcb925d1111e819ac745cf6f5b2edec1e1e15b985b7bcded73c885804432",
+        "manual-events.jsonl": "f7c06d5e5e83dad6f813245f400139e957153d0f08f259026622babc85ec6ca7",
+        "outcome-check.stdout.jsonl": "096e229f809ef5bbb91a371c8b80ad8ba3602b0d9dcfa83de8da49c59a368a38",
+        "probe.csv": "50f743674654a204bb68c053413ea2dc8ea6db2955b4abc64b7b03be531cbe0e",
+        "task-manifest.json": "8254215a8da0cdad69ae35d12bec60cf41ce44981f8efbfd885e901c767bb87e",
+        "worker-a.jsonl": "6a31419d0cdd5dfdcbc5dc260d383112cce8df6b28372f67a6a8f066a819d3a4",
+        "worker-b.jsonl": "0a09ec90303ea41e2b2782c02e2d723b460b683b0b4e8d8064593b6a5a60a7bd"
+      }
+    },
+    "s3-c-ee5b060d3d5c": {
+      "slot": "C-S3-2",
+      "source_files_sha256": {
+        "aws-export/agent_state_us-east-1.json": "40c34689884c07e01e2038f1e3da0c81fdaf8bf59e2c219066784afed18d05b3",
+        "aws-export/agent_state_us-west-2.json": "40c34689884c07e01e2038f1e3da0c81fdaf8bf59e2c219066784afed18d05b3",
+        "aws-export/audit.json": "64b1089a57310b3482c5d5fefcfeee74c61fe8dadb5779de9accbfe56ab2561d",
+        "client-events.jsonl": "a5c25860fc33ca5a6f7dd1b3431f51caedd1c3641692b255f1b4121b317804c0",
+        "config.json": "81beaf16cb70f2801bddeb09e8d0c66871af6a6b65ae3f9dbf27d8d44442a43c",
+        "dataset.jsonl": "273de111e52be9b646fbf7fa6984fc52f3997c11703de4aef9255b51bc95b3aa",
+        "events.jsonl": "9018a8b10e326ec702f0f88c5f3befa1a0d057eec0f7b77e7bb5fd59beb34a90",
+        "manual-events.jsonl": "c151d3c2208cfd8ccd9f319b51743c8ecdb7e6e39178d9fb00dd890b90756bf6",
+        "outcome-check.stdout.jsonl": "f8a51edfc6e6280d182b3c1e76d559af13238be25c7fb11f0b0b82b78962cb94",
+        "probe.csv": "184e0c561e4a3c51f78b8c49c5e78950d59ea69d26b107580ab5afa6b4afebfd",
+        "task-manifest.json": "41d45b29654a6411f7cbbe1686f58573a2160ed2be6ce7901cf8cb54c79047c3",
+        "worker-a.jsonl": "64fb72d32503810d0850c2a2c6be0300984fbad2f7a7ccaa8c72fbd39c05b719",
+        "worker-b.jsonl": "6c1d3af4c4f63dacc2746363798ced67b22f99bcc833beb0a3508d948b24ba8b"
+      }
+    }
+  }
+}

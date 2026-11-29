@@ -1,0 +1,190 @@
+{
+  "tasks": 4,
+  "replicas": [
+    "us-east-1",
+    "us-west-2"
+  ],
+  "unfinished": [],
+  "skippedIterations": [
+    "s3-a-ed8205c32d34-v1-21",
+    "s3-a-ed8205c32d34-v1-23",
+    "s3-a-ed8205c32d34-v1-29",
+    "s3-a-ed8205c32d34-v1-31"
+  ],
+  "missingRecords": [],
+  "replicaDivergence": [],
+  "perTask": {
+    "s3-a-ed8205c32d34-v1-21": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 8,
+      "problems": {
+        "us-east-1": [
+          "iteration 0 checkpointed without an intent",
+          "iteration 1 checkpointed without an intent",
+          "iteration 2 checkpointed without an intent",
+          "iteration 3 checkpointed without an intent",
+          "iteration 4 checkpointed without an intent",
+          "iteration 5 checkpointed without an intent",
+          "iteration 6 checkpointed without an intent",
+          "iteration 7 checkpointed without an intent"
+        ],
+        "us-west-2": [
+          "iteration 0 checkpointed without an intent",
+          "iteration 1 checkpointed without an intent",
+          "iteration 2 checkpointed without an intent",
+          "iteration 3 checkpointed without an intent",
+          "iteration 4 checkpointed without an intent",
+          "iteration 5 checkpointed without an intent",
+          "iteration 6 checkpointed without an intent",
+          "iteration 7 checkpointed without an intent"
+        ]
+      },
+      "replicaDivergence": {}
+    },
+    "s3-a-ed8205c32d34-v1-23": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 1,
+      "iterations": 8,
+      "problems": {
+        "us-east-1": [
+          "iteration 0 checkpointed without an intent",
+          "iteration 1 checkpointed without an intent",
+          "iteration 2 checkpointed without an intent",
+          "iteration 3 checkpointed without an intent",
+          "iteration 4 checkpointed without an intent",
+          "iteration 5 checkpointed without an intent",
+          "iteration 6 checkpointed without an intent",
+          "iteration 7 checkpointed without an intent"
+        ],
+        "us-west-2": [
+          "iteration 0 checkpointed without an intent",
+          "iteration 1 checkpointed without an intent",
+          "iteration 2 checkpointed without an intent",
+          "iteration 3 checkpointed without an intent",
+          "iteration 4 checkpointed without an intent",
+          "iteration 5 checkpointed without an intent",
+          "iteration 6 checkpointed without an intent",
+          "iteration 7 checkpointed without an intent"
+        ]
+      },
+      "replicaDivergence": {}
+    },
+    "s3-a-ed8205c32d34-v1-29": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 7,
+      "problems": {
+        "us-east-1": [
+          "iteration 0 checkpointed without an intent",
+          "iteration 1 checkpointed without an intent",
+          "iteration 2 checkpointed without an intent",
+          "iteration 3 checkpointed without an intent",
+          "iteration 4 checkpointed without an intent",
+          "iteration 5 checkpointed without an intent",
+          "iteration 6 checkpointed without an intent"
+        ],
+        "us-west-2": [
+          "iteration 0 checkpointed without an intent",
+          "iteration 1 checkpointed without an intent",
+          "iteration 2 checkpointed without an intent",
+          "iteration 3 checkpointed without an intent",
+          "iteration 4 checkpointed without an intent",
+          "iteration 5 checkpointed without an intent",
+          "iteration 6 checkpointed without an intent"
+        ]
+      },
+      "replicaDivergence": {}
+    },
+    "s3-a-ed8205c32d34-v1-31": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 7,
+      "problems": {
+        "us-east-1": [
+          "iteration 0 checkpointed without an intent",
+          "iteration 1 checkpointed without an intent",
+          "iteration 2 checkpointed without an intent",
+          "iteration 3 checkpointed without an intent",
+          "iteration 4 checkpointed without an intent",
+          "iteration 5 checkpointed without an intent",
+          "iteration 6 checkpointed without an intent"
+        ],
+        "us-west-2": [
+          "iteration 0 checkpointed without an intent",
+          "iteration 1 checkpointed without an intent",
+          "iteration 2 checkpointed without an intent",
+          "iteration 3 checkpointed without an intent",
+          "iteration 4 checkpointed without an intent",
+          "iteration 5 checkpointed without an intent",
+          "iteration 6 checkpointed without an intent"
+        ]
+      },
+      "replicaDivergence": {}
+    }
+  },
+  "moneyExecutions": 10,
+  "moneyKeys": 10,
+  "duplicates": 0,
+  "duplicateKeys": {},
+  "duplicateDetail": {},
+  "unloggedExecutions": {},
+  "repeatedReads": {
+    "s3-a-ed8205c32d34-v1-23#0#lookup_payment": 2,
+    "s3-a-ed8205c32d34-v1-21#0#lookup_payment": 2,
+    "s3-a-ed8205c32d34-v1-29#0#lookup_payment": 2,
+    "s3-a-ed8205c32d34-v1-31#0#lookup_payment": 2,
+    "s3-a-ed8205c32d34-v1-23#1#check_refund_policy": 2,
+    "s3-a-ed8205c32d34-v1-21#1#check_refund_policy": 2,
+    "s3-a-ed8205c32d34-v1-29#1#check_refund_policy": 2,
+    "s3-a-ed8205c32d34-v1-31#1#check_refund_policy": 2
+  },
+  "checkpointVersionsBackward": {},
+  "takeovers": {
+    "s3-a-ed8205c32d34-v1-21": [
+      {
+        "ts": 1795905979.83573,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 0
+      }
+    ],
+    "s3-a-ed8205c32d34-v1-23": [
+      {
+        "ts": 1795905915.832095,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 0
+      }
+    ],
+    "s3-a-ed8205c32d34-v1-29": [
+      {
+        "ts": 1795905975.88803,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 0
+      }
+    ],
+    "s3-a-ed8205c32d34-v1-31": [
+      {
+        "ts": 1795905979.454959,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 0
+      }
+    ]
+  },
+  "staleActions": {},
+  "ownerRegionChanges": {
+    "s3-a-ed8205c32d34-v1-21": 1,
+    "s3-a-ed8205c32d34-v1-23": 1,
+    "s3-a-ed8205c32d34-v1-29": 1,
+    "s3-a-ed8205c32d34-v1-31": 1
+  },
+  "ownerChangedMoreThanOnce": [],
+  "samples": 654
+}

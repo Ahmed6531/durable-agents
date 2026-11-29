@@ -1,0 +1,113 @@
+{
+  "tasks": 5,
+  "replicas": [
+    "us-east-1",
+    "us-west-2"
+  ],
+  "unfinished": [],
+  "skippedIterations": [],
+  "missingRecords": [],
+  "replicaDivergence": [],
+  "perTask": {
+    "s2-c-670bce91b1e4-v1-21": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 1,
+      "iterations": 8,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s2-c-670bce91b1e4-v1-23": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 1,
+      "iterations": 8,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s2-c-670bce91b1e4-v1-29": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 7,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s2-c-670bce91b1e4-v1-31": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 7,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s2-c-670bce91b1e4-v1-38": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 6,
+      "problems": {},
+      "replicaDivergence": {}
+    }
+  },
+  "moneyExecutions": 11,
+  "moneyKeys": 11,
+  "duplicates": 0,
+  "duplicateKeys": {},
+  "duplicateDetail": {},
+  "unloggedExecutions": {},
+  "repeatedReads": {},
+  "checkpointVersionsBackward": {},
+  "takeovers": {
+    "s2-c-670bce91b1e4-v1-21": [
+      {
+        "ts": 1795812244.707943,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 2
+      }
+    ],
+    "s2-c-670bce91b1e4-v1-23": [
+      {
+        "ts": 1795812274.790354,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 3
+      }
+    ],
+    "s2-c-670bce91b1e4-v1-29": [
+      {
+        "ts": 1795812247.88796,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 2
+      }
+    ],
+    "s2-c-670bce91b1e4-v1-31": [
+      {
+        "ts": 1795812275.448126,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 2
+      }
+    ],
+    "s2-c-670bce91b1e4-v1-38": [
+      {
+        "ts": 1795812304.860753,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 3
+      }
+    ]
+  },
+  "staleActions": {},
+  "ownerRegionChanges": {
+    "s2-c-670bce91b1e4-v1-21": 1,
+    "s2-c-670bce91b1e4-v1-23": 1,
+    "s2-c-670bce91b1e4-v1-29": 1,
+    "s2-c-670bce91b1e4-v1-31": 1,
+    "s2-c-670bce91b1e4-v1-38": 1
+  },
+  "ownerChangedMoreThanOnce": [],
+  "samples": 107
+}

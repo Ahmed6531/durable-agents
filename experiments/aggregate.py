@@ -31,8 +31,8 @@ LIMITS = [
     'Preliminary evidence; final grid import, independent validation and T53 acceptance pending.',
     'Credits are completed planning slots, not complete metric coverage. Pending measurements are null.',
     'Statistics are separated by release, workload, model and evidence class; unknown releases are not assumed equal.',
-    'A/S1 uses four tickets (excludes v1-38); A/S3 and B/C use five. Absolute work totals differ in workload/capacity.',
-    'Recovery bounds are not exact durations; historical takeover inference is not measured task recovery.',
+    'The final A/S1 and A/S3 runs accepted four tickets; B/C use five. Absolute work totals differ in workload/capacity.',
+    'Measured task recovery ends at the runner’s first DONE observation after polling, not an exact server completion timestamp. Historical grouped DONE times are upper bounds; takeover inference is not measured recovery.',
     'Historical terminal correctness does not establish completion by a runner deadline.',
     'Zero observed money duplicates and equal final replicas do not prove physical exactly-once execution or no transient divergence.',
     'Cost allocations are estimates unless explicitly supported as billing; partial estimates exclude unallocated services.',
@@ -50,6 +50,8 @@ class Evidence:
         self.runs = {}
         self.issues = []
         self.ledgers = []
+        self.omitted = {}
+        self.result_status = 'preliminary'
         self.paths = set()
         self.cutoffs = []
 
@@ -203,6 +205,11 @@ class Evidence:
                 for field, name in [('calculator', 'metrics.json'), ('outcomes', 'outcome-check.stdout.jsonl'),
                                     ('audit', 'audit.json'), ('cost', 'cost-allocation.json')]:
                     if (folder / name).exists():
+                        if field == 'outcomes' and not (folder / name).stat().st_size and record['status'] in ('invalid', 'incomplete'):
+                            _, key = self.read(folder / name, raw=True)
+                            record['sources'].append(key)
+                            self.issues.append(f'{rid}: empty outcome output retained as missing for excluded attempt')
+                            continue
                         record[field] = str((folder / name).resolve())
                 if 'calculator' not in record:
                     self.issues.append(f'{rid}: missing metrics.json; validity does not imply measurement coverage')
@@ -221,6 +228,18 @@ class Evidence:
         cutoff = dict(source=source, **data.get('evidenceCutoff', dict(asOf=None, scope='Copied evidence; cutoff not declared')))
         if cutoff not in self.cutoffs:
             self.cutoffs.append(cutoff)
+        status = data.get('resultStatus', 'preliminary')
+        if status not in ('preliminary', 'final'):
+            raise ValueError('resultStatus must be preliminary or final')
+        if status == 'final':
+            self.result_status = status
+        omitted = data.get('omittedSlots', {})
+        if not isinstance(omitted, dict) or any(not isinstance(k, str) or not isinstance(v, str) or not v.strip() for k, v in omitted.items()):
+            raise ValueError('omittedSlots must map slot IDs to nonempty reasons')
+        for sid, reason in omitted.items():
+            if sid in self.omitted and self.omitted[sid]['reason'] != reason:
+                raise ValueError(f'{sid}: conflicting omission reasons')
+            self.omitted[sid] = dict(reason=reason, source=source)
         for reference in data.get('references', []):
             self.read(path.parent / reference, raw=True)
         for record in data.get('runs', []):
@@ -482,6 +501,10 @@ def aggregate(evidence, grid):
                 sid = f'{setup}-{scenario}-{i}'
                 slots[sid] = dict(id=sid, setup=setup, scenario=scenario,
                                   credit=credits.get(sid), attempts=[])
+    if not set(evidence.omitted) <= slots.keys():
+        raise ValueError('omitted slot is outside approved grid')
+    for sid, omission in evidence.omitted.items():
+        slots[sid]['omission'] = omission
     for ledger, source in evidence.ledgers:
         if not ledger['slots'] or not {s['id'] for s in ledger['slots']} <= set(slots):
             raise ValueError('ledger slots must be a nonempty subset of the approved grid')
@@ -532,13 +555,18 @@ def aggregate(evidence, grid):
                 valid = [rid for rid in slot['attempts'] if evidence.runs[rid]['included']]
                 if len(valid) > 1:
                     raise ValueError(f'{slot["id"]}: multiple accepted runs; choose authoritative accepted attempt')
+                if slot.get('omission') and (valid or slot['credit']):
+                    raise ValueError(f'{slot["id"]}: omitted slot has accepted run or credit')
                 completed += bool(valid or slot['credit'])
             runs = [r for r in evidence.runs.values() if r.get('slotId') in {s['id'] for s in selected}]
             included = [r for r in runs if r['included']]
+            omitted = sum(bool(s.get('omission')) for s in selected)
             counts = dict(planned=len(selected), credited=sum(bool(s['credit']) for s in selected), completed=completed,
-                          validLive=sum(r['status'] == 'valid' for r in included), pending=len(selected) - completed,
+                          validLive=sum(r['status'] == 'valid' for r in included), pending=len(selected) - completed - omitted,
                           invalid=sum(r['status'] == 'invalid' for r in runs),
                           incomplete=sum(r['status'] in ('incomplete', 'running', 'pending') for r in runs), attempts=sum(r['status'] != 'credited' for r in runs))
+            if evidence.omitted:
+                counts['omitted'] = omitted
             cell = dict(setup=setup, scenario=scenario, applicable=applicable, counts=counts, metrics={}, taskTotals=task_totals(included))
             for metric, components in METRICS.items():
                 cell['metrics'][metric] = {}
@@ -571,11 +599,13 @@ def aggregate(evidence, grid):
         missing = sum(c['metrics'][metric][component]['coverage']['missingMeasurements'] for c in cells)
         if missing:
             evidence.issues.append(f'{metric}/{component}: {missing} completed slots lack observations; see per-class coverage')
-    return dict(schemaVersion='t53.results.v1', status='preliminary', frozenRelease='0936ca4',
+    limitations = LIMITS if evidence.result_status == 'preliminary' else [
+        'Final evidence snapshot; peer review and issue acceptance remain pending. Missing measurements remain missing.', *LIMITS[1:]]
+    return dict(schemaVersion='t53.results.v1', status=evidence.result_status, frozenRelease='0936ca4',
                 evidenceCutoff=dict(liveControllerState='not_observed', inputs=evidence.cutoffs),
                 taskTotals=task_totals([r for r in evidence.runs.values() if r.get('included')]),
                 counts={k: sum(c['counts'][k] for c in cells) for k in cells[0]['counts']},
-                limitations=LIMITS, cells=cells, slots=list(slots.values()),
+                limitations=limitations, cells=cells, slots=list(slots.values()),
                 runs=[evidence.runs[k] for k in sorted(evidence.runs)],
                 sources=dict(sorted(evidence.sources.items())), issues=sorted(set(evidence.issues)))
 
@@ -591,7 +621,7 @@ def write_outputs(result, output, *, charts=True):
     def table(name, rows):
         with (output / (name + '.csv')).open('w', newline='') as f:
             writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n"); writer.writeheader(); writer.writerows(rows)
-        lines = ['# Preliminary ' + name.replace('_', ' '), '',
+        lines = ['# ' + result['status'].capitalize() + ' ' + name.replace('_', ' '), '',
                  'Saved evidence snapshot only; not current live controller state. Cutoff: `results.json:evidenceCutoff`.', '',
                  '| ' + ' | '.join(rows[0]) + ' |', '| ' + ' | '.join('---' for _ in rows[0]) + ' |']
         lines += ['| ' + ' | '.join('unavailable' if v is None else str(v).replace('|', '/').replace('\n', ' ') for v in r.values()) + ' |' for r in rows]
@@ -616,15 +646,15 @@ def write_outputs(result, output, *, charts=True):
                         exactRuns=m['coverage']['exactRuns'], missing=m['coverage']['missingMeasurements'],
                         pending=m['coverage']['pendingRuns'], limitations={
                             'failover_time_seconds': 'Probe-defined; historical C/S1 probes unavailable.',
-                            'task_recovery_seconds': 'Bounds and inference are separate; task samples cluster within runs.',
-                            'work_lost': 'A/S1 N=4, other cells N=5; incomplete attempt audits cannot establish zero.',
+                            'task_recovery_seconds': 'Failure confirmation to first runner observation of DONE, not exact server completion; bounds and inference are separate and task samples cluster within runs.',
+                            'work_lost': 'Final A/S1 and A/S3 N=4, B/C N=5; incomplete attempt audits cannot establish zero.',
                             'completion_percent': 'Terminal outcomes are separate from deadline rates; DONE alone is unverified.',
                             'duplicate_executions': 'Money-key audit is distinct from physical effect counts; zero observed is not proof.',
                             'divergence_percent': 'Comparable resumed model decisions only; snapshots cannot establish transient agreement.',
-                            'cost_per_task_usd': 'Estimates are not billing; partial allocations are not full cost.'
+                            'cost_per_task_usd': 'Partial infrastructure estimates are not billing; B uses an inferred end and assumed standby interval.'
                         }[metric]))
         table(metric, rows)
-        human = ['# Preliminary ' + metric.replace('_', ' '), '', rows[0]['limitations'], '',
+        human = ['# ' + result['status'].capitalize() + ' ' + metric.replace('_', ' '), '', rows[0]['limitations'], '',
                  'Saved evidence snapshot only; not current live controller state. Cutoff: `results.json:evidenceCutoff`.', '']
         def display(value):
             return 'unavailable' if value is None else format(value, '.6g')
@@ -655,14 +685,14 @@ def write_outputs(result, output, *, charts=True):
                         human.append('| ' + ' | '.join([cell['setup'] + '/' + cell['scenario'], scope, kind,
                             str(item['numerator']) + ' / ' + str(item['denominator']), display(item['percent']), str(len(item['runIds']))]) + ' |')
         (output / (metric + '.md')).write_text('\n'.join(human).rstrip() + '\n')
-    (output / 'README.md').write_text('# Preliminary T53 comparisons\n\nEvidence cutoff (not live controller state):\n\n```json\n' + json.dumps(result['evidenceCutoff'], indent=2) + '\n```\n\n' + '\n\n'.join(result['limitations']) +
+    (output / 'README.md').write_text('# ' + result['status'].capitalize() + ' T53 comparisons\n\nEvidence cutoff (not live controller state):\n\n```json\n' + json.dumps(result['evidenceCutoff'], indent=2) + '\n```\n\n' + '\n\n'.join(result['limitations']) +
         '\n\nEach metric has CSV and Markdown tables. results.json is the T55 contract. n counts observations at the stated level; runs counts unique source runs. '
-        'Coverage is observed/credited-or-valid completed slots, including partial/bounded observations; exactRuns is separate. '
+        'Coverage is observed/credited-or-valid completed slots, including partial/bounded observations; exactRuns counts runs with at least one measured observation, not complete per-task coverage. '
         'Stratum statistics describe only that evidence class, never estimates of missing exact observations. '
         'Run statistics are not pooled across A/B/C or incompatible cohorts. Separate taskTotals describe task-weighted populations, not causal comparisons. Missing and pending have no numeric value.\n\n' +
         '\n'.join('- ' + issue for issue in result['issues']) + '\n')
     if charts:
-        subprocess.run(['Rscript', str(ROOT / 'experiments/t53_charts.R'), str(output)], check=True)
+        subprocess.run(['Rscript', str(ROOT / 'experiments/t53_charts.R'), str(output), result['status']], check=True)
 
 
 def main(argv=None):

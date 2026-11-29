@@ -1,0 +1,125 @@
+{
+  "tasks": 5,
+  "replicas": [
+    "us-east-1",
+    "us-west-2"
+  ],
+  "unfinished": [],
+  "skippedIterations": [],
+  "missingRecords": [],
+  "replicaDivergence": [],
+  "perTask": {
+    "s3-c-ee5b060d3d5c-v1-21": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 1,
+      "iterations": 8,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s3-c-ee5b060d3d5c-v1-23": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 1,
+      "iterations": 8,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s3-c-ee5b060d3d5c-v1-29": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 7,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s3-c-ee5b060d3d5c-v1-31": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 7,
+      "problems": {},
+      "replicaDivergence": {}
+    },
+    "s3-c-ee5b060d3d5c-v1-38": {
+      "status": "DONE",
+      "ownerRegion": "us-west-2",
+      "leaseEpoch": 0,
+      "iterations": 6,
+      "problems": {},
+      "replicaDivergence": {}
+    }
+  },
+  "moneyExecutions": 11,
+  "moneyKeys": 11,
+  "duplicates": 0,
+  "duplicateKeys": {},
+  "duplicateDetail": {},
+  "unloggedExecutions": {},
+  "repeatedReads": {},
+  "checkpointVersionsBackward": {},
+  "takeovers": {
+    "s3-c-ee5b060d3d5c-v1-21": [
+      {
+        "ts": 1795898736.139003,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 2
+      }
+    ],
+    "s3-c-ee5b060d3d5c-v1-23": [
+      {
+        "ts": 1795898735.004232,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 3
+      }
+    ],
+    "s3-c-ee5b060d3d5c-v1-29": [
+      {
+        "ts": 1795898735.509526,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 3
+      }
+    ],
+    "s3-c-ee5b060d3d5c-v1-31": [
+      {
+        "ts": 1795898491.924503,
+        "region": "us-east-1",
+        "source": "task_resumed",
+        "resumeIteration": 1
+      },
+      {
+        "ts": 1795898615.067794,
+        "region": "us-east-1",
+        "source": "task_resumed",
+        "resumeIteration": 1
+      },
+      {
+        "ts": 1795898765.055985,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 1
+      }
+    ],
+    "s3-c-ee5b060d3d5c-v1-38": [
+      {
+        "ts": 1795898765.359726,
+        "region": "us-west-2",
+        "source": "task_resumed",
+        "resumeIteration": 3
+      }
+    ]
+  },
+  "staleActions": {},
+  "ownerRegionChanges": {
+    "s3-c-ee5b060d3d5c-v1-21": 1,
+    "s3-c-ee5b060d3d5c-v1-23": 1,
+    "s3-c-ee5b060d3d5c-v1-29": 1,
+    "s3-c-ee5b060d3d5c-v1-31": 1,
+    "s3-c-ee5b060d3d5c-v1-38": 1
+  },
+  "ownerChangedMoreThanOnce": [],
+  "samples": 636
+}

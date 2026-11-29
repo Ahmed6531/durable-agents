@@ -1,13 +1,16 @@
 # Base R, matching T41. Only derived CSV is read; no experimental state is touched.
 args <- commandArgs(trailingOnly=TRUE)
-stopifnot(length(args)==1)
+stopifnot(length(args) %in% c(1,2))
 root <- args[1]
+status <- if(length(args)==2) toupper(args[2]) else 'PRELIMINARY'
+stopifnot(status %in% c('PRELIMINARY','FINAL'))
 colors <- c(A='#C46A2F', B='#7055A2', C='#167D8D')
 components <- c(seconds='seconds', iterations='iterations', tool_attempts='tool attempts',
                 outbox_records='outbox writes',side_effects='physical effects',
                 audited_money_duplicate_keys='money audit keys',accepted_task='accepted task')
 charts <- list(
   failover_time_seconds=list(title='Failover time',unit='Seconds',components='seconds'),
+  task_recovery_seconds=list(title='Task recovery observation',unit='Seconds / task',components='seconds'),
   work_lost=list(title='Work lost',unit='Iterations / run',components=c('iterations','seconds')),
   duplicate_executions=list(title='Duplicate execution evidence',unit='Count / run',components=c('tool_attempts','outbox_records','side_effects','audited_money_duplicate_keys')),
   cost_per_task_usd=list(title='Cost per accepted task',unit='USD / accepted task',components='accepted_task'))
@@ -45,14 +48,15 @@ for (name in names(charts)) {
         if(is.finite(d$median[i])) {
           segments(d$minimum[i],y[i],d$maximum[i],y[i],col=colors[d$setup[i]],lwd=2)
           points(d$median[i],y[i],col=colors[d$setup[i]],pch=if(d$classification[i] %in% c('measured','billing')) 16 else 1,cex=1.1)
-        } else text(xmax*.05,y[i],if(d$classification[i]=='not_applicable') 'Not applicable' else 'Unavailable / pending',adj=0,col='#666666',cex=.75)
+        } else text(xmax*.05,y[i],if(d$classification[i]=='not_applicable') 'Not applicable' else 'Measurement unavailable',adj=0,col='#666666',cex=.75)
       }
       legend('topright',legend=c('A','B','C','Measured / billing','Other evidence (row label)'),
              col=c(colors,'#333333','#333333'),pch=c(16,16,16,16,1),bty='n',cex=.65)
-      mtext('PRELIMINARY: median and min-max within each row only. Missing data have no point.',side=3,line=.5,cex=.75)
+      mtext(paste0(status, ': median and min-max within each row only. Missing data have no point.'),side=3,line=.5,cex=.75)
       mtext(if(name=='duplicate_executions') 'Money-key audit differs from physical effect counts; zero observed is not proof.' else
-            if(name=='work_lost') 'A/S1 has four tickets; other cells five. Unknown work lost is not zero.' else
-            if(name=='cost_per_task_usd') 'Estimates and partial allocations differ from billing; missing cost is not free.' else
+            if(name=='task_recovery_seconds') 'Failure confirmation to first runner-observed DONE; grouped upper bounds separate.' else
+            if(name=='work_lost') 'A/S1 and A/S3 have four tickets; B/C have five. Unknown work lost is not zero.' else
+            if(name=='cost_per_task_usd') 'Partial estimates are not billing; B uses inferred end and assumed standby.' else
             'First failed probe to first B success. No historical C/S1 probes.',side=1,line=3.8,cex=.7)
       mtext('Saved evidence snapshot only; not current live grid. Cutoff and conditions: results.json / companion CSV.',side=1,line=5,cex=.65)
     }

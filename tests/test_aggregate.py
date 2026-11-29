@@ -56,6 +56,75 @@ def test_real_credits_and_invalid_pending_not_zero():
     assert all('demo' not in run['runId'] for run in r['runs'])
 
 
+def test_omitted_slots_are_neither_pending_nor_completed(tmp_path):
+    manifest = tmp_path / 'evidence.json'
+    manifest.write_text(json.dumps({'version': 1, 'runs': [], 'omittedSlots': {
+        'A-S3-2': 'Cut by agreement', 'A-S3-3': 'Cut by agreement'}}))
+    e = historical(); e.manifest(manifest)
+    result = report(e)
+    assert result['counts']['planned'] == 30
+    assert result['counts']['omitted'] == 2
+    assert result['counts']['pending'] == 15
+    assert next(s for s in result['slots'] if s['id'] == 'A-S3-2')['omission']['reason'] == 'Cut by agreement'
+    e.merge(run(runId='unexpected', setup='A', scenario='S3', slotId='A-S3-2'))
+    with pytest.raises(ValueError, match='omitted slot has accepted'):
+        report(e)
+
+
+def test_explicit_final_snapshot_preserves_review_limit(tmp_path):
+    manifest = tmp_path / 'evidence.json'
+    manifest.write_text(json.dumps({'version': 1, 'runs': [], 'resultStatus': 'final'}))
+    e = historical(); e.manifest(manifest)
+    result = report(e)
+    assert result['status'] == 'final'
+    assert 'peer review' in result['limitations'][0]
+    manifest.write_text(json.dumps({'version': 1, 'runs': [], 'resultStatus': 'approved'}))
+    with pytest.raises(ValueError, match='resultStatus'):
+        historical().manifest(manifest)
+
+
+def test_invalid_or_unknown_omitted_slots_are_rejected(tmp_path):
+    manifest = tmp_path / 'evidence.json'
+    manifest.write_text(json.dumps({'version': 1, 'runs': [], 'omittedSlots': {'A-S2-1': 'Cut'}}))
+    e = historical(); e.manifest(manifest)
+    with pytest.raises(ValueError, match='outside approved grid'):
+        report(e)
+    manifest.write_text(json.dumps({'version': 1, 'runs': [], 'omittedSlots': {'A-S3-2': ''}}))
+    with pytest.raises(ValueError, match='nonempty reasons'):
+        historical().manifest(manifest)
+
+
+def test_four_task_a_s3_denominator_is_accepted():
+    e = historical()
+    e.merge(run(runId='a-s3', setup='A', scenario='S3', slotId='A-S3-1',
+                metrics={'completion_percent': metric(dict(accepted=4, done=4, correct=4,
+                    done_percent=100, correct_percent=100))}))
+    result = report(e)
+    cell = next(c for c in result['cells'] if c['setup'] == 'A' and c['scenario'] == 'S3')
+    assert cell['taskTotals']['deadline']['correct']['denominator'] == 4
+
+
+def test_multiple_ledgers_preserve_invalid_attempt_and_empty_outcome(tmp_path):
+    e = historical()
+    for folder, rid, status in [('first', 'failed', 'invalid'), ('retry', 'accepted', 'valid')]:
+        root = tmp_path / folder
+        packet = root / 'runs' / rid
+        packet.mkdir(parents=True)
+        if status == 'invalid':
+            (packet / 'outcome-check.stdout.jsonl').write_text('')
+        slot = dict(id='C-S1-3', setup='C', scenario='S1', status=status,
+                    attempts=[dict(runId=rid, status=status)])
+        ledger = root / 'grid-ledger.json'
+        ledger.write_text(json.dumps(dict(version=1, offline=False,
+                                          config=dict(model_mode='stub'), slots=[slot])))
+        e.ledger(ledger, {})
+    result = report(e)
+    slot = next(s for s in result['slots'] if s['id'] == 'C-S1-3')
+    assert {'failed', 'accepted'} <= set(slot['attempts'])
+    assert result['counts']['completed'] == 14
+    assert any('empty outcome output' in issue for issue in result['issues'])
+
+
 def test_invalid_retry_retains_history_and_only_valid_slot_counts():
     e = historical(); e.merge(run(metrics={'work_lost': metric(dict(iterations=0, seconds=0))}))
     r = report(e)
@@ -135,6 +204,21 @@ def test_calculator_real_output_compatibility_and_schema():
                     assert g['n'] >= g['runCount'] > 0
                     assert g['minimum'] <= g['median'] <= g['maximum']
     assert all(len(v['sha256']) == 64 for v in r['sources'].values())
+
+
+def test_final_snapshot_retains_cohorts_cost_coverage_and_early_takeover_exclusion():
+    result = json.loads((ROOT / 'docs/t53-final-results/results.json').read_text())
+    assert result['counts']['completed'] == 28
+    assert result['counts']['omitted'] == 2 and result['counts']['pending'] == 0
+    included = [r for r in result['runs'] if r['included']]
+    assert sum(r['acceptedTasks'] for r in included) == 134
+    for setup, tasks, expected in [('A', 24, .0053), ('B', 55, .0025), ('C', 55, .0040)]:
+        runs = [r for r in included if r['setup'] == setup]
+        assert sum(r['acceptedTasks'] for r in runs) == tasks
+        assert sum(r['costEvidence']['amountUsd'] for r in runs) / tasks == pytest.approx(expected, abs=.00005)
+    run = next(r for r in included if r['runId'] == 's3-c-0169a718dbf1')
+    observations = [o for o in run['observations'] if o['metric'] == 'task_recovery_seconds']
+    assert len(observations) == 4 and all('v1-29' not in o['identity'] for o in observations)
 
 
 def test_existing_calculator_fixture_and_runner_ledger_compatibility(tmp_path):
@@ -468,7 +552,7 @@ def test_distinct_conditions_keep_markdown_table_intact_and_render(tmp_path):
     assert section.rfind('|') < section.index('Conditions ')
     groups=next(c for c in r['cells'] if (c['setup'],c['scenario'])==('C','S1'))['metrics']['work_lost']['iterations']['strata']
     assert len(groups)==2 and len({g['cohortId'] for g in groups})==2
-    assert len(list(out.glob('*.png')))==4 and len(list(out.glob('*.pdf')))==4
+    assert len(list(out.glob('*.png')))==5 and len(list(out.glob('*.pdf')))==5
 
 
 def test_scoped_controller_ledgers_do_not_shrink_authoritative_plan(tmp_path):
