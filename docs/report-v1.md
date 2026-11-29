@@ -31,8 +31,9 @@ setup A 6/8 valid (A-S3-2/3 cut for time), across three ledgers (§5.6, §6).
 - **The warm standby costs $0.027 an hour** (about 23 % more than setups A and B) for a failover
   that does not wait for a 90–100 s boot (§8).
 - **Two behaviours we did not plan for** (§7.5, §9): a task whose next message waits more than
-  90 s in a busy queue is recovered by the quiet-period rule, in A itself (C-S1-3 attempt 1) or
-  in B while A is still alive (C-S3-3). Both held with no duplicate.
+  90 s in a busy queue is recovered by the quiet-period rule, in A itself (`s1-c-1b96d537a292`) or
+  in B while A is still alive (`s3-c-ffde9b1cf8fa`, a supplementary S3 run). Both held with no
+  duplicate.
 
 **Limits.** No lease heartbeat, cross-region safety rests on a timing margin, a dying region keeps
 working for about a minute, and all durability results use the stub model (§9).
