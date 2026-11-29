@@ -1,0 +1,6 @@
+[
+ {"runId": "c-s1-r4-", "setup": "C", "start": "2026-11-26T20:43:00Z", "end": "2026-11-26T20:53:10Z", "tasks": 5,
+  "note": "submit to region A healthy again after restore (Kamel's fail/restore logs)"},
+ {"runId": "c-s1-r5-", "setup": "C", "start": "2026-11-26T21:33:00Z", "end": "2026-11-26T21:39:37Z", "tasks": 5,
+  "note": "submit to region A healthy again after restore (Kamel's fail/restore logs)"}
+]

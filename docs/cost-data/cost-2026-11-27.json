@@ -1,0 +1,129 @@
+{
+ "generatedAt": "2026-11-27T18:05:17+00:00",
+ "period": {
+  "start": "2026-11-20",
+  "endExclusive": "2026-11-28",
+  "estimatedDays": [
+   "2026-11-20",
+   "2026-11-21",
+   "2026-11-22",
+   "2026-11-23",
+   "2026-11-24",
+   "2026-11-25",
+   "2026-11-26",
+   "2026-11-27"
+  ],
+  "note": "Cost Explorer marks the current month as estimated until it closes, and lags up to a day, so the last day is partial"
+ },
+ "source": "Cost Explorer get_cost_and_usage, RECORD_TYPE=Usage, gross before credits",
+ "total": 9.93,
+ "byService": {
+  "Amazon Elastic Load Balancing": 4.834,
+  "Amazon Virtual Private Cloud": 2.134,
+  "Amazon Elastic Compute Cloud - Compute": 1.985,
+  "Amazon Route 53": 0.703,
+  "AWS Cost Explorer": 0.14,
+  "EC2 - Other": 0.089,
+  "Amazon DynamoDB": 0.024,
+  "Amazon Bedrock": 0.019
+ },
+ "byDay": {
+  "2026-11-20": 0.01,
+  "2026-11-21": 0.0,
+  "2026-11-22": 0.623,
+  "2026-11-23": 2.672,
+  "2026-11-24": 2.231,
+  "2026-11-25": 2.045,
+  "2026-11-26": 2.026,
+  "2026-11-27": 0.323
+ },
+ "excluded": {
+  "usageTypes": [
+   "EUW2-EBS:VolumeUsage.gp3",
+   "USW2-BoxUsage:t3.micro"
+  ],
+  "cost": 0.174
+ },
+ "unitRates": {
+  "albHour": {
+   "cost": 4.725,
+   "quantity": 210.0,
+   "rate": 0.022500000000000003
+  },
+  "lcu": {
+   "cost": 0.1089,
+   "quantity": 13.617,
+   "rate": 0.007999999956112875
+  },
+  "lcuPerAlbHour": 0.00052,
+  "t3smallHour": {
+   "cost": 1.9848,
+   "quantity": 95.424,
+   "rate": 0.0208
+  },
+  "publicIpv4Hour": {
+   "cost": 2.132,
+   "quantity": 426.395,
+   "rate": 0.005
+  },
+  "ebsGp3GbMonth": {
+   "cost": 0.0855,
+   "quantity": 1.068,
+   "rate": 0.0800000001685072
+  }
+ },
+ "alwaysOnUsdPerHour": 0.066,
+ "perInstanceUsdPerHour": 0.0267,
+ "perSetup": {
+  "A": {
+   "instances": {
+    "A": 2,
+    "B": 0
+   },
+   "usdPerHour": 0.1194,
+   "usdPerDay": 2.87
+  },
+  "B": {
+   "instances": {
+    "A": 2,
+    "B": 0
+   },
+   "usdPerHour": 0.1194,
+   "usdPerDay": 2.87
+  },
+  "C": {
+   "instances": {
+    "A": 2,
+    "B": 1
+   },
+   "usdPerHour": 0.1461,
+   "usdPerDay": 3.51
+  },
+  "night": {
+   "instances": {
+    "A": 0,
+    "B": 0
+   },
+   "usdPerHour": 0.066,
+   "usdPerDay": 1.58
+  }
+ },
+ "runs": [
+  {
+   "runId": "c-s1-r4-",
+   "setup": "C",
+   "minutes": 10.2,
+   "tasks": 5,
+   "runUsd": 0.0248,
+   "perTaskUsd": 0.00495
+  },
+  {
+   "runId": "c-s1-r5-",
+   "setup": "C",
+   "minutes": 6.6,
+   "tasks": 5,
+   "runUsd": 0.0161,
+   "perTaskUsd": 0.00322
+  }
+ ]
+}
