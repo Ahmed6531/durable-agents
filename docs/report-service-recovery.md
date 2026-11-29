@@ -62,7 +62,7 @@ the existing task (200) instead of an error, so a client whose first request rea
 before A died can retry on B (#106).
 
 ### 1.6 Release and deployment
-`make package` builds `releases/app-<git sha>.zip` from the runtime code only, byte for byte
+`make package` builds `build/app-<git sha>.zip` from the runtime code only, byte for byte
 reproducible (a clean clone rebuilds the same SHA-256). `make upload` puts the same zip in the
 artifact bucket of each region and never overwrites a version, because each region boots only
 from its own bucket. A release is a PR that changes `app_version`; Kamel applies it and rolls
