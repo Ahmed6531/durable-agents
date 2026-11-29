@@ -23,7 +23,8 @@ setup A 6/8 valid (A-S3-2/3 cut for time), across three ledgers (§5.6, §6).
 **Results.**
 - **Correctness held in every run.** Every audited grid run: 0 duplicate money executions,
   0 stale actions, 0 versions backward, every task taken over in region B and every outcome
-  correct (§7). Before the grid, 13 takeover runs had 143 money executions and 0 duplicates.
+  correct (§7). Over the 13 takeover runs before the grid and the 26 exported grid runs:
+  **422 money executions, 0 duplicates.**
   Setup A restarts from iteration 0 as designed and still pays once, through the idempotency key.
 - **Recovery time is lease time.** Route 53 moves the domain to B 19–27 s after A goes down, but
   B resumes a task only after its lease expires, a 30 s cross-region margin and the next 30 s
