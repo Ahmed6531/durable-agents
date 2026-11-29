@@ -413,6 +413,10 @@ S0 was run before the grid (10/10 crash runs, #34). The grid covers S1, S2 and S
 apply to setup A, which has no checkpoint to fail after.
 
 ### 5.2 How a region is failed
+**The outage is simulated.** AWS did not lose a region: we cut region A off ourselves, as below,
+while its DynamoDB replica, Lambdas and queue kept running. A real regional outage could also
+take down the replica and replication, which we did not test (§9, limit 8).
+
 `scripts/fail_region.sh A` (Kamel) moves A's ALB to a security group with no rules, so clients
 and health checks stop getting answers at once, and scales A's Auto Scaling group to 0. It
 writes a failure ID to `/agents/failure-id` in both regions, so every `task_resumed` event names
@@ -889,7 +893,30 @@ Limits not covered elsewhere:
     `s3-c-0169a718dbf1` +8 s. Harmless (0 stale actions), but recovery times measured from
     `failure_injected` include those seconds.
 
-## 10. Reproduction
+## 10. Future work
+
+- **Lease heartbeat** (limit 1): renew the lease every 10 s while an iteration runs, so slow
+  iterations no longer stall a region.
+- **Replay the recorded intent in setup A too**, or require it, so a real model cannot pick a
+  different tool on the redo (limit 11).
+- **Test the cases we could not:** a network partition with A alive but cut off from the table,
+  real clock skew, and durability with Amazon Bedrock instead of the stub.
+- **Shorter warm failover:** lower the lease, margin and scan interval together, with a safety
+  argument for the new margin against measured replication lag.
+- **Larger runs** (more tasks, instances and repetitions) to report rates, not only "held in the
+  cases run".
+
+## 11. Team and contributions
+
+| Person | Role | Main work |
+| --- | --- | --- |
+| Ahmed Faleh | Lead | Plan and contracts, agent and stub model, payment tools, report assembly and deck, grid controller host, submission |
+| Kamel Sasso | Infrastructure and AWS operator | Terraform in both regions, Route 53 failover, failure and restore scripts, every grid failure and audit, batch A, cost |
+| Mazen | Service | FastAPI service, worker, recovery job, leases and fencing, repo and README |
+| Ram Haidar | State and correctness | Table design and store, idempotency and outbox, correctness audits, limits, Q&A, demo checklist and teardown plan |
+| Hazem Idilbi (Mohamed) | Runner and metrics | Experiment runner and probe, metrics, T53 tables and charts, dashboard |
+
+## 12. Reproduction
 
 From a clean checkout, by one operator with admin access to an AWS account. Steps 1–4 are once
 per account; 5–8 once per release; 9–10 per experiment.
