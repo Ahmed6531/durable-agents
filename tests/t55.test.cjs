@@ -124,7 +124,7 @@ test('replay rejects contradictory audit/count/identity data and accepts unknown
 test('current 503 health stays current; malformed outbox cannot crash rendering',async()=>{
  const a=app();await settle();let degraded=false;
  a.context.fetch=async url=>({status:degraded&&url.includes('region-health')?503:200,json:async()=>url.includes('region-health')?{region:'us-east-1',ok:!degraded,setup:'C',worker:{running:!degraded},recovery:{running:true,lastScanOk:true}}:url.includes('/status')?{region:'us-east-1',counts:{NEW:0,RUNNING:0,DONE:0,FAILED:0}}:{count:degraded?1:0,items:degraded?[null]:[]}});
- a.get('mode').value='api';a.get('mode').listeners.change();await settle();degraded=true;await vm.runInContext('refresh()',a.context);assert.equal(a.get('service-health').textContent,'Degraded · worker stopped');assert.match(a.get('region-a-state').textContent,/unavailable/);assert.match(a.get('notice').textContent,/invalid response schema/);
+ a.get('mode').value='api';a.get('mode').listeners.change();await settle();degraded=true;await vm.runInContext('refresh()',a.context);assert.equal(a.get('service-health').textContent,'Degraded · worker stopped');assert.match(a.get('region-a-state').textContent,/unavailable/);assert.match(a.get('connection-details').textContent,/invalid response schema/);
 });
 test('pagehide aborts pending live requests and never schedules another poll',async()=>{
  const a=app();await settle();let complete;const pending=new Promise(r=>complete=r);a.context.fetch=()=>pending;a.get('mode').value='api';a.get('mode').listeners.change();for(const f of a.events.pagehide)f();complete({status:500,json:async()=>({})});await settle();assert.equal(a.timers.size,0);

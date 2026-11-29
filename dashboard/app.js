@@ -61,15 +61,17 @@ function render(data) {
   if (data.stale && (!data.staleFields || data.staleFields.includes("health"))) {$("service-health").textContent="STALE · "+$("service-health").textContent;$("recovery-health").textContent="STALE · "+$("recovery-health").textContent;}
   globalThis.DashboardDemo?.observation(data);
   $("counts-title") && ($("counts-title").textContent = $("mode").value === "replay" ? "Recorded task subset (last known)" : "Global task counts (table view)");
-  $("notice").className = data.warnings.length ? "error" : "";
-  $("notice").textContent = data.warnings.join("; ") || (data.tasks.length ? "Up to date" : "Global status loaded. Add task IDs or a manifest to monitor individual tasks.");
+  if ($("mode").value !== "replay") {
+    $("notice").className = "connection";
+    $("notice").textContent = $("mode").value === "mock" ? "Mock data" : data.warnings.length ? (data.counts.total === null && !data.health && data.outboxCount === null ? "API unavailable" : "API degraded") : "Connected";
+    $("connection-details").textContent = data.warnings.join("; ") || "No connection errors.";
+  }
 }
 async function refresh() {
   const current = ++generation;
   clearTimeout(timer); controller?.abort(); controller = new AbortController();
   const activeController = controller;
   if ($("mode").value === "replay") return;
-  $("notice").className = ""; $("notice").textContent = "Loading…";
   const timeout = setTimeout(() => activeController.abort(), 4000);
   try {
     let data;
@@ -109,7 +111,8 @@ async function refresh() {
     if (current !== generation) return;
     if (lastKnown) {lastKnown.stale=true;lastKnown.staleFields=null;render(lastKnown);}
     else clearData(); $("mode-badge").textContent = $("mode").value === "mock" ? "Synthetic mock data" : "HTTP API · unavailable";
-    $("notice").className = "error"; $("notice").textContent = `Could not refresh: ${error.message}`;
+    $("notice").className = "connection"; $("notice").textContent = $("mode").value === "mock" ? "Mock unavailable" : "API unavailable";
+    $("connection-details").textContent = `Could not refresh: ${error.message}`;
   } finally {
     clearTimeout(timeout);
     if (current === generation && $("mode").value !== "replay" && Number($("interval").value)) timer = setTimeout(refresh, Number($("interval").value));
@@ -132,7 +135,7 @@ $("manifest").addEventListener("change", async () => {
   }
 });
 $("controls").addEventListener("submit", event => {event.preventDefault(); refresh();});
-$('mode').addEventListener('change', () => {manifestGeneration++; taskScope = undefined; regionHistory = []; clearData(); refresh(); globalThis.DashboardDemo?.mode();});
+$('mode').addEventListener('change', () => {manifestGeneration++; taskScope = undefined; regionHistory = []; clearData(); if ($('mode').value === 'replay') $('notice').className = ''; else { $('notice').className = 'connection'; $('notice').textContent = 'Waiting for connection'; } refresh(); globalThis.DashboardDemo?.mode();});
 $('interval').addEventListener('change', () => {refresh();});
 window.addEventListener("pagehide", () => {generation++; manifestGeneration++; clearTimeout(timer); controller?.abort();});
 refresh();

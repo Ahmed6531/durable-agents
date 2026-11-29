@@ -76,6 +76,7 @@ button:disabled, input:disabled, textarea:disabled, select:disabled { opacity: .
 :focus-visible { outline: 3px solid #e7c68f; outline-offset: 3px; }
 #manifest-notice { grid-area: manifest; color: var(--quiet); font-size: .75rem; }
 #notice { grid-area: notice; text-align: right; color: var(--muted); font-size: .78rem; }
+#notice.connection { height: 30px; white-space: nowrap; overflow: hidden; }
 #notice.error { color: var(--red); }
 #replay-controls { grid-area: replay; }
 .task-panel { min-width: 0; overflow: hidden; border-top: 1px solid var(--line); }
