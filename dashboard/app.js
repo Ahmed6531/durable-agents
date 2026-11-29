@@ -1,11 +1,11 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let timer, controller, generation = 0, manifestGeneration = 0;
-let regionHistory = [], lastKnown;
+let regionHistory = [], lastKnown, taskScope;
 function clearData() {
   $("tasks").replaceChildren(); $("counts").replaceChildren();
   lastKnown = null;
-  for (const id of ["region", "updated", "service-health", "recovery-health"]) $(id).textContent = "—";
+  for (const id of ["region", "updated", "service-health", "recovery-health", "app-version"]) $(id).textContent = "—";
   $("outbox-box").hidden = true; $("task-caption").textContent = "No current data";
   $('outbox-duplicates').textContent = 'Unknown';
 }
@@ -53,6 +53,8 @@ function render(data) {
   $("outbox").textContent = data.outboxCount ?? "—";
   $('outbox-duplicates').textContent = data.outboxDuplicates ?? 'Unknown';
   const health = data.health, recovery = health?.recovery;
+  $("app-version").textContent = health?.appVersion ?? "Unavailable";
+  if (data.stale && (!data.staleFields || data.staleFields.includes('health'))) $("app-version").textContent = 'STALE · ' + $("app-version").textContent;
   const state = value => value === true ? "running" : value === false ? "stopped" : "unknown";
   $("service-health").textContent = health ? `${health.ok ? "Healthy" : "Degraded"} · worker ${state(health.worker?.running)}` : "Unavailable";
   $("recovery-health").textContent = recovery ? `${state(recovery.running)} · last scan ${recovery.lastScanOk === true ? "OK" : recovery.lastScanOk === false ? "failed" : "unknown"} · recovered ${recovery.totalRecovered ?? "unknown"}${recovery.lastError ? ` · ${recovery.lastError}` : ""}` : "Unavailable";
@@ -74,6 +76,11 @@ async function refresh() {
     if ($("mode").value === "mock") data = DashboardData.normalize(DashboardData.mock.status, DashboardData.mock.tasks);
     else {
       const ids = DashboardData.taskIds($("task-ids").value);
+      const scope = ids.join('\n');
+      if (scope !== taskScope) {
+        taskScope = scope; regionHistory = []; clearData(); $('region-timeline').replaceChildren();
+        globalThis.DashboardDemo?.clearProbe();
+      }
       data = await DashboardData.load(async path => {
         const response = await fetch("/api" + path, {signal: activeController.signal, cache: "no-store", credentials: "omit"});
         return {status: response.status, body: await response.json()};
@@ -125,7 +132,7 @@ $("manifest").addEventListener("change", async () => {
   }
 });
 $("controls").addEventListener("submit", event => {event.preventDefault(); refresh();});
-$('mode').addEventListener('change', () => {manifestGeneration++; regionHistory = []; clearData(); refresh(); globalThis.DashboardDemo?.mode();});
+$('mode').addEventListener('change', () => {manifestGeneration++; taskScope = undefined; regionHistory = []; clearData(); refresh(); globalThis.DashboardDemo?.mode();});
 $('interval').addEventListener('change', () => {refresh();});
 window.addEventListener("pagehide", () => {generation++; manifestGeneration++; clearTimeout(timer); controller?.abort();});
 refresh();

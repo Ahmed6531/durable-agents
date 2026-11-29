@@ -238,10 +238,14 @@ def test_proxy_unreachable_api_and_url_validation():
 def test_t55_fixed_assets_do_not_expose_arbitrary_evidence():
     with http_server(functools.partial(Handler, upstream='http://127.0.0.1:1')) as dashboard:
         for route in ['/evidence.js', '/presentation.js', '/replay.json', '/results.json',
-                      '/results.schema.json', '/charts/work_lost.png']:
+                      '/results.schema.json', '/charts/work_lost.png', '/charts/task_recovery_seconds.png']:
             with urlopen(dashboard + route) as response:
                 assert response.status == 200
                 assert response.read()
+        with urlopen(dashboard + '/results.json') as response:
+            data = json.load(response)
+            assert data['status'] == 'final'
+            assert (data['counts']['completed'], data['counts']['omitted'], data['counts']['pending']) == (28, 2, 0)
         for route in ['/../docs/t53-results/results.json', '/replay.json/../../infra/deploy.auto.tfvars',
                       '/docs/t53-results/results.json', '/charts/../results.json', '/charts/no.png']:
             with pytest.raises(HTTPError) as exc:
