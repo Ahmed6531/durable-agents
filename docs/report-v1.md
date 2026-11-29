@@ -4,7 +4,38 @@ _Report draft v1, assembled from the section drafts in the order and under the r
 
 ## 1. The question and summary of results
 
-_To write last, from sections 6–8 once the grid is done (Ahmed)._
+**Question.** Can a long-running AI agent survive the loss of a whole AWS region without losing
+its work or repeating a payment, and what does each level of durability cost in recovery time,
+lost work and money?
+
+**What we built.** A payment-operations agent (four Lambda tools, two with real side effects)
+running on EC2 in two regions behind one Route 53 domain. Every iteration is leased, its intent
+and effect recorded, its tool call keyed by `taskId#iteration#tool`, and its checkpoint saved
+in a DynamoDB Global Table. When region A fails, region B rebuilds the work list from the table,
+not from A's queue, and resumes each task at its last checkpoint (§2, §4).
+
+**What we ran.** Three setups on the same code (§2.5): A (no checkpoint, cold standby), B
+(checkpoints, cold standby) and C (checkpoints, warm standby), each failed in three ways (§5.1):
+mid-run (S1), right after a checkpoint (S2), and slowed past the lease before failing (S3). The
+grid holds 30 slots: setup C 11/11 valid, setup B 11/11 credited from the freeze-review runs,
+setup A 6/8 valid (A-S3-2/3 cut for time), across three ledgers (§5.6, §6).
+
+**Results.**
+- **Correctness held in every run.** Every audited grid run: 0 duplicate money executions,
+  0 stale actions, 0 versions backward, every task taken over in region B and every outcome
+  correct (§7). Before the grid, 13 takeover runs had 143 money executions and 0 duplicates.
+  Setup A restarts from iteration 0 as designed and still pays once, through the idempotency key.
+- **Recovery time is lease time.** Route 53 moves the domain to B 19–27 s after A goes down, but
+  B resumes a task only after its lease expires, a 30 s cross-region margin and the next 30 s
+  recovery scan. [Median failover and recovery per setup and scenario from the T53 tables, §6.]
+- **The warm standby costs $0.027 an hour** (about 23 % more than setups A and B) for a failover
+  that does not wait for a 90–100 s boot (§8).
+- **Two behaviours we did not plan for** (§7.5, §9): a task whose next message waits more than
+  90 s in a busy queue is recovered by the quiet-period rule, in A itself (C-S1-3 attempt 1) or
+  in B while A is still alive (C-S3-3). Both held with no duplicate.
+
+**Limits.** No lease heartbeat, cross-region safety rests on a timing margin, a dying region keeps
+working for about a minute, and all durability results use the stub model (§9).
 
 ## 2. Architecture
 
@@ -451,7 +482,23 @@ and is reported separately. No durability result depends on it.
 
 ## 6. Results
 
-_T53 tables (median, minimum, maximum, count per metric, setup and scenario) and 3–4 charts go here after the grid (Hazem). Valid grid runs so far: C-S2-1 (failover 100.0 s) and C-S2-2 (92.8 s)._
+The grid is complete (Nov 28–29). Valid or credited run per slot, from the three ledgers:
+
+| Slots | Runs | Ledger |
+| --- | --- | --- |
+| C-S1-1…5 | `c-s1-r4`, `c-s1-r5` (credits), `s1-c-f4b4a623d936`, `s1-c-3d43bd9f15e0`, `s1-c-45445618f151` | `t48-grid-001` |
+| C-S2-1…3 | `s2-c-684908badc98`, `s2-c-670bce91b1e4`, `s2-c-5434fa0660df` | `t48-grid-001` |
+| C-S3-1…3 | `s3-c-0169a718dbf1`, `s3-c-ee5b060d3d5c`, `s3-c-2fb74d001552` | `t48-grid-003-c-s3` |
+| B-S1/S2/S3 (11) | freeze credits `s1-r2`…`s1-r6`, `s2-r1`…`s2-r3`, `s3-r2`…`s3-r4` | `t48-grid-001` |
+| A-S1-1…5 | `s1-a-f5217ab2e963`, `s1-a-699ec7f9de68`, `s1-a-281922e061fa`, `s1-a-1a8474da622c`, `s1-a-ed6bc1a8c847` | `t48-grid-002-a` |
+| A-S3-1 | `s3-a-ed8205c32d34` (A-S3-2/3 cut) | `t48-grid-002-a` |
+
+Invalid and incomplete attempts stay in the ledgers with their reasons and are listed in the run
+logs; none is in the tables below.
+
+_T53 tables (median, minimum, maximum, count per metric, setup and scenario) and 3–4 charts go
+here (Hazem). Takeovers before `failure_injected` (for example C-S3-3 v1-21) are reported
+separately, never averaged in._
 
 ## 7. Correctness
 
