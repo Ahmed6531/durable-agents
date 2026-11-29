@@ -32,6 +32,7 @@ globalThis.DashboardDemo = (() => {
     probeMeasurement();
     $('results-status').textContent=`${v.status.toUpperCase()} · release ${v.frozenRelease} · saved evidence, live controller not observed`;
     $('results-counts').textContent=Object.entries(v.counts).map(([k,n])=>`${k}: ${n}`).join(' · ');
+    $('final-summary').hidden=!bundled;
     $('cutoff').textContent=v.evidenceCutoff.inputs.map(i=>`${i.source} · ${i.asOf??'cutoff unspecified'} · ${i.scope}`).join('\n');
     $('totals').textContent=['deadline','terminal'].map(k=>`${k}: `+['done','correct'].map(c=>{const t=v.taskTotals[k][c];return `${c} ${t.percent===null?'Unavailable':`${t.numerator}/${t.denominator} (${t.percent}%)`}`;}).join(' · ')).join('\n');
     $('results-limitations').textContent=[...v.limitations,...v.issues,'Recovery bounds are not exact times. Inferred recovery is not directly measured. Terminal correctness is separate from deadline completion. Matching final replicas do not measure transient divergence. Estimates are not AWS bills. Legacy recovery outputs without the PR #131 regional qualification must be recalculated with the corrected shared calculator before final verification.'].join('\n');
@@ -58,6 +59,7 @@ globalThis.DashboardDemo = (() => {
   async function local(path) {const r=await fetch(path,{credentials:'omit',cache:'no-store'});if(!r.ok)throw Error(`${path}: HTTP ${r.status}`);const text=await r.text();if(text.length>8388608)throw Error('File exceeds 8 MiB');return text;}
   async function loadResults(file) {
     const selection=++resultGeneration;resultData=null;probeMeasurement();
+    $('final-summary').hidden=true;$('charts').hidden=true;
     for(const id of ['scenario-filter','metric-filter']){$(id).onchange=null;$(id).disabled=true;}
     $('results-status').textContent='Loading saved results…';
     try {
@@ -66,7 +68,7 @@ globalThis.DashboardDemo = (() => {
       const text=file?await file.text():await local('/results.json');
       const v=E.results(text,schema);if(selection!==resultGeneration)return;
       renderResults(v,!file);
-    }catch(e){if(selection!==resultGeneration)return;resultData=null;probeMeasurement();$('scenario-filter').onchange=null;$('metric-filter').onchange=null;$('results-status').textContent=`Results unavailable / rejected: ${e.message}`;$('result-rows').replaceChildren();for(const id of ['results-counts','cutoff','totals','results-limitations','cell-coverage','results-provenance'])$(id).textContent='';$('charts').hidden=true;}
+    }catch(e){if(selection!==resultGeneration)return;resultData=null;probeMeasurement();$('scenario-filter').onchange=null;$('metric-filter').onchange=null;$('results-status').textContent=`Results unavailable / rejected: ${e.message}`;$('result-rows').replaceChildren();for(const id of ['results-counts','cutoff','totals','results-limitations','cell-coverage','results-provenance'])$(id).textContent='';$('charts').hidden=true;$('final-summary').hidden=true;}
     finally {if(selection===resultGeneration)for(const id of ['scenario-filter','metric-filter'])$(id).disabled=false;}
   }
   function showReplay() {
@@ -96,8 +98,11 @@ globalThis.DashboardDemo = (() => {
     stop();replayGeneration++;probeGeneration++;const replay=$('mode').value==='replay';$('replay-controls').hidden=!replay;
     for(const id of ['task-ids','manifest','interval','refresh'])$(id).disabled=replay;
     if($('mode').value!=='mock'){observation({outboxDuplicates:null});$('mode-badge').textContent=replay?'RECORDED REPLAY · loading':'HTTP API · loading';}
-    probe=null;$('probe-file').value='';$('probe-strip').replaceChildren();$('probe-notice').textContent='No genuine probe loaded. Browser region history is not probe evidence.';$('probe-measurement').textContent='Contractual failover unavailable until matched calculator evidence is loaded.';
+    clearProbe();
     if($('mode').value==='replay')enterReplay();
+  }
+  function clearProbe() {
+    probeGeneration++;probe=null;$('probe-file').value='';$('probe-strip').replaceChildren();$('probe-notice').textContent='No genuine probe loaded. Browser region history is not probe evidence.';$('probe-measurement').textContent='Contractual failover unavailable until matched calculator evidence is loaded.';
   }
   $('play').addEventListener('click',()=>{if(!record||$('mode').value!=='replay')return;if(playing){stop();return;}playing=true;$('play').textContent='Pause';tick();});
   $('restart').addEventListener('click',()=>{stop();index=0;showReplay();});
@@ -126,7 +131,7 @@ globalThis.DashboardDemo = (() => {
     }catch(e){if(current!==probeGeneration||mode!==$('mode').value)return;probe=null;probeMeasurement();$('probe-strip').replaceChildren();$('probe-notice').textContent=`Probe unavailable / rejected: ${e.message}`;}
   });
   window.addEventListener('pagehide',()=>{stop();replayGeneration++;probeGeneration++;resultGeneration++;});
-  return {observation,mode,loadResults,stop};
+  return {observation,mode,loadResults,stop,clearProbe};
 })();
 DashboardDemo.loadResults();
 if (lastKnown) DashboardDemo.observation(lastKnown);

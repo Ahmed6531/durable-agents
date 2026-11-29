@@ -56,16 +56,17 @@ function app() {
  class Element {constructor(){this.value='';this.textContent='';this.children=[];this.listeners={};this.files=[];}replaceChildren(){this.children=[];}append(...c){this.children.push(...c);}addEventListener(n,f){this.listeners[n]=f;}}
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};get('mode').value='mock';get('interval').value='1000';get('speed').value='30';get('scenario-filter').value='S1';get('metric-filter').value='task_recovery_seconds';
  let next=0;const timers=new Map(),calls=[],events={};
- const files={'/results.schema.json':schema,'/results.json':results,'/replay.json':record};
+ const files={'/results.schema.json':schema,'/results.json':JSON.parse(read('docs/t53-final-results/results.json')),'/replay.json':record};
  const context=vm.createContext({DashboardData:D,DashboardEvidence:E,document:{getElementById:get,createElement:()=>new Element()},window:{addEventListener:(n,f)=>(events[n]??=[]).push(f)},AbortController,Date,setTimeout:(f,ms)=>{timers.set(++next,{f,ms});return next;},clearTimeout:id=>timers.delete(id),fetch:async path=>{calls.push(path);if(!(path in files))throw Error('Offline fixture only');return{ok:true,status:200,text:async()=>JSON.stringify(files[path])};}});
  vm.runInContext(read('dashboard/app.js'),context);vm.runInContext(read('dashboard/presentation.js'),context);
  return{get,timers,calls,context,events};
 }
 const settle=()=>new Promise(r=>setImmediate(r));
 test('results render, unsupported/missing/bounded/inferred labels, safe malformed replacement and charts cutoff',async()=>{
- const a=app();await settle();assert.match(a.get('results-status').textContent,/PRELIMINARY/);assert(a.get('result-rows').children.some(r=>r.children[2].textContent.includes('upper bound')));
+ const a=app();await settle();assert.match(a.get('results-status').textContent,/FINAL/);assert.match(a.get('results-counts').textContent,/omitted: 2/);assert.match(a.get('totals').textContent,/134\/134/);assert.equal(a.get('final-summary').hidden,false);assert(a.get('result-rows').children.some(r=>r.children[2].textContent.includes('upper bound')));
  a.get('scenario-filter').value='S2';a.get('scenario-filter').onchange();assert(a.get('result-rows').children.some(r=>r.children[1].textContent.includes('Not applicable')));
- a.get('results-file').files=[{size:1,text:async()=>'{'}];await a.get('results-file').listeners.change();assert.match(a.get('results-status').textContent,/rejected/);assert.equal(a.get('result-rows').children.length,0);assert.equal(a.get('charts').hidden,true);
+ a.get('results-file').files=[{size:1,text:async()=>JSON.stringify(results)}];await a.get('results-file').listeners.change();assert.equal(a.get('final-summary').hidden,true);assert.equal(a.get('charts').hidden,true);
+ a.get('results-file').files=[{size:1,text:async()=>'{'}];await a.get('results-file').listeners.change();assert.match(a.get('results-status').textContent,/rejected/);assert.equal(a.get('result-rows').children.length,0);assert.equal(a.get('charts').hidden,true);assert.equal(a.get('final-summary').hidden,true);
 });
 test('offline replay play/pause/restart/navigation and mode cleanup never request APIs',async()=>{
  const a=app();await settle();a.get('mode').value='replay';a.get('mode').listeners.change();await settle();assert.equal(a.get('tasks').children.length,5);assert.match(a.get('mode-badge').textContent,/REPLAY/);
@@ -103,6 +104,14 @@ test('probe matching is invalidated by results replacement, rejection and a malf
  a.get('results-file').files=[{size:1,text:async()=>JSON.stringify(results)}];await a.get('results-file').listeners.change();assert.match(a.get('probe-measurement').textContent,/No source-hash matched/);
  a.get('results-file').files=[{size:1,text:async()=>JSON.stringify(v)}];await a.get('results-file').listeners.change();assert.match(a.get('probe-measurement').textContent,/7 \(measured\)/);
  a.get('probe-file').files=[{size:1,text:async()=>'{'}];await a.get('probe-file').listeners.change();assert(!a.get('probe-measurement').textContent.includes('7 (measured)'));
+});
+test('changing live task scope clears the previous probe',async()=>{
+ const a=app();await settle();let cleared=0;
+ vm.runInContext('DashboardDemo.clearProbe = () => { globalThis.cleared = (globalThis.cleared || 0) + 1; }',a.context);
+ a.get('mode').value='api';a.get('task-ids').value='run-one';await vm.runInContext('refresh()',a.context);
+ cleared=a.context.cleared;
+ a.get('task-ids').value='run-two';await vm.runInContext('refresh()',a.context);
+ assert.equal(a.context.cleared,cleared+1);
 });
 test('CSV rejects extra fields, incomplete rows, empty latency and invalid numeric notation',()=>{
  for(const text of [csv.replace('100,\n','100,,extra\n'),csv+'broken\n',csv.replace(',100,',',,'),csv.replace(',r,1,',',r,1e0,')])assert.throws(()=>E.csv(text));

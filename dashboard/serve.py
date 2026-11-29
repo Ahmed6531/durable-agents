@@ -84,11 +84,11 @@ class Handler(BaseHTTPRequestHandler):
                  '/evidence.js': ('evidence.js', 'text/javascript; charset=utf-8'),
                  '/presentation.js': ('presentation.js', 'text/javascript; charset=utf-8'),
                  '/replay.json': ('replay.json', 'application/json'),
-                 '/results.json': ('../docs/t53-results/results.json', 'application/json'),
+                 '/results.json': ('../docs/t53-final-results/results.json', 'application/json'),
                  '/results.schema.json': ('../docs/t53-results.schema.json', 'application/json'),
                  '/style.css': ('style.css', 'text/css; charset=utf-8')}
-        for chart in ('failover_time_seconds', 'work_lost', 'duplicate_executions', 'cost_per_task_usd'):
-            files[f'/charts/{chart}.png'] = (f'../docs/t53-results/{chart}.png', 'image/png')
+        for chart in ('failover_time_seconds', 'task_recovery_seconds', 'work_lost', 'duplicate_executions', 'cost_per_task_usd'):
+            files[f'/charts/{chart}.png'] = (f'../docs/t53-final-results/{chart}.png', 'image/png')
         name, content_type = files.get(self.path.split('?')[0], (None, None))
         if name is None:
             self.reply(404, b'{"error":"Not found"}')

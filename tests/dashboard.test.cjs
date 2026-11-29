@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 const data = require('../dashboard/data.js');
 const status = {region:'us-east-1', counts:{NEW:10,RUNNING:2,DONE:30,FAILED:1}};
-const health = {ok:true,region:'us-east-1',worker:{running:true},recovery:{running:true,lastScanOk:true,totalRecovered:2}};
+const health = {ok:true,region:'us-east-1',appVersion:'0936ca4',worker:{running:true},recovery:{running:true,lastScanOk:true,totalRecovered:2}};
 const task = {taskId:'t1',status:'DONE',iteration:4,ownerRegion:'us-west-2',actualOutcome:{finalAction:'refunded'},outcomeEvidenceComplete:true};
 const response = body => ({status:200,body});
 const routes = {'/status':response(status),'/outbox':response({count:1,items:[{key:'t1#1#refund'}]}),'/region-health':response(health),'/tasks/t1':response(task)};
@@ -84,6 +84,7 @@ test('API rendering, periodic refresh, partial failures and mock isolation',asyn
   assert.equal(app.get('tasks').children[0].children[4].children[0].children[1].textContent,'{"finalAction":"refunded"}');
   assert.equal(app.get('mode-badge').textContent,'HTTP API');
   assert.equal(app.get('service-health').textContent,'Healthy · worker running');
+  assert.equal(app.get('app-version').textContent,'0936ca4');
   assert(app.get('recovery-health').textContent.includes('recovered 2'));
   assert.equal(app.get('outbox').textContent,1);
   fail=true;await [...app.scheduled.values()].find(t=>t.ms===1000).fn();await settle();
@@ -91,6 +92,11 @@ test('API rendering, periodic refresh, partial failures and mock isolation',asyn
   assert.equal(app.get('tasks').children[0].children[1].textContent,'DONE');
   assert.equal(app.get('region').textContent,'us-east-1');
   assert(app.get('notice').textContent.includes('STALE'));
+  assert.equal(app.get('app-version').textContent,'STALE · 0936ca4');
+  fail=false;await vm.runInContext('refresh()',app.context);
+  assert.equal(app.get('service-health').textContent,'Healthy · worker running');
+  assert.equal(app.get('app-version').textContent,'0936ca4');
+  assert(!app.get('notice').textContent.includes('STALE'));
   const before=calls;app.get('mode').value='mock';await app.get('mode').listeners.change();await settle();
   assert.equal(app.get('tasks').children.length,4);assert.equal(calls,before);
   assert.equal(app.get('mode-badge').textContent,'Synthetic mock data');
@@ -152,6 +158,21 @@ test('region timeline tracks changes and resets on a switch to mock',async()=>{
   assert.equal(app.get('outbox-duplicates').textContent,0);
   app.get('mode').value='mock';await app.get('mode').listeners.change();await settle();
   assert.equal(app.get('region-timeline').children.length,0);
+});
+
+test('changing task IDs clears the previous run and region timeline',async()=>{
+  let region='us-east-1';
+  const app=browser(async url=>{
+    if(url==='/api/tasks/t2')return {status:404,json:async()=>({})};
+    const result=routes[url.slice(4)];
+    return {status:200,json:async()=>url==='/api/status'?{...status,region}:result.body};
+  });
+  await settle();region='us-west-2';await vm.runInContext('refresh()',app.context);
+  assert.equal(app.get('region-timeline').children.length,2);
+  app.get('task-ids').value='t2';await vm.runInContext('refresh()',app.context);
+  assert.equal(app.get('region-timeline').children.length,1);
+  assert.equal(app.get('tasks').children[0].children[0].textContent,'t2');
+  assert.equal(app.get('tasks').children[0].children[1].textContent,'Unknown');
 });
 
 test('auto polling waits for completion and stale responses cannot replace mock',async()=>{
