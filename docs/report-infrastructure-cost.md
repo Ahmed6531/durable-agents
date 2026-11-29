@@ -217,12 +217,14 @@ so they are reported as a total, not per task.
 | Grid, setup B (11 runs credited from the freeze review: s1-r2…r6, s2-r1…r3, s3-r2…r4) | B | 5.1 min avg | 55 | $0.136 total | **$0.0025** |
 | Grid, setup C (11 runs: c-s1-r4/r5 credits, C-S1-3..5, C-S2 ×3, C-S3 ×3) | C | 8.1 min avg | 55 | $0.218 total | **$0.0040** |
 
+These are pooled per setup (total cost / total tasks over all its runs); §6 of the report gives
+Hazem's per-scenario medians from the same rates, so the two differ slightly (e.g. A/S1 vs A/S3).
 All 28 counted grid runs are in `docs/cost-data/runs-grid.json` (built by `scripts/grid_cost.py`
 from the run exports) and priced by `scripts/cost_report.py --runs` (per run in
 `cost-2026-11-28.json`): setup A $0.019–0.030 per run, B $0.011–0.014, C $0.015–0.025.
 Setup A is priced at $0.173 per hour (4 instances in A) plus B's instance from the standby start
 until B is set back to 0. The setup B runs (Nov 24–25) kept no restore lines: their end is the last
-task DONE plus 108 s (the median A restore, §1) and B is counted up for the whole run, so they are a
+task DONE plus 108 s (the median A restore, §1 here, §3.5 in the report) and B is counted up for the whole run, so they are a
 slight upper bound. They are also not like-for-like: they ran before the grid's 20 s pacing (the S1 runs at 5 s),
 so tasks finished sooner. Setup A comes out highest per task because it ran 4 instances for 4 tasks,
 not because a cold standby costs more per hour.
