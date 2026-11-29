@@ -167,21 +167,22 @@ are left out by name ($0.17: a t3.micro that ran 10 h in us-west-2 on Nov 22, an
 in eu-west-2 until Nov 22; neither exists any more). The AWS credits cover all usage; the only
 real charge is the domain ($3.00).
 
-### 3.2 Spend, Nov 20–27 (`docs/cost-data/cost-2026-11-27.json`)
+### 3.2 Spend, Nov 20–28 (`docs/cost-data/cost-2026-11-28.json`)
 | Service | USD |
 |---|---:|
-| Elastic Load Balancing | 4.83 |
-| VPC (public IPv4 addresses) | 2.13 |
-| EC2 compute (t3.small) | 1.99 |
-| Route 53 (zone + health checks) | 0.70 |
-| Cost Explorer API | 0.14 |
-| EC2 other (EBS) | 0.09 |
-| DynamoDB | 0.02 |
+| Elastic Load Balancing | 6.73 |
+| EC2 compute (t3.small) | 3.37 |
+| VPC (public IPv4 addresses) | 3.12 |
+| Route 53 (zone + health checks) | 0.84 |
+| DynamoDB | 0.18 |
+| Cost Explorer API | 0.16 |
+| EC2 other (EBS) | 0.15 |
 | Bedrock | 0.02 |
-| **Total** | **9.93** |
+| **Total** | **14.57** |
 
-Nov 27 is partial (Cost Explorer lags up to a day). The domain ($3.00) is billed outside these
-usage lines. **Final totals including the grid: rerun the script the day after the grid.**
+Nov 20–27 alone was $9.93 (`cost-2026-11-27.json`). Nov 28, the main grid day, is still partial
+($1.57 so far; Cost Explorer lags up to a day), so the final total needs one more rerun after the
+last teardown. The domain ($3.00) is billed outside these usage lines.
 
 ### 3.3 Cost per setup per hour (measured rates)
 | Part | USD per hour | From |
@@ -212,15 +213,19 @@ so they are reported as a total, not per task.
 |---|---|---:|---:|---:|---:|
 | c-s1-r4- | C | 10.2 min | 5 | $0.025 | $0.0050 |
 | c-s1-r5- | C | 6.6 min | 5 | $0.016 | $0.0032 |
-| Grid, setup A (6 valid runs: A-S1 ×5, A-S3-1) | A, 4 in A, B cold | 6.4 min avg | 24 | $0.111 total | **$0.0046** |
-| Grid, setup C (9 valid runs: C-S1-3..5, C-S2 ×3, C-S3 ×3) | C | 8.1 min avg | 45 | $0.177 total | **$0.0039** |
-| Grid, setup B (11 slots credited from the Nov 27 freeze-review runs, ledger t48-grid-001) | B | pending ledger | | | |
+| Grid, setup A (6 runs: A-S1 ×5, A-S3-1; 4 instances in A, B cold) | A | 6.4 min avg | 24 | $0.127 total | **$0.0053** |
+| Grid, setup B (11 runs credited from the freeze review: s1-r2…r6, s2-r1…r3, s3-r2…r4) | B | 5.1 min avg | 55 | $0.136 total | **$0.0025** |
+| Grid, setup C (11 runs: c-s1-r4/r5 credits, C-S1-3..5, C-S2 ×3, C-S3 ×3) | C | 8.1 min avg | 55 | $0.218 total | **$0.0040** |
 
-Per run (`python3 scripts/grid_cost.py docs/cost-data/grid-runs.txt`, needs the run exports): setup A
-$0.016–0.025 per run (A-S3-1 highest, 8.6 min), setup C $0.015–0.024. Setup A is $0.173 per hour
-with 4 instances in A, plus B's instance from the standby start until B is back at 0. Setup C per task
-comes out lower than A here because A ran 4 instances for 4 tasks, not because a warm standby is
-cheaper per hour. C-S1-1/2 are the credited r4/r5 runs above.
+All 28 counted grid runs are in `docs/cost-data/runs-grid.json` (built by `scripts/grid_cost.py`
+from the run exports) and priced by `scripts/cost_report.py --runs` (per run in
+`cost-2026-11-28.json`): setup A $0.019–0.030 per run, B $0.011–0.014, C $0.015–0.025.
+Setup A is priced at $0.173 per hour (4 instances in A) plus B's instance from the standby start
+until B is set back to 0. The setup B runs (Nov 24–25) kept no restore lines: their end is the last
+task DONE plus 108 s (the median A restore, §1) and B is counted up for the whole run, so they are a
+slight upper bound. They are also not like-for-like: they ran before the grid's 20 s pacing (the S1 runs at 5 s),
+so tasks finished sooner. Setup A comes out highest per task because it ran 4 instances for 4 tasks,
+not because a cold standby costs more per hour.
 
 Bedrock: the setup C check (5 tasks, 39 Nova Lite calls on Nov 27) is inside the $0.02 Bedrock
 line; real model calls cost cents per task at this scale, the stub costs nothing.

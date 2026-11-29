@@ -30,7 +30,8 @@ from datetime import datetime, timezone
 
 DEFAULT_EXCLUDE = ["USW2-BoxUsage:t3.micro", "EUW2-EBS:VolumeUsage.gp3"]
 # Instances per setup (A runs a_desired = 2 since #98; B is warm only in setup C).
-TOPOLOGY = {"A": {"A": 2, "B": 0}, "B": {"A": 2, "B": 0}, "C": {"A": 2, "B": 1}, "night": {"A": 0, "B": 0}}
+TOPOLOGY = {"A": {"A": 2, "B": 0}, "B": {"A": 2, "B": 0}, "C": {"A": 2, "B": 1}, "night": {"A": 0, "B": 0},
+            "A4": {"A": 4, "B": 0}}  # A4: the grid's setup A batch (4 tickets need 4 workers)
 DISK_GB = 8
 HOURS_PER_MONTH = 730
 
