@@ -2,8 +2,10 @@
 
 The hard questions we expect after the presentation, with short answers. Every answer points
 to a run, an audit or a doc in this repository, so whoever answers can open the evidence.
-Numbers are from the runs up to Nov 27 plus the setup C grid (T48, Nov 28), audited by Kamel
-with `audit_run.py` and `check_outcomes.py`.
+Numbers are from the runs up to Nov 27 plus the full grid (T48, Nov 28; ledgers `t48-grid-001`,
+`t48-grid-002-a`, `t48-grid-003-c-s3`), audited by Kamel with `audit_run.py` and
+`check_outcomes.py` and checked again by Ram from the exports (worker events and both regions'
+rows).
 
 Main sources: `docs/report-correctness-limits.md` (correctness and limits),
 `docs/report-service-recovery.md` (service and recovery), `docs/duplicates.md` (S1),
@@ -59,9 +61,12 @@ On purpose: setup A is the baseline with no checkpoints, so the comparison shows
 state buys. A task in setup A is retried from iteration 0 after a failure; setups B and C resume
 at the last checkpoint. Even restarting from zero, A does not pay twice: the outbox key
 `taskId#iteration#tool` is the same on the retry, so the refund comes back `replayed: true`.
-The cost of setup A is lost work and time, not duplicates.
+The cost of setup A is lost work and time, not duplicates. In the grid's 6 counted setup A runs,
+B called the refund A had already paid 24 times (once per task), and every call came back
+`replayed: true`. This holds because the stub model picks the same tool at the same iteration
+on the redo; a real model could choose differently, giving a new key (see 13).
 **Evidence:** run `k37b` (`docs/report-service-recovery.md` §3.4): one outbox row, refund
-replayed. S2 is not applicable to setup A (no checkpoint to crash after).
+replayed; grid runs `s1-a-*` and `s3-a-ed8205c32d34`. S2 is not applicable to setup A (no checkpoint to crash after).
 
 ---
 
@@ -91,12 +96,14 @@ iteration, longer than the 30 s lease. A's log shows `LeaseHeld: lease lost or e
 times per run, and the audit found no action by any worker after it was overtaken, and no
 duplicate.
 **Evidence:** `docs/s2-s3.md` (S3); report §1.4.
-**With a warm B (setup C grid, supplementary runs):** in C-S3-1 and C-S3-3, A's two instances
-rejected each other's expired-lease writes (9 and 8 `LeaseHeld`), 0 stale. In C-S3-3, B's
-recovery took one task (v1-21) from a live, slowed A: A's last action on it was 16:48:52Z, B
-claimed it at 16:50:28Z with no lease held, and A failed at 16:52:29Z. A had stopped working on
-that task (its next message was waiting in A's slowed queue), so two regions never acted on the
-same task; 0 duplicates.
+**With a warm B (setup C grid):** in the counted C-S3-1 (`s3-c-0169a718dbf1`), B's recovery took
+one task (v1-29) from a live, slowed A at 21:05:06Z, 181 s before A was confirmed down
+(21:08:07Z), while A kept working on its other tasks until 21:08:15Z. v1-29 had been quiet for
+92 s (its next message was waiting in A's slowed queue) and held no lease. A never acted on it
+again, so two regions never acted on the same task; 0 duplicates. The supplementary first C-S3-3
+attempt (`s3-c-ffde9b1cf8fa`) shows the same on v1-21. Inside A, the supplementary first
+attempts had A's two instances reject each other's expired-lease writes (9 and 8 `LeaseHeld`,
+0 stale), and in the counted C-S3-2 A's own recovery resumed one task twice.
 **Limit:** A's late attempt on a task B had taken would be rejected by the conditional claim,
 but it was not observed (A failed first). A losing its lease to B in the middle of an iteration
 was not observed either.
@@ -116,8 +123,9 @@ went down, but B resumed the tasks 87 to 148 s after: it takes a task only once 
 expired, plus the 30 s cross-region margin, then on its next 30 s recovery scan. Taking over
 sooner would risk two regions acting at once. With a cold standby (setup B) the boot adds about
 100 s. One path is faster: a task with no lease that has been quiet for 90 s is taken without the
-cross-region margin, even if A is still alive. In C-S3-3 that happened 2 min before A failed,
-so that task's recovery time measured from the failure is negative and is reported separately.
+cross-region margin, even if A is still alive. In the counted C-S3-1 that happened 181 s before
+A failed, so that task's recovery time measured from the failure is negative and is reported
+separately, not averaged in.
 **Evidence:** `docs/setup-c-runs.md`; `docs/report-service-recovery.md` §3.5.
 
 ### 9. How much work is lost?
@@ -143,10 +151,10 @@ constructed duplicates before being trusted.
 ### 11. So is it exactly-once?
 
 No claim of that. The design gives at-most-once per idempotency key inside one region, and
-across regions it relies on the margin. What we show is 0 duplicates in 143 money executions in
-the takeover runs before the grid, and 0 in 88 more in the 8 audited grid runs where B took over
-(231 in all, counted and supplementary runs alike; which runs count as grid slots is in the T53
-tables), with the one case the audit cannot see named as a limit.
+across regions it relies on the margin. What we show is 0 duplicates in 422 money executions:
+143 in the runs before the grid and 279 in the 26 exported grid runs (counted and supplementary
+alike), with every outbox result identical in both regions, and the one case the audit cannot
+see named as a limit.
 **Evidence:** report limits 3 and 7.
 
 ### 12. What about clock skew?
@@ -161,7 +169,8 @@ one shared clock, so they do not model skew.
 A network partition with A alive but cut off from B; A losing its lease to B in the middle of
 an iteration, and A's late attempt on a task B had already taken (see 6); durability
 with the real model (all correctness runs used the stub; the Bedrock check only showed the
-pipeline works); load beyond 5 tasks per run; clock skew. And 3 to 5 runs per cell show that the
+pipeline works), which matters most for setup A, where a redo that picks a different tool gets a
+new idempotency key (see 4); load beyond 5 tasks per run; clock skew. And 3 to 5 runs per cell show that the
 design held, not a failure rate.
 **Evidence:** report limits 8 and 9.
 
@@ -174,11 +183,12 @@ failed for the opposite reason: in c-s1-r2, A was failed at 19:13:29 UTC, before
 were submitted at 19:19:00, so B ran all 5 from the start and there was nothing to take over.
 It still measured the setup C failover: the domain answered from B 2 min 06 s after the
 failure started.
-In the grid, by run ID: `s1-c-1b96d537a292`, `s1-c-948d3b6cca38`, `s1-c-85d0fed7d181` and
-`s3-c-130969feaf73` had no failure and finished in A; `s1-c-89ce141c4dc8`, `s1-c-42650706339e`,
-`s3-c-ad59d42b54ae` and `s3-c-ffde9b1cf8fa` had clean takeovers by B but are invalid on the
-controller's paperwork or probe. They are kept and reported as supplementary; every one audited
-so far has 0 duplicates, 0 stale actions and all outcomes correct.
+In the grid, by run ID: `s1-c-1b96d537a292`, `s1-c-948d3b6cca38`, `s1-c-85d0fed7d181`,
+`s3-c-130969feaf73` and `s1-a-6b93daf9d8ff` had no failure and finished in A;
+`s1-c-89ce141c4dc8`, `s1-c-42650706339e`, `s1-c-00dc4858b00e`, `s3-c-ad59d42b54ae`,
+`s3-c-ffde9b1cf8fa` and `s3-c-eefe4fcedd84` had clean takeovers by B but are invalid on the
+controller's paperwork or probe, or were replaced by a retry. They are kept and reported as
+supplementary; all of them have 0 duplicates and all tasks DONE.
 **Evidence:** `docs/duplicates.md`, `docs/setup-c-runs.md`, `docs/s2-s3.md`; Kamel's grid audits.
 
 ### 15. What does the warm standby cost?
