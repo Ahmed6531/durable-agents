@@ -2,7 +2,7 @@
 
 The report is assembled from the section drafts below. This file fixes the order, the rules every
 section follows, and what is still missing. Day 8 turns it into one document; Checkpoint 4 reads
-it together and lists the gaps.
+it together and lists the gaps. **Assembled draft: `docs/report-v1.md`** (v1, Nov 28).
 
 ## Order and sources
 
