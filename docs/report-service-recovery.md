@@ -2,7 +2,7 @@
 
 Draft for the report (T57 assembles). Every number comes from a file in this repository or
 from the run exports named below. The final per-setup tables (median, min, max) are
-Mohamed's T53 output and go where marked.
+Mohamed's T53 output, in Section 6 (Results) of the assembled report.
 
 ---
 
