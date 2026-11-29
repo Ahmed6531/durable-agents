@@ -406,6 +406,18 @@ def test_same_region_resume_does_not_shift_real_takeover_or_count_a_redo():
     assert m['work_lost']['value']==dict(iterations=2,seconds=5)
 
 
+def test_regional_resume_before_confirmation_is_not_post_failure_recovery():
+    events, probes = fixture()
+    failure = next(e for e in events if e['eventType'] == 'failure_injected')
+    failure['details']['probeWindowStart'] = '2026-11-22T12:00:08+00:00'
+    resume = next(e for e in events if e['eventType'] == 'task_resumed' and e['taskId'] == 't1')
+    resume['timestamp'] = '2026-11-22T12:00:09+00:00'
+    result = metrics(events, probes)
+    assert result['task_recovery_seconds']['value']['f1']['t1'] is None
+    assert 't1' in result['task_recovery_seconds']['unverified_tasks']['f1']
+    assert result['task_recovery_seconds']['regional_takeovers']['f1'] == 1
+
+
 def test_instance_crash_keeps_same_region_recovery_and_redo():
     events,_=fixture()
     for e in events:

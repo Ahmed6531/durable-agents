@@ -387,6 +387,7 @@ def calculate_run(events, probes, config, *, snapshot=None):
             resumes = [r for r in by_type['task_resumed'] if r['taskId'] == task
                        and r['details'].get('failureId') == failure_id
                        and timestamp(d.get('probeWindowStart', failure['timestamp'])) <= timestamp(r['timestamp']) <= window_end
+                       and (not regional or timestamp(r['timestamp']) >= start)
                        and (completed is None or timestamp(r['timestamp']) <= (timestamp(completed['timestamp']) if completed['timestamp'] is not None else completed['observedAt']))
                        and (not regional or regional_resume(r, events, regions))]
             if regional and resumes:

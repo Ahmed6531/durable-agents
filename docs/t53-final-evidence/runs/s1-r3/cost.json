@@ -1,0 +1,22 @@
+{
+  "source": "estimate",
+  "amountUsd": 0.011,
+  "windowStart": "2026-11-24T18:17:46Z",
+  "windowEnd": "2026-11-24T18:22:17Z",
+  "allocationMethod": "PR #141 cost_report.py per_task; per-run amount rounded to $0.0001. end = latest saved META updatedAt + 108 s; B assumed up for entire inferred window; this is not a verified bound",
+  "includedServices": [
+    "ALBs",
+    "IPv4",
+    "EC2",
+    "EBS"
+  ],
+  "priceSource": "PR #141 cost-2026-11-28.json; grid_cost.py and cost_report.py",
+  "priceDate": "2026-11-28",
+  "usage": {
+    "setup": "B",
+    "tasks": 5,
+    "bUpMinutes": 4.5,
+    "inferredEndForB": true
+  },
+  "coverageComplete": false
+}

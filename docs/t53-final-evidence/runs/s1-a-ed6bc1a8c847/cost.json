@@ -1,0 +1,22 @@
+{
+  "source": "estimate",
+  "amountUsd": 0.0186,
+  "windowStart": "2026-11-28T22:17:34Z",
+  "windowEnd": "2026-11-28T22:23:16Z",
+  "allocationMethod": "PR #141 cost_report.py per_task; per-run amount rounded to $0.0001. submit to region A healthy again (Kamel's restore line)",
+  "includedServices": [
+    "ALBs",
+    "IPv4",
+    "EC2",
+    "EBS"
+  ],
+  "priceSource": "PR #141 cost-2026-11-28.json; grid_cost.py and cost_report.py",
+  "priceDate": "2026-11-28",
+  "usage": {
+    "setup": "A4",
+    "tasks": 4,
+    "bUpMinutes": 4.8,
+    "inferredEndForB": false
+  },
+  "coverageComplete": false
+}

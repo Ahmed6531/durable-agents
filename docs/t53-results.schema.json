@@ -114,6 +114,12 @@
               "null"
             ]
           },
+          "omission": {
+            "type": "object",
+            "required": ["reason", "source"],
+            "properties": {"reason": {"type": "string"}, "source": {"type": "string"}},
+            "additionalProperties": false
+          },
           "attempts": {
             "type": "array",
             "uniqueItems": true,
@@ -190,6 +196,10 @@
           "minimum": 0
         },
         "pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "omitted": {
           "type": "integer",
           "minimum": 0
         },

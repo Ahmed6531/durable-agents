@@ -1,0 +1,5 @@
+{"taskId": "s3-a-ed8205c32d34-v1-21", "ticket": "v1-21", "status": "DONE", "ownerRegion": "us-west-2", "leaseEpoch": 0, "correct": true}
+{"taskId": "s3-a-ed8205c32d34-v1-23", "ticket": "v1-23", "status": "DONE", "ownerRegion": "us-west-2", "leaseEpoch": 1, "correct": true}
+{"taskId": "s3-a-ed8205c32d34-v1-29", "ticket": "v1-29", "status": "DONE", "ownerRegion": "us-west-2", "leaseEpoch": 0, "correct": true}
+{"taskId": "s3-a-ed8205c32d34-v1-31", "ticket": "v1-31", "status": "DONE", "ownerRegion": "us-west-2", "leaseEpoch": 0, "correct": true}
+{"summary": {"tasks": 4, "done": 4, "correct": 4, "leaseTakeovers": 1, "byRegion": {"us-west-2": 4}}}

@@ -2,6 +2,11 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),{readFile
 const E=require('../dashboard/evidence.js'),D=require('../dashboard/data.js');
 const read=p=>readFileSync(p,'utf8'),schema=JSON.parse(read('docs/t53-results.schema.json')),results=JSON.parse(read('docs/t53-results/results.json')),record=E.replay(read('dashboard/replay.json'));
 const clone=v=>JSON.parse(JSON.stringify(v));
+test('final snapshot retains agreed omissions in the dashboard contract',()=>{
+ const v=E.results(read('docs/t53-final-results/results.json'),schema);
+ assert.equal(v.status,'final');assert.equal(v.counts.omitted,2);assert.equal(v.counts.pending,0);
+ assert.equal(v.slots.filter(s=>s.omission).length,2);
+});
 test('actual T53 contract, preliminary/final, nine cells, seven metrics and null/zero/bounds/inference survive',()=>{
  const v=E.results(JSON.stringify(results),schema);assert.equal(v.status,'preliminary');
  for(const c of v.cells)assert.deepEqual(Object.keys(c.metrics).sort(),E.metrics.slice().sort());
