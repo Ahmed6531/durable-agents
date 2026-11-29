@@ -1,0 +1,16 @@
+# slot runId setup (valid runs with exports on Kamel's Mac)
+C-S1-3 s1-c-f4b4a623d936 C
+C-S1-4 s1-c-3d43bd9f15e0 C
+C-S1-5 s1-c-45445618f151 C
+C-S2-1 s2-c-684908badc98 C
+C-S2-2 s2-c-670bce91b1e4 C
+C-S2-3 s2-c-5434fa0660df C
+C-S3-1 s3-c-0169a718dbf1 C
+C-S3-2 s3-c-ee5b060d3d5c C
+C-S3-3 s3-c-2fb74d001552 C
+A-S1-1 s1-a-f5217ab2e963 A
+A-S1-2 s1-a-699ec7f9de68 A
+A-S1-3 s1-a-281922e061fa A
+A-S1-4 s1-a-1a8474da622c A
+A-S1-5 s1-a-ed6bc1a8c847 A
+A-S3-1 s3-a-ed8205c32d34 A

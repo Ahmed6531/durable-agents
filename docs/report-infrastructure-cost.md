@@ -212,7 +212,15 @@ so they are reported as a total, not per task.
 |---|---|---:|---:|---:|---:|
 | c-s1-r4- | C | 10.2 min | 5 | $0.025 | $0.0050 |
 | c-s1-r5- | C | 6.6 min | 5 | $0.016 | $0.0032 |
-| Grid runs, per setup | | **after the grid** | | | |
+| Grid, setup A (6 valid runs: A-S1 ×5, A-S3-1) | A, 4 in A, B cold | 6.4 min avg | 24 | $0.111 total | **$0.0046** |
+| Grid, setup C (9 valid runs: C-S1-3..5, C-S2 ×3, C-S3 ×3) | C | 8.1 min avg | 45 | $0.177 total | **$0.0039** |
+| Grid, setup B (11 slots credited from the Nov 27 freeze-review runs, ledger t48-grid-001) | B | pending ledger | | | |
+
+Per run (`python3 scripts/grid_cost.py docs/cost-data/grid-runs.txt`, needs the run exports): setup A
+$0.016–0.025 per run (A-S3-1 highest, 8.6 min), setup C $0.015–0.024. Setup A is $0.173 per hour
+with 4 instances in A, plus B's instance from the standby start until B is back at 0. Setup C per task
+comes out lower than A here because A ran 4 instances for 4 tasks, not because a warm standby is
+cheaper per hour. C-S1-1/2 are the credited r4/r5 runs above.
 
 Bedrock: the setup C check (5 tasks, 39 Nova Lite calls on Nov 27) is inside the $0.02 Bedrock
 line; real model calls cost cents per task at this scale, the stub costs nothing.
