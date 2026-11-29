@@ -28,7 +28,9 @@ setup A 6/8 valid (A-S3-2/3 cut for time), across three ledgers (§5.6, §6).
   Setup A restarts from iteration 0 as designed and still pays once, through the idempotency key.
 - **Recovery time is lease time.** Route 53 moves the domain to B 19–27 s after A goes down, but
   B resumes a task only after its lease expires, a 30 s cross-region margin and the next 30 s
-  recovery scan. [Median failover and recovery per setup and scenario from the T53 tables, §6.]
+  recovery scan. With the warm standby (setup C) the probe sees B answer about 91–93 s after the
+  failure (median per scenario) and tasks finish in B in 95–115 s; with no checkpoint and a cold
+  standby (setup A) both take about 157 s, because B boots and restarts every task from zero (§6).
 - **The warm standby costs $0.027 an hour** (about 23 % more than setups A and B) for a failover
   that does not wait for a 90–100 s boot (§8).
 - **Two behaviours we did not plan for** (§7.5, §9): a task whose next message waits more than
@@ -498,9 +500,28 @@ The grid is complete (Nov 28–29). Valid or credited run per slot, from the thr
 Invalid and incomplete attempts stay in the ledgers with their reasons and are listed in the run
 logs; none is in the tables below.
 
-_T53 tables (median, minimum, maximum, count per metric, setup and scenario) and 3–4 charts go
-here (Hazem). Takeovers before `failure_injected` (for example C-S3-3 v1-21) are reported
-separately, never averaged in._
+**Tables (T53, Hazem).** From `docs/t53-final-results/` (one command, #142; full tables with
+evidence class, coverage and missing runs per cell in each `.md`, raw values in `.csv`/`results.json`).
+Median [min, max]; seconds from `failure_injected`. Failover is the probe's first answer from B;
+task recovery is failure confirmation to the runner's first observation of DONE. Takeovers before
+`failure_injected` are left out of the recovery medians (limit 5).
+
+| Setup / scenario | Failover (s), runs | Task recovery (s), tasks / runs | Cost per task (USD) | Completion |
+| --- | --- | --- | --- | --- |
+| C / S1 (warm) | 91.4 [91.0, 94.0], 3 | 114.8 [87.9, 151.1], 15 / 3 | 0.0044 | 100 % |
+| C / S2 (warm) | 92.8 [66.9, 100.0], 3 | 95.2 [65.0, 116.9], 15 / 3 | 0.0031 | 100 % |
+| C / S3 (warm) | 92.6 [33.6, 104.6], 3 | 105.5 [91.8, 172.3], 14 / 3 | 0.0045 | 100 % |
+| A / S1 (cold, no checkpoint) | 156.6 [149.3, 179.2], 5 | 156.9 [149.5, 179.2], 18 / 5 | 0.0047 | 100 % |
+| A / S3 (cold, no checkpoint) | 52.5, 1 | 136.9 [80.5, 138.5], 4 / 1 | 0.0076 | 100 % |
+| B / S1–S3 (cold) | missing: freeze-credit runs had no probe | missing | 0.0023–0.0029 | — |
+
+- **Duplicates: 0 in every cell** (`duplicate_executions.md`, audit-observed for all 30 slots).
+- C/S1 failover has 3 runs: the two credited runs (`c-s1-r4`/`r5`, release 2880363) predate the
+  probe; their recovery times are listed separately as upper bounds (139.3 [126.8, 151.9]).
+- Cost per task is a partial infrastructure estimate, not billing (`cost_per_task_usd.md`).
+
+Charts: `failover_time_seconds.png`, `task_recovery_seconds.png`, `work_lost.png`,
+`duplicate_executions.png`, `cost_per_task_usd.png` in `docs/t53-final-results/`.
 
 ## 7. Correctness
 
