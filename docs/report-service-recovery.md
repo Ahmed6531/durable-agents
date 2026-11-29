@@ -189,7 +189,8 @@ written.
 
   Resuming takes longer than the domain switch because B waits for A's lease to expire, then
   the 30 s cross-region margin, then its next 30 s recovery scan (Section 2 and limit 5).
-- **[T53: final failover time, recovery time and work lost per setup and scenario go here.]**
+- Final failover time, recovery time and work lost per setup and scenario: Section 6 (Results),
+  from the T53 tables (`docs/t53-results/`), which cover the whole grid.
 
 ---
 
