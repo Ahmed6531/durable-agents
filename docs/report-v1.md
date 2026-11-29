@@ -1,6 +1,6 @@
 # Multi-Region Durable AI Agents on AWS
 
-_Report draft v1, assembled from the section drafts in the order and under the rules of `docs/report.md`. Placeholders mark what the grid and T53 still have to fill. Generated, then edited by hand from here on._
+_Final report (Nov 29), assembled from the section drafts in the order and under the rules of `docs/report.md`, then edited by hand. Results from the three grid ledgers and the T53 tables in `docs/t53-final-results/`._
 
 ## 1. The question and summary of results
 
@@ -119,8 +119,6 @@ the setup and release so every run can check both.
 
 ## 3. Infrastructure
 
-_Draft from #129, pending Kamel's 3 fixes noted on the PR._
-
 ### 3.1 Shape
 Two AWS regions run the same stack: **region A, us-east-1** (primary) and **region B,
 us-west-2** (standby). One domain, `durable-agents.click`, sends clients to A and moves them to
@@ -200,17 +198,17 @@ model is a one-line PR plus an apply, which rolls both regions without downtime.
 
 `fail_region.sh` stops the region the way a regional outage looks from outside (no answers, no
 instances), but the instances shut down cleanly over about a minute, so A keeps working for that
-minute (limit in Section 1.5).
+minute (§9.1, limit 4).
 
 ### 3.5 Measured infrastructure behaviour
 | Measurement | Value | Source |
 |---|---|---|
 | Cold standby boot (B from 0 to a healthy target) | 89, 101, 95, 102, 106 s | `docs/queue-recovery.md`, Nov 24 manual test |
-| Region A restore (2 instances healthy) | 96–116 s | fail/restore logs of r4, r5, demo 1 |
-| Domain on B after `fail_region.sh A`, setup B (cold) | 181 s (boot 102 s + Route 53 44 s + DNS cache) | `docs/queue-recovery.md` |
-| Domain on B, setup C (warm) | 63 s (r4), 75 s (r5), 126 s (r2) | `docs/setup-c-runs.md`, fail logs |
+| Region A restore (`restore_region.sh A` until 2 instances healthy) | 96–122 s: 122 (C-S1-4), 115 (C-S1-5), 114 (C-S2-1), 101 (C-S2-2), 107 (C-S2-3), 109 (C-S3-1), 108 (C-S3-3), 96 (C-S1-3 retry) | `exports/grid/<slot>/fail_restore.log` (grid, Nov 27–28) |
+| Domain on B after `fail_region.sh A`, setup B (cold), Nov 24 | 181 s from failure start (boot 102 s + Route 53 44 s + local DNS cache) | `docs/queue-recovery.md` |
+| DNS switch, setup C (warm): Route 53 answers with B, measured from A confirmed down (`failure_injected`) | 19–27 s: 19 (C-S1-4), 25 (C-S1-5), 27 (C-S2-1), 27 (C-S2-2), 23 (C-S2-3), 20 (C-S3-1), 25 (C-S3-3), 24 (C-S1-3 retry) | Route 53's authoritative name server queried every 2 s (no client cache), `exports/grid/<slot>/fail_restore.log` |
 | A still working after `fail_region.sh` (clean shutdown) | about 60 s | k37 run, Nov 24 (`docs/setup-c-runs.md` limits) |
-| Grid: failover time per setup | **from the probe, after the grid** | T53 tables |
+| Grid: failover time per setup | **from the probe only (metrics.md), after the grid**; the DNS switch above is a separate measurement and does not replace it | T53 tables |
 
 Limits of the infrastructure, for the limits section:
 - **Failover time includes client DNS caching.** Route 53 answers within about a minute; a
@@ -220,6 +218,8 @@ Limits of the infrastructure, for the limits section:
   in any audited run), but "A died" is not instantaneous.
 - **Single account, two regions.** The Terraform state and the domain are single points of
   administration, not of the running system.
+
+---
 
 ## 4. Service and recovery
 
@@ -671,8 +671,6 @@ These are reported, not hidden; none of them broke a property above.
 
 ## 8. Cost
 
-_Draft from #129; setup A runs with 4 instances in A, so its rate is $0.174/h._
-
 ### 8.1 Method
 `scripts/cost_report.py` reads Cost Explorer (`get_cost_and_usage`, record type Usage, i.e.
 gross usage before credits, daily, by service and usage type) and writes
@@ -682,21 +680,22 @@ are left out by name ($0.17: a t3.micro that ran 10 h in us-west-2 on Nov 22, an
 in eu-west-2 until Nov 22; neither exists any more). The AWS credits cover all usage; the only
 real charge is the domain ($3.00).
 
-### 8.2 Spend, Nov 20–27 (`docs/cost-data/cost-2026-11-27.json`)
+### 8.2 Spend, Nov 20–28 (`docs/cost-data/cost-2026-11-28.json`)
 | Service | USD |
 |---|---:|
-| Elastic Load Balancing | 4.83 |
-| VPC (public IPv4 addresses) | 2.13 |
-| EC2 compute (t3.small) | 1.99 |
-| Route 53 (zone + health checks) | 0.70 |
-| Cost Explorer API | 0.14 |
-| EC2 other (EBS) | 0.09 |
-| DynamoDB | 0.02 |
+| Elastic Load Balancing | 6.73 |
+| EC2 compute (t3.small) | 3.37 |
+| VPC (public IPv4 addresses) | 3.12 |
+| Route 53 (zone + health checks) | 0.84 |
+| DynamoDB | 0.18 |
+| Cost Explorer API | 0.16 |
+| EC2 other (EBS) | 0.15 |
 | Bedrock | 0.02 |
-| **Total** | **9.93** |
+| **Total** | **14.57** |
 
-Nov 27 is partial (Cost Explorer lags up to a day). The domain ($3.00) is billed outside these
-usage lines. **Final totals including the grid: rerun the script the day after the grid.**
+Nov 20–27 alone was $9.93 (`cost-2026-11-27.json`). Nov 28, the main grid day, is still partial
+($1.57 so far; Cost Explorer lags up to a day), so the final total needs one more rerun after the
+last teardown. The domain ($3.00) is billed outside these usage lines.
 
 ### 8.3 Cost per setup per hour (measured rates)
 | Part | USD per hour | From |
@@ -707,9 +706,12 @@ usage lines. **Final totals including the grid: rerun the script the day after t
 | Setup | Instances | USD per hour | USD per day |
 |---|---|---:|---:|
 | A (no checkpoint) or B (cold standby) | 2 in A | 0.119 | 2.87 |
+| A, grid batch (A at 4 instances, B cold) | 4 in A | 0.173 | 4.15 |
 | C (warm standby) | 2 in A, 1 in B | 0.146 | 3.51 |
 | Night (`teardown.sh night`) | none | 0.066 | 1.58 |
 
+The grid ran setup A with 4 instances in A (5 tasks of whole-task deliveries need the workers): 0.066 +
+4 × 0.0267 = $0.173 per hour from the same saved rates (Ahmed's $0.174 uses the rounded $0.027).
 Setup C costs one instance more ($0.027 per hour, about 23 % more than A or B) for a failover that
 does not wait for a boot. A cold-standby failover adds B's instance only while it runs (about
 $0.005 for a 10-minute failure).
@@ -724,7 +726,21 @@ so they are reported as a total, not per task.
 |---|---|---:|---:|---:|---:|
 | c-s1-r4- | C | 10.2 min | 5 | $0.025 | $0.0050 |
 | c-s1-r5- | C | 6.6 min | 5 | $0.016 | $0.0032 |
-| Grid runs, per setup | | **after the grid** | | | |
+| Grid, setup A (6 runs: A-S1 ×5, A-S3-1; 4 instances in A, B cold) | A | 6.4 min avg | 24 | $0.127 total | **$0.0053** |
+| Grid, setup B (11 runs credited from the freeze review: s1-r2…r6, s2-r1…r3, s3-r2…r4) | B | 5.1 min avg | 55 | $0.136 total | **$0.0025** |
+| Grid, setup C (11 runs: c-s1-r4/r5 credits, C-S1-3..5, C-S2 ×3, C-S3 ×3) | C | 8.1 min avg | 55 | $0.218 total | **$0.0040** |
+
+These are pooled per setup (total cost / total tasks over all its runs); §6 of the report gives
+Hazem's per-scenario medians from the same rates, so the two differ slightly (e.g. A/S1 vs A/S3).
+All 28 counted grid runs are in `docs/cost-data/runs-grid.json` (built by `scripts/grid_cost.py`
+from the run exports) and priced by `scripts/cost_report.py --runs` (per run in
+`cost-2026-11-28.json`): setup A $0.019–0.030 per run, B $0.011–0.014, C $0.015–0.025.
+Setup A is priced at $0.173 per hour (4 instances in A) plus B's instance from the standby start
+until B is set back to 0. The setup B runs (Nov 24–25) kept no restore lines: their end is the last
+task DONE plus 108 s (the median A restore, §3.5) and B is counted up for the whole run, so they are a
+slight upper bound. They are also not like-for-like: they ran before the grid's 20 s pacing (the S1 runs at 5 s),
+so tasks finished sooner. Setup A comes out highest per task because it ran 4 instances for 4 tasks,
+not because a cold standby costs more per hour.
 
 Bedrock: the setup C check (5 tasks, 39 Nova Lite calls on Nov 27) is inside the $0.02 Bedrock
 line; real model calls cost cents per task at this scale, the stub costs nothing.
