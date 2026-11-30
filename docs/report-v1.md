@@ -929,7 +929,7 @@ Limits not covered elsewhere:
 | --- | --- | --- |
 | Ahmed Faleh | Lead | Plan and contracts, agent and stub model, payment tools, report assembly and deck, grid controller host, submission |
 | Kamel Sasso | Infrastructure and AWS operator | Terraform in both regions, Route 53 failover, failure and restore scripts, every grid failure and audit, batch A, cost |
-| Mazen | Service | FastAPI service, worker, recovery job, leases and fencing, repo and README |
+| Mazen Hachem | Service | FastAPI service, worker, recovery job, leases and fencing, repo and README |
 | Ram Haidar | State and correctness | Table design and store, idempotency and outbox, correctness audits, limits, Q&A, demo checklist and teardown plan |
 | Hazem Idilbi (Mohamed) | Runner and metrics | Experiment runner and probe, metrics, T53 tables and charts, dashboard |
 
