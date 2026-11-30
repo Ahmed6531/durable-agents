@@ -84,7 +84,8 @@ Three cases, all seen in the runs:
    That would be a duplicate the audit cannot see. It needs a lost log and the ~1 s replication
    window at the same moment, while B acts more than a minute after the failure. Not observed;
    reported as a limit.
-Across 13 takeover runs: 143 money executions, 0 duplicates.
+Across all runs: 422 money executions (143 in the 13 takeover runs before the grid, 279 in the
+26 exported grid runs), 0 duplicates.
 **Evidence:** `docs/duplicates.md` (finding and blind spot); report limits 3 and 7.
 
 ### 6. What happens in a split-brain, when A is slow but still alive?
@@ -170,7 +171,7 @@ A network partition with A alive but cut off from B; A losing its lease to B in 
 an iteration, and A's late attempt on a task B had already taken (see 6); durability
 with the real model (all correctness runs used the stub; the Bedrock check only showed the
 pipeline works), which matters most for setup A, where a redo that picks a different tool gets a
-new idempotency key (see 4); load beyond 5 tasks per run; clock skew. And 3 to 5 runs per cell show that the
+new idempotency key (see 4); load beyond 5 tasks per run; clock skew. And 1 to 5 runs per cell show that the
 design held, not a failure rate.
 **Evidence:** report limits 8 and 9.
 
